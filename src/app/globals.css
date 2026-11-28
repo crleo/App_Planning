@@ -1,6 +1,20 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Thème sombre adouci : palette gris anthracite / gris clair neutre (sans affecter le mode clair) */
+.dark {
+  --color-slate-950: #262930;
+  --color-slate-900: #353942;
+  --color-slate-800: #494f5c;
+  --color-slate-700: #5f6675;
+  --color-slate-600: #7c8496;
+  --color-slate-500: #a2aab9;
+  --color-slate-400: #c7cdd8;
+  --color-slate-300: #dce1ea;
+  --color-slate-200: #edf0f5;
+  --color-slate-100: #f6f8fb;
+}
+
 @layer base {
   :root {
     --safe-top: env(safe-area-inset-top, 0px);

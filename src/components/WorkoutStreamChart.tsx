@@ -61,23 +61,23 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
       <div className="h-64 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#1e293b" : "#e2e8f0"} />
+            <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
             <XAxis
               dataKey="timeLabel"
-              tick={{ fill: isDark ? "#94a3b8" : "#475569", fontSize: 11 }}
+              tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 11 }}
               minTickGap={35}
             />
-            <YAxis yAxisId="left" tick={{ fill: isDark ? "#94a3b8" : "#475569", fontSize: 11 }} />
+            <YAxis yAxisId="left" tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 11 }} />
             <YAxis
               yAxisId="right"
               orientation="right"
-              tick={{ fill: isDark ? "#64748b" : "#64748b", fontSize: 11 }}
+              tick={{ fill: isDark ? "#a2aab9" : "#64748b", fontSize: 11 }}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: isDark ? "#0f172a" : "#ffffff",
-                borderColor: isDark ? "#334155" : "#cbd5e1",
-                color: isDark ? "#f8fafc" : "#0f172a",
+                backgroundColor: isDark ? "#353942" : "#ffffff",
+                borderColor: isDark ? "#5f6675" : "#cbd5e1",
+                color: isDark ? "#f6f8fb" : "#0f172a",
                 borderRadius: "0.75rem",
                 fontSize: "12px",
               }}
@@ -88,8 +88,8 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
                 type="monotone"
                 dataKey="elevation"
                 name="Altitude (m)"
-                fill={isDark ? "#334155" : "#cbd5e1"}
-                stroke={isDark ? "#64748b" : "#94a3b8"}
+                fill={isDark ? "#5f6675" : "#cbd5e1"}
+                stroke={isDark ? "#a2aab9" : "#94a3b8"}
                 fillOpacity={0.35}
                 dot={false}
               />

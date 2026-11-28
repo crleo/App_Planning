@@ -408,7 +408,7 @@ export function GeminiChatView({ analytics, settings }: GeminiChatViewProps) {
   const lastMessage = messages[messages.length - 1];
 
   return (
-    <section className="flex h-[calc(100dvh_-_12.5rem_-_env(safe-area-inset-top))] min-h-[460px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm sm:h-[calc(100dvh_-_9.5rem)] dark:border-slate-800 dark:bg-slate-900/80">
+    <section className="flex h-[calc(100dvh_-_9.75rem_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom))] min-h-[420px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:h-[calc(100dvh_-_3.25rem)] dark:border-slate-800 dark:bg-slate-900/90">
       {/* En-tête du chat */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 sm:px-4 dark:border-slate-800">
         <div className="flex items-center gap-2.5">

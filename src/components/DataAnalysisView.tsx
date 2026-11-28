@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -15,11 +15,9 @@ import {
 } from "recharts";
 import {
   Activity,
-  Layers,
   AlertTriangle,
   CheckCircle2,
   BookOpen,
-  SlidersHorizontal,
   Bot,
   ArrowRight,
 } from "lucide-react";
@@ -36,59 +34,13 @@ interface DataAnalysisViewProps {
 export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewProps) {
   const isDark = useIsDarkTheme();
   const [mounted, setMounted] = useState(false);
-
-  // Simulateur d'affûtage
-  const [taperDays, setTaperDays] = useState(12);
-  const [volumeReductionPct, setVolumeReductionPct] = useState(50);
-
   const [showReferenceSection, setShowReferenceSection] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const taperSimulation = useMemo(() => {
-    let simCtl = analytics.latestPmc.ctl;
-    let simAtl = analytics.latestPmc.atl;
-    const baselineDailyTss = Math.max(20, analytics.latestPmc.ctl);
-    const targetFloorFraction = 1 - volumeReductionPct / 100;
-
-    const points: Array<{
-      dayLabel: string;
-      ctl: number;
-      atl: number;
-      tsb: number;
-    }> = [];
-
-    for (let d = 1; d <= taperDays; d++) {
-      const decayFactor =
-        targetFloorFraction +
-        (1 - targetFloorFraction) * Math.exp((-2.5 * d) / Math.max(1, taperDays));
-      const dailyTss = Math.round(baselineDailyTss * decayFactor);
-      const tsb = Math.round((simCtl - simAtl) * 10) / 10;
-
-      simCtl = simCtl + (dailyTss - simCtl) / 42;
-      simAtl = simAtl + (dailyTss - simAtl) / 7;
-
-      points.push({
-        dayLabel: `J-${taperDays - d}`,
-        ctl: Math.round(simCtl * 10) / 10,
-        atl: Math.round(simAtl * 10) / 10,
-        tsb,
-      });
-    }
-
-    const raceDay = points[points.length - 1] ?? {
-      dayLabel: "J-0",
-      ctl: simCtl,
-      atl: simAtl,
-      tsb: Math.round((simCtl - simAtl) * 10) / 10,
-    };
-
-    return { raceDay };
-  }, [analytics.latestPmc, taperDays, volumeReductionPct]);
-
-  const { latestPmc, vector3d, monotony, decouplingHistory, interferenceAlerts } = analytics;
+  const { latestPmc, monotony, decouplingHistory, interferenceAlerts } = analytics;
 
   return (
     <div className="space-y-5">
@@ -118,7 +70,7 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
 
       {/* 2. Indicateurs clés : Forme, Fatigue, Fraîcheur, Régularité */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
           <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Condition (CTL)</p>
           <p className="mt-1 text-2xl font-bold text-sky-600 dark:text-sky-400">
             {latestPmc.ctl}
@@ -126,7 +78,7 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
           <p className="mt-0.5 text-[10px] text-slate-400">Moyenne pondérée 42j (EWMA)</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
           <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Fatigue (ATL)</p>
           <p className="mt-1 text-2xl font-bold text-rose-600 dark:text-rose-400">
             {latestPmc.atl}
@@ -136,7 +88,7 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
           <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Fraîcheur (TSB)</p>
           <p
             className={`mt-1 text-2xl font-bold ${
@@ -152,7 +104,7 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
           <p className="mt-0.5 text-[10px] text-slate-400">CTL - ATL • Repère course : +10 à +20</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
           <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
             Monotonie (7j)
           </p>
@@ -174,7 +126,7 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
       </section>
 
       {/* 3. Graphique d'évolution (42 jours) */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/70">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
         <div className="mb-3">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
             Évolution de la forme et de la fatigue (42 jours)
@@ -191,28 +143,28 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
                 data={analytics.pmcSeries}
                 margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#1e293b" : "#e2e8f0"} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
                 <XAxis
                   dataKey="shortDate"
-                  tick={{ fill: isDark ? "#94a3b8" : "#475569", fontSize: 10 }}
+                  tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
                   minTickGap={22}
                 />
-                <YAxis tick={{ fill: isDark ? "#94a3b8" : "#475569", fontSize: 10 }} />
+                <YAxis tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: isDark ? "#0f172a" : "#ffffff",
-                    borderColor: isDark ? "#334155" : "#cbd5e1",
-                    color: isDark ? "#f8fafc" : "#0f172a",
+                    backgroundColor: isDark ? "#353942" : "#ffffff",
+                    borderColor: isDark ? "#5f6675" : "#cbd5e1",
+                    color: isDark ? "#f6f8fb" : "#0f172a",
                     borderRadius: "0.75rem",
                     fontSize: "11px",
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: "11px" }} />
-                <ReferenceLine y={0} stroke={isDark ? "#475569" : "#94a3b8"} strokeDasharray="3 3" />
+                <ReferenceLine y={0} stroke={isDark ? "#7c8496" : "#94a3b8"} strokeDasharray="3 3" />
                 <Bar
                   dataKey="tss"
                   name="Charge jour"
-                  fill={isDark ? "#334155" : "#cbd5e1"}
+                  fill={isDark ? "#5f6675" : "#cbd5e1"}
                   radius={[2, 2, 0, 0]}
                 />
                 <Line
@@ -245,144 +197,9 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
         </div>
       </section>
 
-      {/* 4. Les 3 axes de charge (avec descriptif clair pour chaque axe) */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/70">
-        <div className="mb-4 flex items-center gap-2">
-          <Layers className="h-4 w-4 text-sky-500" />
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Répartition de la charge sur 7 jours (3 axes)
-            </h3>
-            <p className="text-[10px] text-slate-400">
-              Distinction entre effort cardiovasculaire, chocs/tissus et intensité musculaire
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-          {/* Axe 1 */}
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-sky-700 dark:text-sky-300">
-                  1. Axe métabolique
-                </span>
-                <span className="text-[10px] text-slate-400">Cardio &amp; effort</span>
-              </div>
-              <p className="mt-1 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
-                Mesure la fatigue physiologique globale liée à la fréquence cardiaque, à la durée et
-                à l&apos;effort ressenti.
-              </p>
-            </div>
-
-            <div className="mt-3 space-y-1.5 border-t border-slate-200/80 pt-2.5 text-xs dark:border-slate-800">
-              <div className="flex justify-between">
-                <span className="text-slate-500">
-                  Charge cardiaque <span className="text-[10px] text-slate-400">(TRIMP)</span>
-                </span>
-                <strong className="text-slate-900 dark:text-white">{vector3d.weeklyTrimp}</strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">
-                  Effort perçu <span className="text-[10px] text-slate-400">(sRPE)</span>
-                </span>
-                <strong className="text-slate-900 dark:text-white">{vector3d.weeklySrpe}</strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[10px] text-slate-400">Moy. hebdo 28j (TRIMP)</span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-300">
-                  {vector3d.avg28dWeeklyTrimp}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Axe 2 */}
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                  2. Axe mécanique
-                </span>
-                <span className="text-[10px] text-slate-400">Chocs, muscles &amp; tendons</span>
-              </div>
-              <p className="mt-1 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
-                Reflète l&apos;usure physique des articulations, tendons et fibres musculaires due
-                aux impacts de course, au dénivelé et aux charges.
-              </p>
-            </div>
-
-            <div className="mt-3 space-y-1.5 border-t border-slate-200/80 pt-2.5 text-xs dark:border-slate-800">
-              <div className="flex justify-between">
-                <span className="text-slate-500">Distance course</span>
-                <strong className="text-slate-900 dark:text-white">
-                  {vector3d.weeklyRunKm} km{" "}
-                  <span className="text-[10px] font-normal text-slate-400">
-                    (28j: {vector3d.avg28dWeeklyRunKm})
-                  </span>
-                </strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Dénivelé positif</span>
-                <strong className="text-slate-900 dark:text-white">
-                  {vector3d.weeklyElevationGainM} m
-                </strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">Tonnage musculation</span>
-                <strong className="text-slate-900 dark:text-white">
-                  {vector3d.weeklyStrengthTonnageKg} kg
-                </strong>
-              </div>
-            </div>
-          </div>
-
-          {/* Axe 3 */}
-          <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-amber-700 dark:text-amber-300">
-                  3. Axe neuromusculaire
-                </span>
-                <span className="text-[10px] text-slate-400">Vitesse &amp; intensité</span>
-              </div>
-              <p className="mt-1 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
-                Cible les efforts soutenus à haute intensité et le recrutement nerveux rapide (allures
-                vives, seuils, charges lourdes).
-              </p>
-            </div>
-
-            <div className="mt-3 space-y-1.5 border-t border-slate-200/80 pt-2.5 text-xs dark:border-slate-800">
-              <div className="flex justify-between">
-                <span className="text-slate-500">
-                  Haute intensité <span className="text-[10px] text-slate-400">(&gt;CP/CS)</span>
-                </span>
-                <strong className="text-slate-900 dark:text-white">
-                  {vector3d.weeklyHighIntensityMin} min
-                </strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">
-                  Séries lourdes <span className="text-[10px] text-slate-400">(&le;6 reps)</span>
-                </span>
-                <strong className="text-slate-900 dark:text-white">
-                  {vector3d.weeklyHeavyStrengthSets}
-                </strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[10px] text-slate-400">Total TSS 7j</span>
-                <span className="text-[11px] text-slate-600 dark:text-slate-300">
-                  {vector3d.weeklyTss}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. Découplage aérobie & Interférences */}
+      {/* 4. Découplage aérobie & Interférences */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/70">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
           <div className="mb-3 flex items-center gap-2">
             <Activity className="h-4 w-4 text-sky-500" />
             <div>
@@ -396,7 +213,7 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
           </div>
 
           {decouplingHistory.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-slate-800">
+            <p className="rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-slate-700">
               Aucune sortie d&apos;endurance (&ge; 30 min avec données FC + allure/puissance)
               disponible.
             </p>
@@ -443,7 +260,7 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
           )}
         </section>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/70">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
           <div className="mb-3 flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 text-amber-500" />
             <div>
@@ -482,68 +299,8 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
         </section>
       </div>
 
-      {/* 6. Simulateur d'affûtage */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/70">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-emerald-500" />
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Simulateur d&apos;affûtage (tapering)
-              </h3>
-              <p className="text-[10px] text-slate-400">
-                Protocole Bosquet et al. : baisse exponentielle du volume (41–60% sur 8–14j) en
-                gardant l&apos;intensité
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs">
-            Jour J estimé :{" "}
-            <strong className="text-emerald-700 dark:text-emerald-300">
-              TSB{" "}
-              {taperSimulation.raceDay.tsb > 0
-                ? `+${taperSimulation.raceDay.tsb}`
-                : taperSimulation.raceDay.tsb}
-            </strong>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 flex justify-between text-xs text-slate-600 dark:text-slate-300">
-              <span>Durée</span>
-              <strong>{taperDays} jours</strong>
-            </label>
-            <input
-              type="range"
-              min={7}
-              max={16}
-              value={taperDays}
-              onChange={(e) => setTaperDays(Number(e.target.value))}
-              className="w-full accent-sky-500"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 flex justify-between text-xs text-slate-600 dark:text-slate-300">
-              <span>Réduction du volume</span>
-              <strong>-{volumeReductionPct}%</strong>
-            </label>
-            <input
-              type="range"
-              min={30}
-              max={65}
-              value={volumeReductionPct}
-              onChange={(e) => setVolumeReductionPct(Number(e.target.value))}
-              className="w-full accent-emerald-500"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* 7. Référentiel & limites (replié par défaut pour garder une page lisible) */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/70">
+      {/* 5. Référentiel & limites (replié par défaut pour garder une page lisible) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
         <button
           type="button"
           onClick={() => setShowReferenceSection((prev) => !prev)}
@@ -580,24 +337,28 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
                   <tr>
                     <td className="py-2 pr-2 font-semibold">Cyclisme</td>
                     <td className="py-2 px-2">Puissance critique &amp; W&apos;bal</td>
-                    <td className="py-2 pl-2 text-[10px] text-slate-500">P(t) = CP + W&apos;/t</td>
+                    <td className="py-2 pl-2 text-[10px] text-slate-500 dark:text-slate-400">
+                      P(t) = CP + W&apos;/t
+                    </td>
                   </tr>
                   <tr>
                     <td className="py-2 pr-2 font-semibold">Course à pied</td>
                     <td className="py-2 px-2">Vitesse critique &amp; NGP</td>
-                    <td className="py-2 pl-2 text-[10px] text-slate-500">v(t) = CS + D&apos;/t</td>
+                    <td className="py-2 pl-2 text-[10px] text-slate-500 dark:text-slate-400">
+                      v(t) = CS + D&apos;/t
+                    </td>
                   </tr>
                   <tr>
                     <td className="py-2 pr-2 font-semibold">Natation</td>
                     <td className="py-2 px-2">CSS &amp; SWOLF</td>
-                    <td className="py-2 pl-2 text-[10px] text-slate-500">
+                    <td className="py-2 pl-2 text-[10px] text-slate-500 dark:text-slate-400">
                       CSS = (D₂ - D₁)/(t₂ - t₁)
                     </td>
                   </tr>
                   <tr>
                     <td className="py-2 pr-2 font-semibold">Musculation</td>
                     <td className="py-2 px-2">Force-Vitesse &amp; VBT</td>
-                    <td className="py-2 pl-2 text-[10px] text-slate-500">
+                    <td className="py-2 pl-2 text-[10px] text-slate-500 dark:text-slate-400">
                       F(v) = F₀(1 - v/v₀)
                     </td>
                   </tr>
@@ -605,16 +366,16 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
               </table>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 text-[11px] text-slate-600 md:grid-cols-3 dark:text-slate-400">
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950/60">
+            <div className="grid grid-cols-1 gap-2.5 text-[11px] text-slate-600 md:grid-cols-3 dark:text-slate-300">
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950/80">
                 <strong className="text-slate-900 dark:text-white">Stress mécanique :</strong> le TSS
                 ignore les impacts excentriques de course et les micro-lésions tendineuses.
               </div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950/60">
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950/80">
                 <strong className="text-slate-900 dark:text-white">Durabilité :</strong> les tests
                 à frais surestiment la tenue en fin d&apos;effort long (après accumulation de kJ).
               </div>
-              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950/60">
+              <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950/80">
                 <strong className="text-slate-900 dark:text-white">Capteurs :</strong> surveiller le
                 cadence lock au poignet et la dérive barométrique.
               </div>

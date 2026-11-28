@@ -25,7 +25,12 @@ export function useIsDarkTheme(): boolean {
   return isDark;
 }
 
-export function ThemeToggle() {
+interface ThemeToggleProps {
+  showLabel?: boolean;
+  className?: string;
+}
+
+export function ThemeToggle({ showLabel = false, className = "" }: ThemeToggleProps) {
   const [mounted, setMounted] = useState(false);
   const isDark = useIsDarkTheme();
 
@@ -49,7 +54,7 @@ export function ThemeToggle() {
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", nextIsDark ? "#090d16" : "#f8fafc");
+      metaTheme.setAttribute("content", nextIsDark ? "#2b2e35" : "#f8fafc");
     }
   };
 
@@ -59,14 +64,17 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       title={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
       aria-label={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
-      className="inline-flex min-h-[40px] min-w-[40px] touch-manipulation items-center justify-center rounded-xl border border-slate-300 bg-white px-2.5 text-slate-700 transition hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-200 dark:hover:text-amber-300"
+      className={`inline-flex min-h-[40px] min-w-[40px] touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-200 dark:hover:text-amber-300 ${className}`}
     >
       {!mounted ? (
-        <Moon className="h-4 w-4" />
+        <Moon className="h-4 w-4 shrink-0" />
       ) : isDark ? (
-        <Sun className="h-4 w-4 text-amber-400" />
+        <Sun className="h-4 w-4 shrink-0 text-amber-400" />
       ) : (
-        <Moon className="h-4 w-4 text-slate-700" />
+        <Moon className="h-4 w-4 shrink-0 text-slate-700" />
+      )}
+      {showLabel && (
+        <span>{!mounted ? "Thème" : isDark ? "Mode clair" : "Mode sombre"}</span>
       )}
     </button>
   );

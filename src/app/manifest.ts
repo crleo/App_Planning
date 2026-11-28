@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Suivi physiologique, planification structurée et synchronisation Coros locale.",
     start_url: "/",
     display: "standalone",
-    background_color: "#090d16",
-    theme_color: "#090d16",
+    background_color: "#2b2e35",
+    theme_color: "#2b2e35",
     orientation: "any",
     icons: [
       {
