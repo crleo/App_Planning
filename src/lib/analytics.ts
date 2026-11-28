@@ -60,6 +60,46 @@ export interface MonotonyMetrics {
   status: "optimal" | "moderate" | "high_risk";
 }
 
+export type TidProfileType =
+  | "polarized_strict"
+  | "polarized"
+  | "pyramidal"
+  | "threshold"
+  | "high_intensity"
+  | "base_endurance"
+  | "insufficient_data";
+
+export interface TrainingZoneBucket {
+  zone: "Z1" | "Z2" | "Z3" | "Z4" | "Z5";
+  label: string;
+  shortLabel: string;
+  color: string;
+  minutes: number;
+  tss: number;
+  timePercent: number;
+  loadPercent: number;
+}
+
+export interface ZoneDistributionWindow {
+  windowDays: 7 | 28 | 90;
+  totalMinutes: number;
+  totalTss: number;
+  sessionsCount: number;
+  streamBasedCount: number;
+  zones: TrainingZoneBucket[];
+  /** Regroupement 3 zones physiologiques (Seiler) */
+  lowPct: number; // Z1 + Z2 (< VT1)
+  moderatePct: number; // Z3 (VT1 - VT2)
+  highPct: number; // Z4 + Z5 (> VT2)
+  lowLoadPct: number;
+  moderateLoadPct: number;
+  highLoadPct: number;
+  polarizationIndex: number | null; // Treff et al. log10(Z1_2 / Z3 * Z4_5)
+  profile: TidProfileType;
+  profileLabel: string;
+  profileDescription: string;
+}
+
 export interface AnalyticsSummary {
   pmcSeries: DailyPmcPoint[];
   latestPmc: DailyPmcPoint;
@@ -67,6 +107,7 @@ export interface AnalyticsSummary {
   decouplingHistory: DecouplingEntry[];
   monotony: MonotonyMetrics;
   interferenceAlerts: InterferenceAlert[];
+  zoneDistributions: Record<"7d" | "28d" | "90d", ZoneDistributionWindow>;
   completedCount90d: number;
 }
 
@@ -150,6 +191,290 @@ export function computeAerobicDecoupling(
     efSecondHalf: Math.round(ef2 * 100) / 100,
     decouplingPercent: Math.round(decoupling * 10) / 10,
     metricBasis: usePower ? "Puissance/FC" : "Vitesse/FC",
+  };
+}
+
+const ZONE_META: Array<{
+  zone: "Z1" | "Z2" | "Z3" | "Z4" | "Z5";
+  label: string;
+  shortLabel: string;
+  color: string;
+  tssWeight: number;
+}> = [
+  { zone: "Z1", label: "Z1 • Récupération", shortLabel: "Z1 Récup", color: "#94a3b8", tssWeight: 0.25 },
+  { zone: "Z2", label: "Z2 • Endurance (EF)", shortLabel: "Z2 Endur.", color: "#0ea5e9", tssWeight: 0.46 },
+  { zone: "Z3", label: "Z3 • Tempo / Modérée", shortLabel: "Z3 Tempo", color: "#10b981", tssWeight: 0.69 },
+  { zone: "Z4", label: "Z4 • Seuil (LT2)", shortLabel: "Z4 Seuil", color: "#f59e0b", tssWeight: 0.94 },
+  { zone: "Z5", label: "Z5 • VO2max / Anaérobie", shortLabel: "Z5 VO2max", color: "#f43f5e", tssWeight: 1.25 },
+];
+
+function classifyRatioToZone(ratio: number, thresholds: [number, number, number, number]): 0 | 1 | 2 | 3 | 4 {
+  if (ratio < thresholds[0]) return 0;
+  if (ratio < thresholds[1]) return 1;
+  if (ratio < thresholds[2]) return 2;
+  if (ratio < thresholds[3]) return 3;
+  return 4;
+}
+
+function classifyWorkoutZones(
+  workout: WorkoutRecord,
+  streams: StreamPoint[] | undefined,
+  settings: UserSettingsData
+): { zoneSec: [number, number, number, number, number]; usedStream: boolean } {
+  const zoneSec: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+  const ftp = Math.max(80, settings.ftpWatts || 260);
+  const lthr = Math.max(100, settings.lthrBpm || 172);
+  const thrPace = Math.max(150, settings.thresholdPaceSecPerKm || 255); // sec/km
+  const thrSpeedMps = 1000 / thrPace;
+
+  // 1. Calcul précis point par point sur les streams si disponibles
+  if (streams && streams.length >= 10) {
+    let validStreamSec = 0;
+    for (let i = 0; i < streams.length; i++) {
+      const p = streams[i];
+      const nextT = i + 1 < streams.length ? streams[i + 1].t : p.t + 1;
+      const dt = Math.min(30, Math.max(1, nextT - p.t));
+
+      let zIdx: 0 | 1 | 2 | 3 | 4 | null = null;
+
+      if (workout.sport === "bike" && p.power !== null && p.power > 0) {
+        zIdx = classifyRatioToZone(p.power / ftp, [0.55, 0.75, 0.9, 1.05]);
+      } else if (workout.sport === "run" && p.speedMps !== null && p.speedMps > 0.8) {
+        zIdx = classifyRatioToZone(p.speedMps / thrSpeedMps, [0.78, 0.88, 0.95, 1.03]);
+      } else if (workout.sport === "run" && p.paceSecPerKm !== null && p.paceSecPerKm > 120 && p.paceSecPerKm < 900) {
+        zIdx = classifyRatioToZone(thrPace / p.paceSecPerKm, [0.78, 0.88, 0.95, 1.03]);
+      } else if (p.hr !== null && p.hr > 60) {
+        zIdx = classifyRatioToZone(p.hr / lthr, [0.81, 0.89, 0.95, 1.01]);
+      }
+
+      if (zIdx !== null) {
+        zoneSec[zIdx] += dt;
+        validStreamSec += dt;
+      }
+    }
+
+    if (validStreamSec >= 60) {
+      // Recaler proportionnellement sur la durée réelle si le stream a été sous-échantillonné
+      const actualDur = workout.actualDurationSec ?? validStreamSec;
+      if (actualDur > 0 && Math.abs(actualDur - validStreamSec) / actualDur > 0.08) {
+        const scale = actualDur / validStreamSec;
+        for (let k = 0; k < 5; k++) zoneSec[k] *= scale;
+      }
+      return { zoneSec, usedStream: true };
+    }
+  }
+
+  // 2. Fallback sur les métriques globales de la séance
+  const dur = workout.actualDurationSec ?? workout.plannedDurationSec ?? 0;
+  if (dur <= 0) return { zoneSec, usedStream: false };
+
+  let primaryZone: 0 | 1 | 2 | 3 | 4 = 1; // Z2 par défaut pour l'endurance
+  if (workout.sport === "bike" && (workout.normalizedPower || workout.avgPower)) {
+    const pwr = workout.normalizedPower ?? workout.avgPower ?? 0;
+    primaryZone = classifyRatioToZone(pwr / ftp, [0.55, 0.75, 0.9, 1.05]);
+  } else if (workout.sport === "run" && workout.avgPaceSecPerKm && workout.avgPaceSecPerKm > 120) {
+    primaryZone = classifyRatioToZone(thrPace / workout.avgPaceSecPerKm, [0.78, 0.88, 0.95, 1.03]);
+  } else if (workout.avgHr && workout.avgHr > 60) {
+    primaryZone = classifyRatioToZone(workout.avgHr / lthr, [0.81, 0.89, 0.95, 1.01]);
+  } else if (workout.intensityFactor && workout.intensityFactor > 0) {
+    primaryZone = classifyRatioToZone(workout.intensityFactor, [0.6, 0.75, 0.88, 1.0]);
+  } else if (workout.rpe && workout.rpe > 0) {
+    if (workout.rpe <= 3) primaryZone = 0;
+    else if (workout.rpe <= 5) primaryZone = 1;
+    else if (workout.rpe <= 6) primaryZone = 2;
+    else if (workout.rpe <= 8) primaryZone = 3;
+    else primaryZone = 4;
+  }
+
+  // Pour les séances intenses sans stream, on répartit 30% en échauffement/retour au calme (Z1/Z2) et 70% dans la zone cible
+  if (primaryZone >= 3) {
+    zoneSec[1] += dur * 0.3;
+    zoneSec[primaryZone] += dur * 0.7;
+  } else {
+    zoneSec[primaryZone] += dur;
+  }
+
+  return { zoneSec, usedStream: false };
+}
+
+function classifyTidProfile(
+  lowPct: number,
+  moderatePct: number,
+  highPct: number,
+  totalMinutes: number
+): {
+  profile: TidProfileType;
+  profileLabel: string;
+  profileDescription: string;
+  polarizationIndex: number | null;
+} {
+  if (totalMinutes < 30) {
+    return {
+      profile: "insufficient_data",
+      profileLabel: "Données insuffisantes",
+      profileDescription:
+        "Complétez au moins 30 min d'endurance (course, vélo ou natation) sur cette période pour identifier votre modèle de répartition.",
+      polarizationIndex: null,
+    };
+  }
+
+  // Indice de polarisation de Treff et al. (2019) : PI = log10(Z1_2 / Z3 * Z4_5 * 100)
+  let pi: number | null = null;
+  if (highPct > 0 && lowPct > 0) {
+    const z1 = lowPct / 100;
+    const z2 = Math.max(0.01, moderatePct / 100);
+    const z3 = highPct / 100;
+    const rawPi = Math.log10((z1 / z2) * z3 * 100);
+    pi = Math.round(rawPi * 100) / 100;
+  }
+
+  if (lowPct >= 90 && highPct < 5) {
+    return {
+      profile: "base_endurance",
+      profileLabel: "Base aérobie / Volume",
+      profileDescription:
+        "Répartition quasi exclusivement en endurance fondamentale (Z1–Z2). Idéal en reprise, fondation hivernale ou récupération, mais manque de stimulus haute intensité en phase spécifique.",
+      polarizationIndex: pi,
+    };
+  }
+
+  if (lowPct >= 75 && highPct >= 10 && moderatePct <= 8 && highPct > moderatePct && (pi === null || pi >= 2.0)) {
+    return {
+      profile: "polarized_strict",
+      profileLabel: "Polarisé strict (80/20)",
+      profileDescription:
+        "Modèle polarisé pur (Seiler) : très fort socle en Z1–Z2, zone grise Z3 quasi absente et intensités franches en Z4–Z5. Optimal pour maximiser VO2max tout en limitant la fatigue chronique.",
+      polarizationIndex: pi,
+    };
+  }
+
+  if (lowPct >= 70 && highPct > moderatePct && moderatePct < 15) {
+    return {
+      profile: "polarized",
+      profileLabel: "Polarisé",
+      profileDescription:
+        "Distribution polarisée équilibrée : majorité du temps en basse intensité (Z1–Z2) avec plus de travail haute intensité (Z4–Z5) que de zone modérée (Z3).",
+      polarizationIndex: pi,
+    };
+  }
+
+  if (lowPct >= 55 && lowPct > moderatePct && moderatePct >= highPct) {
+    return {
+      profile: "pyramidal",
+      profileLabel: "Pyramidal",
+      profileDescription:
+        "Modèle pyramidal classique (Z1–Z2 > Z3 ≥ Z4–Z5) : solide base aérobie complétée par du tempo/allure spécifique puis une pointe d'intensité. Très efficace en préparation marathon, trail ou cyclosportive.",
+      polarizationIndex: pi,
+    };
+  }
+
+  if (highPct >= 25) {
+    return {
+      profile: "high_intensity",
+      profileLabel: "Haute intensité (HIIT)",
+      profileDescription:
+        "Part élevée en Z4–Z5 (≥ 25%). Pertinent sur un bloc choc court, mais à surveiller pour éviter le surentraînement et préserver la fraîcheur.",
+      polarizationIndex: pi,
+    };
+  }
+
+  return {
+    profile: "threshold",
+    profileLabel: "Seuil / Zone modérée",
+    profileDescription:
+      "Forte proportion en zone modérée/tempo (Z3–Seuil). Utile pour travailler l'allure spécifique, mais attention à la « zone grise » qui génère de la fatigue sans maximiser les adaptations périphériques ou VO2max.",
+    polarizationIndex: pi,
+  };
+}
+
+function buildZoneDistributionWindow(
+  windowDays: 7 | 28 | 90,
+  todayStr: string,
+  completedWorkouts: WorkoutRecord[],
+  streamsByWorkoutId: Record<number, StreamPoint[]>,
+  settings: UserSettingsData
+): ZoneDistributionWindow {
+  const startDate = addDaysISO(todayStr, -(windowDays - 1));
+  const endurance = completedWorkouts.filter(
+    (w) =>
+      w.date >= startDate &&
+      w.date <= todayStr &&
+      (w.sport === "run" || w.sport === "bike" || w.sport === "swim")
+  );
+
+  const totalZoneSec: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+  const totalZoneTss: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+  let streamBasedCount = 0;
+
+  for (const w of endurance) {
+    const { zoneSec, usedStream } = classifyWorkoutZones(w, streamsByWorkoutId[w.id], settings);
+    if (usedStream) streamBasedCount++;
+
+    const durSec = zoneSec.reduce((a, b) => a + b, 0);
+    const workoutTss = w.tss ?? (durSec > 0 ? (durSec / 3600) * 48 : 0);
+
+    // Pondération du TSS par zone proportionnelle à durée * poids_intensité
+    let weightedSum = 0;
+    for (let k = 0; k < 5; k++) {
+      weightedSum += zoneSec[k] * ZONE_META[k].tssWeight;
+    }
+
+    for (let k = 0; k < 5; k++) {
+      totalZoneSec[k] += zoneSec[k];
+      if (weightedSum > 0 && workoutTss > 0) {
+        totalZoneTss[k] += workoutTss * ((zoneSec[k] * ZONE_META[k].tssWeight) / weightedSum);
+      }
+    }
+  }
+
+  const sumSec = totalZoneSec.reduce((a, b) => a + b, 0);
+  const sumTss = totalZoneTss.reduce((a, b) => a + b, 0);
+  const totalMinutes = Math.round(sumSec / 60);
+
+  const zones: TrainingZoneBucket[] = ZONE_META.map((meta, idx) => {
+    const minutes = Math.round((totalZoneSec[idx] / 60) * 10) / 10;
+    const tss = Math.round(totalZoneTss[idx] * 10) / 10;
+    const timePercent = sumSec > 0 ? Math.round((totalZoneSec[idx] / sumSec) * 1000) / 10 : 0;
+    const loadPercent = sumTss > 0 ? Math.round((totalZoneTss[idx] / sumTss) * 1000) / 10 : 0;
+    return {
+      zone: meta.zone,
+      label: meta.label,
+      shortLabel: meta.shortLabel,
+      color: meta.color,
+      minutes,
+      tss,
+      timePercent,
+      loadPercent,
+    };
+  });
+
+  const lowPct = Math.round((zones[0].timePercent + zones[1].timePercent) * 10) / 10;
+  const moderatePct = Math.round(zones[2].timePercent * 10) / 10;
+  const highPct = Math.round((zones[3].timePercent + zones[4].timePercent) * 10) / 10;
+
+  const lowLoadPct = Math.round((zones[0].loadPercent + zones[1].loadPercent) * 10) / 10;
+  const moderateLoadPct = Math.round(zones[2].loadPercent * 10) / 10;
+  const highLoadPct = Math.round((zones[3].loadPercent + zones[4].loadPercent) * 10) / 10;
+
+  const tid = classifyTidProfile(lowPct, moderatePct, highPct, totalMinutes);
+
+  return {
+    windowDays,
+    totalMinutes,
+    totalTss: Math.round(sumTss),
+    sessionsCount: endurance.length,
+    streamBasedCount,
+    zones,
+    lowPct,
+    moderatePct,
+    highPct,
+    lowLoadPct,
+    moderateLoadPct,
+    highLoadPct,
+    polarizationIndex: tid.polarizationIndex,
+    profile: tid.profile,
+    profileLabel: tid.profileLabel,
+    profileDescription: tid.profileDescription,
   };
 }
 
@@ -346,6 +671,13 @@ export function buildAnalyticsSummary(params: {
     }
   }
 
+  // 6. Répartition par zones d'entraînement & modèle TID (7j / 28j / 90j)
+  const zoneDistributions = {
+    "7d": buildZoneDistributionWindow(7, todayStr, completed, streamsByWorkoutId, settings),
+    "28d": buildZoneDistributionWindow(28, todayStr, completed, streamsByWorkoutId, settings),
+    "90d": buildZoneDistributionWindow(90, todayStr, completed, streamsByWorkoutId, settings),
+  };
+
   return {
     pmcSeries,
     latestPmc,
@@ -353,6 +685,7 @@ export function buildAnalyticsSummary(params: {
     decouplingHistory,
     monotony: monotonyMetrics,
     interferenceAlerts,
+    zoneDistributions,
     completedCount90d: completed.length,
   };
 }

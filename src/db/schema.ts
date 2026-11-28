@@ -146,9 +146,27 @@ export const racePlans = sqliteTable("race_plans", {
   createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
 });
 
+export type GearCategory = "running_shoes" | "bike" | "wetsuit" | "other";
+export type GearStatus = "active" | "retired";
+
+export const gear = sqliteTable("gear", {
+  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+  name: text("name").notNull(),
+  category: text("category").$type<GearCategory>().default("running_shoes").notNull(),
+  brand: text("brand"),
+  distanceKm: real("distance_km").default(0).notNull(),
+  maxDistanceKm: real("max_distance_km"),
+  status: text("status").$type<GearStatus>().default("active").notNull(),
+  purchaseDate: text("purchase_date"),
+  retiredAt: text("retired_at"),
+  notes: text("notes"),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
+});
+
 export type WorkoutRow = typeof workouts.$inferSelect;
 export type ExerciseRow = typeof exercises.$inferSelect;
 export type UserSettingsRow = typeof userSettings.$inferSelect;
 export type TrainingPlanRow = typeof trainingPlans.$inferSelect;
 export type PlanWorkoutRow = typeof planWorkouts.$inferSelect;
 export type RacePlanRow = typeof racePlans.$inferSelect;
+export type GearRow = typeof gear.$inferSelect;

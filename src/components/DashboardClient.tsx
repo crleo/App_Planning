@@ -19,6 +19,7 @@ import { VolumeStackedChart } from "./VolumeStackedChart";
 import { DataAnalysisView } from "./DataAnalysisView";
 import { GeminiChatView } from "./GeminiChatView";
 import { RacePlanView } from "./RacePlanView";
+import { GearView } from "./GearView";
 import { WorkoutDetailModal } from "./WorkoutDetailModal";
 import { WorkoutFormModal, type ExerciseLibraryItem } from "./WorkoutFormModal";
 import { SettingsModal } from "./SettingsModal";
@@ -213,6 +214,8 @@ export function DashboardClient({
                 onOpenCoach={() => setActiveTab("coach")}
               />
             )}
+
+            {activeTab === "gear" && <GearView />}
 
             {activeTab === "coach" && <GeminiChatView analytics={analytics} settings={settings} />}
           </div>

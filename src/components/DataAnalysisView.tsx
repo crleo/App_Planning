@@ -4,8 +4,10 @@ import { useState, useEffect } from "react";
 import {
   ResponsiveContainer,
   ComposedChart,
+  BarChart,
   Line,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -20,8 +22,9 @@ import {
   BookOpen,
   Bot,
   ArrowRight,
+  Layers,
 } from "lucide-react";
-import type { AnalyticsSummary } from "@/lib/analytics";
+import type { AnalyticsSummary, TidProfileType } from "@/lib/analytics";
 import type { UserSettingsData } from "@/lib/types";
 import { useIsDarkTheme } from "./ThemeToggle";
 
@@ -31,16 +34,40 @@ interface DataAnalysisViewProps {
   onOpenCoach?: () => void;
 }
 
+const TID_BADGE_STYLES: Record<TidProfileType, string> = {
+  polarized_strict:
+    "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  polarized: "border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  pyramidal: "border-indigo-500/40 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
+  threshold: "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  high_intensity: "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300",
+  base_endurance: "border-cyan-500/40 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",
+  insufficient_data:
+    "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
+};
+
+function formatMinutesCompact(min: number): string {
+  const total = Math.round(min);
+  if (total < 60) return `${total} min`;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return m > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
+}
+
 export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewProps) {
   const isDark = useIsDarkTheme();
   const [mounted, setMounted] = useState(false);
   const [showReferenceSection, setShowReferenceSection] = useState(false);
+  const [zoneWindow, setZoneWindow] = useState<"7d" | "28d" | "90d">("28d");
+  const [zoneMetric, setZoneMetric] = useState<"load" | "time">("load");
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const { latestPmc, monotony, decouplingHistory, interferenceAlerts } = analytics;
+  const { latestPmc, monotony, decouplingHistory, interferenceAlerts, zoneDistributions } =
+    analytics;
+  const activeZones = zoneDistributions[zoneWindow];
 
   return (
     <div className="space-y-5">
@@ -194,6 +221,211 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
               </ComposedChart>
             </ResponsiveContainer>
           )}
+        </div>
+      </section>
+
+      {/* 3b. Répartition de la charge par zones d'entraînement & Analyse rapide (TID) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <Layers className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Répartition de la charge par zones d&apos;entraînement
+              </h3>
+              <p className="text-[10px] text-slate-400">
+                {activeZones.sessionsCount} séance{activeZones.sessionsCount > 1 ? "s" : ""}{" "}
+                d&apos;endurance • {formatMinutesCompact(activeZones.totalMinutes)} •{" "}
+                {activeZones.totalTss} TSS
+                {activeZones.streamBasedCount > 0
+                  ? ` (${activeZones.streamBasedCount} analysée${activeZones.streamBasedCount > 1 ? "s" : ""} point par point)`
+                  : ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-950/70">
+              {(["7d", "28d", "90d"] as const).map((win) => (
+                <button
+                  key={win}
+                  type="button"
+                  onClick={() => setZoneWindow(win)}
+                  className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                    zoneWindow === win
+                      ? "bg-sky-500 text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                  }`}
+                >
+                  {win === "7d" ? "7j" : win === "28d" ? "28j" : "90j"}
+                </button>
+              ))}
+            </div>
+
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-950/70">
+              <button
+                type="button"
+                onClick={() => setZoneMetric("load")}
+                className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                  zoneMetric === "load"
+                    ? "bg-slate-800 text-white dark:bg-slate-700"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                }`}
+              >
+                Charge (TSS)
+              </button>
+              <button
+                type="button"
+                onClick={() => setZoneMetric("time")}
+                className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                  zoneMetric === "time"
+                    ? "bg-slate-800 text-white dark:bg-slate-700"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                }`}
+              >
+                Temps
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          {/* Diagramme en barres Z1 -> Z5 */}
+          <div className="h-56 w-full min-w-0 lg:col-span-7">
+            {mounted && (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={activeZones.zones}
+                  margin={{ top: 8, right: 12, left: -18, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
+                  <XAxis
+                    dataKey="shortLabel"
+                    tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                  />
+                  <YAxis
+                    unit="%"
+                    domain={[0, 100]}
+                    tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: isDark ? "#353942" : "#ffffff",
+                      borderColor: isDark ? "#5f6675" : "#cbd5e1",
+                      color: isDark ? "#f6f8fb" : "#0f172a",
+                      borderRadius: "0.75rem",
+                      fontSize: "11px",
+                    }}
+                    formatter={(value, _name, item) => {
+                      const bucket = item?.payload as
+                        | { minutes: number; tss: number; timePercent: number; loadPercent: number }
+                        | undefined;
+                      if (!bucket) return [`${value}%`, ""];
+                      if (zoneMetric === "load") {
+                        return [
+                          `${bucket.loadPercent}% (${bucket.tss} TSS • ${formatMinutesCompact(bucket.minutes)})`,
+                          "Charge",
+                        ];
+                      }
+                      return [
+                        `${bucket.timePercent}% (${formatMinutesCompact(bucket.minutes)} • ${bucket.tss} TSS)`,
+                        "Temps",
+                      ];
+                    }}
+                  />
+                  <Bar
+                    dataKey={zoneMetric === "load" ? "loadPercent" : "timePercent"}
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={48}
+                  >
+                    {activeZones.zones.map((z) => (
+                      <Cell key={z.zone} fill={z.color} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+
+          {/* Analyse rapide TID (Pyramidal / Polarisé / Polarisé strict / Seuil...) */}
+          <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 lg:col-span-5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Analyse rapide (TID)
+                </span>
+                <span
+                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${TID_BADGE_STYLES[activeZones.profile]}`}
+                >
+                  {activeZones.profileLabel}
+                </span>
+              </div>
+
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                {activeZones.profileDescription}
+              </p>
+            </div>
+
+            {/* Barre 3 zones physiologiques (Seiler) */}
+            <div className="space-y-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
+              <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                <span>Répartition 3 zones ({zoneMetric === "load" ? "Charge" : "Temps"})</span>
+                {activeZones.polarizationIndex !== null && (
+                  <span className="font-mono text-[10px]">
+                    Indice PI :{" "}
+                    <strong className="text-slate-800 dark:text-slate-200">
+                      {activeZones.polarizationIndex}
+                    </strong>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                <div
+                  style={{
+                    width: `${zoneMetric === "load" ? activeZones.lowLoadPct : activeZones.lowPct}%`,
+                  }}
+                  className="bg-sky-500 transition-all"
+                  title="Basse intensité (Z1–Z2)"
+                />
+                <div
+                  style={{
+                    width: `${zoneMetric === "load" ? activeZones.moderateLoadPct : activeZones.moderatePct}%`,
+                  }}
+                  className="bg-emerald-500 transition-all"
+                  title="Modérée / Tempo (Z3)"
+                />
+                <div
+                  style={{
+                    width: `${zoneMetric === "load" ? activeZones.highLoadPct : activeZones.highPct}%`,
+                  }}
+                  className="bg-rose-500 transition-all"
+                  title="Haute intensité (Z4–Z5)"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+                <div className="rounded-lg bg-white/80 px-2 py-1.5 dark:bg-slate-900/70">
+                  <div className="font-bold text-sky-600 dark:text-sky-400">
+                    {zoneMetric === "load" ? activeZones.lowLoadPct : activeZones.lowPct}%
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Basse (Z1–Z2)</div>
+                </div>
+                <div className="rounded-lg bg-white/80 px-2 py-1.5 dark:bg-slate-900/70">
+                  <div className="font-bold text-emerald-600 dark:text-emerald-400">
+                    {zoneMetric === "load" ? activeZones.moderateLoadPct : activeZones.moderatePct}%
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Modérée (Z3)</div>
+                </div>
+                <div className="rounded-lg bg-white/80 px-2 py-1.5 dark:bg-slate-900/70">
+                  <div className="font-bold text-rose-600 dark:text-rose-400">
+                    {zoneMetric === "load" ? activeZones.highLoadPct : activeZones.highPct}%
+                  </div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Haute (Z4–Z5)</div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

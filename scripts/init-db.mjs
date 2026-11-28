@@ -113,6 +113,20 @@ db.exec(`
     nutrition_json TEXT NOT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS gear (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name TEXT NOT NULL,
+    category TEXT DEFAULT 'running_shoes' NOT NULL,
+    brand TEXT,
+    distance_km REAL DEFAULT 0 NOT NULL,
+    max_distance_km REAL,
+    status TEXT DEFAULT 'active' NOT NULL,
+    purchase_date TEXT,
+    retired_at TEXT,
+    notes TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
 `);
 
 // Compatibilité ascendante si une ancienne base SQLite est montée sans la colonne source_plan_id

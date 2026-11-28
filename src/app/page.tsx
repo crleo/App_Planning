@@ -35,11 +35,11 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     db.select().from(exercises),
   ]);
 
-  // Charger les streams pour la semaine affichée + les 12 dernières séances d'endurance (découplage aérobie)
+  // Charger les streams pour la semaine affichée + les 60 dernières séances d'endurance (zones + découplage)
   const recentEnduranceIds = [...workouts90d]
-    .filter((w) => w.status === "completed" && (w.sport === "run" || w.sport === "bike"))
+    .filter((w) => w.status === "completed" && (w.sport === "run" || w.sport === "bike" || w.sport === "swim"))
     .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 12)
+    .slice(0, 60)
     .map((w) => w.id);
 
   const uniqueStreamIds = Array.from(

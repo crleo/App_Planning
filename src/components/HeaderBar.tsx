@@ -14,10 +14,11 @@ import {
   Target,
   Bot,
   Flag,
+  Wrench,
 } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
-export type AppTab = "calendar" | "volume" | "analytics" | "coach" | "plans" | "race";
+export type AppTab = "calendar" | "volume" | "analytics" | "coach" | "plans" | "race" | "gear";
 
 export interface NavigationProps {
   activeTab: AppTab;
@@ -29,11 +30,12 @@ export interface NavigationProps {
 }
 
 const TABS: Array<{ id: AppTab; label: string; shortLabel: string; icon: ComponentType<{ className?: string }> }> = [
-  { id: "calendar", label: "Planning", shortLabel: "Planning", icon: CalendarDays },
+  { id: "calendar", label: "Planning", shortLabel: "Plan.", icon: CalendarDays },
   { id: "plans", label: "Plans", shortLabel: "Plans", icon: Target },
   { id: "race", label: "Course", shortLabel: "Course", icon: Flag },
-  { id: "volume", label: "Volume", shortLabel: "Volume", icon: BarChart3 },
+  { id: "volume", label: "Volume", shortLabel: "Vol.", icon: BarChart3 },
   { id: "analytics", label: "Analyse", shortLabel: "Analyse", icon: BrainCircuit },
+  { id: "gear", label: "Matériel", shortLabel: "Matos", icon: Wrench },
   { id: "coach", label: "Coach IA", shortLabel: "Coach", icon: Bot },
 ];
 
@@ -241,7 +243,7 @@ export function MobileBottomNav({
       aria-label="Navigation principale"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors md:hidden dark:border-slate-800 dark:bg-slate-900/95"
     >
-      <div className="grid grid-cols-6 gap-0.5 px-1 py-1.5">
+      <div className="grid grid-cols-7 gap-0.5 px-1 py-1.5">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -251,7 +253,7 @@ export function MobileBottomNav({
               type="button"
               onClick={() => onTabChange(tab.id)}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9.5px] font-medium transition active:scale-95 ${
+              className={`flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9px] font-medium transition active:scale-95 ${
                 isActive
                   ? "bg-sky-500/15 font-semibold text-sky-600 dark:bg-sky-500/20 dark:text-sky-300"
                   : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
