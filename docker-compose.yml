@@ -1,6 +1,8 @@
 services:
   plansport:
     image: ghcr.io/crleo/app_planning:latest
+    # Force le téléchargement de la dernière image à chaque (re)démarrage du projet
+    pull_policy: always
     container_name: plansport
     restart: unless-stopped
     ports:
