@@ -14,17 +14,14 @@ import {
   ReferenceLine,
 } from "recharts";
 import {
-  BrainCircuit,
-  Sparkles,
   Activity,
   Layers,
   AlertTriangle,
   CheckCircle2,
-  Gauge,
   BookOpen,
-  Send,
-  Loader2,
   SlidersHorizontal,
+  Bot,
+  ArrowRight,
 } from "lucide-react";
 import type { AnalyticsSummary } from "@/lib/analytics";
 import type { UserSettingsData } from "@/lib/types";
@@ -32,10 +29,11 @@ import { useIsDarkTheme } from "./ThemeToggle";
 
 interface DataAnalysisViewProps {
   analytics: AnalyticsSummary;
-  settings: UserSettingsData;
+  settings?: UserSettingsData;
+  onOpenCoach?: () => void;
 }
 
-export function DataAnalysisView({ analytics, settings }: DataAnalysisViewProps) {
+export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewProps) {
   const isDark = useIsDarkTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -43,13 +41,6 @@ export function DataAnalysisView({ analytics, settings }: DataAnalysisViewProps)
   const [taperDays, setTaperDays] = useState(12);
   const [volumeReductionPct, setVolumeReductionPct] = useState(50);
 
-  // État Gemini AI
-  const [customQuestion, setCustomQuestion] = useState("");
-  const [aiResponse, setAiResponse] = useState<string | null>(null);
-  const [aiModelUsed, setAiModelUsed] = useState<string | null>(null);
-  const [aiEndpointUsed, setAiEndpointUsed] = useState<string | null>(null);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [showReferenceSection, setShowReferenceSection] = useState(false);
 
   useEffect(() => {
@@ -97,168 +88,33 @@ export function DataAnalysisView({ analytics, settings }: DataAnalysisViewProps)
     return { raceDay };
   }, [analytics.latestPmc, taperDays, volumeReductionPct]);
 
-  const runGeminiAnalysis = async (promptType: string, questionOverride?: string) => {
-    setIsAnalyzing(true);
-    setAiError(null);
-
-    try {
-      const res = await fetch("/api/ai/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          promptType,
-          customQuestion: questionOverride ?? "",
-          analytics,
-          settings,
-        }),
-      });
-
-      const rawText = await res.text();
-      let data: {
-        ok?: boolean;
-        modelUsed?: string;
-        endpointUsed?: string;
-        analysis?: string;
-        error?: string;
-      } = {};
-
-      if (rawText.trim()) {
-        try {
-          data = JSON.parse(rawText) as typeof data;
-        } catch {
-          data = {
-            ok: false,
-            error: `Réponse serveur invalide (HTTP ${res.status}) : ${rawText.slice(0, 300)}`,
-          };
-        }
-      }
-
-      if (!res.ok || !data.ok) {
-        setAiError(
-          data.error ?? `Impossible de joindre l'API Gemini (HTTP ${res.status}).`
-        );
-      } else {
-        setAiResponse(data.analysis ?? null);
-        setAiModelUsed(data.modelUsed ?? null);
-        setAiEndpointUsed(data.endpointUsed ?? null);
-      }
-    } catch (err) {
-      setAiError(err instanceof Error ? err.message : "Erreur réseau lors de l'appel Gemini.");
-    } finally {
-      setIsAnalyzing(false);
-    }
-  };
-
   const { latestPmc, vector3d, monotony, decouplingHistory, interferenceAlerts } = analytics;
 
   return (
     <div className="space-y-5">
-      {/* 1. Coach Gemini */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/80">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
-            <BrainCircuit className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 sm:text-base dark:text-white">
-              Analyse IA avec Gemini
-            </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
-              Synthèse basée sur vos séances réelles, votre forme et la charge des 3 axes
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-3.5 flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={isAnalyzing}
-            onClick={() => void runGeminiAnalysis("global")}
-            className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-400 disabled:opacity-50 dark:text-slate-950"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Bilan global
-          </button>
-
-          <button
-            type="button"
-            disabled={isAnalyzing}
-            onClick={() => void runGeminiAnalysis("interference")}
-            className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-sky-500/40 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-          >
-            <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-            Fatigue &amp; interférences
-          </button>
-
-          <button
-            type="button"
-            disabled={isAnalyzing}
-            onClick={() => void runGeminiAnalysis("tapering")}
-            className="inline-flex min-h-[38px] touch-manipulation items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-sky-500/40 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
-          >
-            <Gauge className="h-3.5 w-3.5 text-emerald-500" />
-            Plan d&apos;affûtage
-          </button>
-        </div>
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (customQuestion.trim()) {
-              void runGeminiAnalysis("custom", customQuestion);
-            }
-          }}
-          className="mt-3 flex gap-2"
+      {/* 1. Accès rapide au Coach IA (onglet dédié) */}
+      {onOpenCoach && (
+        <button
+          type="button"
+          onClick={onOpenCoach}
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/5 px-4 py-3 text-left transition hover:border-sky-500/60 hover:bg-sky-500/10"
         >
-          <input
-            type="text"
-            value={customQuestion}
-            onChange={(e) => setCustomQuestion(e.target.value)}
-            placeholder="Posez une question sur votre charge ou votre récupération..."
-            className="min-h-[40px] flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
-          />
-          <button
-            type="submit"
-            disabled={isAnalyzing || !customQuestion.trim()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-40 dark:bg-sky-500/20 dark:text-sky-300 dark:hover:bg-sky-500/30"
-          >
-            {isAnalyzing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Send className="h-4 w-4" />
-            )}
-            <span className="hidden sm:inline">Envoyer</span>
-          </button>
-        </form>
-
-        {isAnalyzing && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs text-slate-700 dark:text-slate-300">
-            <Loader2 className="h-4 w-4 animate-spin text-sky-500" />
-            <span>Analyse en cours...</span>
-          </div>
-        )}
-
-        {aiError && (
-          <div className="mt-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs leading-relaxed text-rose-800 dark:text-rose-200">
-            <div className="font-semibold">Erreur API Gemini :</div>
-            <pre className="mt-1 overflow-x-auto font-sans whitespace-pre-wrap break-words">
-              {aiError}
-            </pre>
-          </div>
-        )}
-
-        {aiResponse && !isAnalyzing && (
-          <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-relaxed whitespace-pre-wrap text-slate-800 dark:border-slate-800 dark:bg-slate-950/80 dark:text-slate-200">
-            {aiModelUsed && (
-              <div className="mb-2 text-[10px] text-slate-400">
-                Modèle utilisé : {aiModelUsed}
-                {aiEndpointUsed ? ` (${aiEndpointUsed})` : ""}
-              </div>
-            )}
-            {aiResponse}
-          </div>
-        )}
-      </section>
+          <span className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
+              <Bot className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-slate-900 dark:text-white">
+                Une question sur ces données ?
+              </span>
+              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                Discutez avec le coach IA Gemini et choisissez le modèle dans l&apos;onglet Coach IA
+              </span>
+            </span>
+          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+        </button>
+      )}
 
       {/* 2. Indicateurs clés : Forme, Fatigue, Fraîcheur, Régularité */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">

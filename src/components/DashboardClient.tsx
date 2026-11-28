@@ -12,6 +12,7 @@ import { ImportDropzone } from "./ImportDropzone";
 import { WeeklyCalendar } from "./WeeklyCalendar";
 import { VolumeStackedChart } from "./VolumeStackedChart";
 import { DataAnalysisView } from "./DataAnalysisView";
+import { GeminiChatView } from "./GeminiChatView";
 import { WorkoutDetailModal } from "./WorkoutDetailModal";
 import { WorkoutFormModal, type ExerciseLibraryItem } from "./WorkoutFormModal";
 import { SettingsModal } from "./SettingsModal";
@@ -185,8 +186,14 @@ export function DashboardClient({
           )}
 
           {activeTab === "analytics" && (
-            <DataAnalysisView analytics={analytics} settings={settings} />
+            <DataAnalysisView
+              analytics={analytics}
+              settings={settings}
+              onOpenCoach={() => setActiveTab("coach")}
+            />
           )}
+
+          {activeTab === "coach" && <GeminiChatView analytics={analytics} settings={settings} />}
         </div>
       </main>
 
