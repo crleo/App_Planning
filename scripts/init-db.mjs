@@ -101,6 +101,18 @@ db.exec(`
     linked_workout_id INTEGER,
     FOREIGN KEY (plan_id) REFERENCES training_plans(id) ON UPDATE NO ACTION ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS race_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name TEXT NOT NULL,
+    race_date TEXT,
+    sport TEXT DEFAULT 'run' NOT NULL,
+    target_time_sec INTEGER NOT NULL,
+    pacing_strategy TEXT DEFAULT 'even_effort' NOT NULL,
+    course_json TEXT NOT NULL,
+    nutrition_json TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
 `);
 
 // Compatibilité ascendante si une ancienne base SQLite est montée sans la colonne source_plan_id

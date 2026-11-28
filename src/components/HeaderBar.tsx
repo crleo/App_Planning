@@ -13,10 +13,11 @@ import {
   BrainCircuit,
   Target,
   Bot,
+  Flag,
 } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
-export type AppTab = "calendar" | "volume" | "analytics" | "coach" | "plans";
+export type AppTab = "calendar" | "volume" | "analytics" | "coach" | "plans" | "race";
 
 export interface NavigationProps {
   activeTab: AppTab;
@@ -27,12 +28,13 @@ export interface NavigationProps {
   showImport: boolean;
 }
 
-const TABS: Array<{ id: AppTab; label: string; icon: ComponentType<{ className?: string }> }> = [
-  { id: "calendar", label: "Planning", icon: CalendarDays },
-  { id: "plans", label: "Plans", icon: Target },
-  { id: "volume", label: "Volume", icon: BarChart3 },
-  { id: "analytics", label: "Analyse", icon: BrainCircuit },
-  { id: "coach", label: "Coach IA", icon: Bot },
+const TABS: Array<{ id: AppTab; label: string; shortLabel: string; icon: ComponentType<{ className?: string }> }> = [
+  { id: "calendar", label: "Planning", shortLabel: "Planning", icon: CalendarDays },
+  { id: "plans", label: "Plans", shortLabel: "Plans", icon: Target },
+  { id: "race", label: "Course", shortLabel: "Course", icon: Flag },
+  { id: "volume", label: "Volume", shortLabel: "Volume", icon: BarChart3 },
+  { id: "analytics", label: "Analyse", shortLabel: "Analyse", icon: BrainCircuit },
+  { id: "coach", label: "Coach IA", shortLabel: "Coach", icon: Bot },
 ];
 
 const mobileIconButton =
@@ -239,7 +241,7 @@ export function MobileBottomNav({
       aria-label="Navigation principale"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors md:hidden dark:border-slate-800 dark:bg-slate-900/95"
     >
-      <div className="grid grid-cols-5 gap-0.5 px-1.5 py-1.5">
+      <div className="grid grid-cols-6 gap-0.5 px-1 py-1.5">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -249,14 +251,14 @@ export function MobileBottomNav({
               type="button"
               onClick={() => onTabChange(tab.id)}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-medium transition active:scale-95 ${
+              className={`flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9.5px] font-medium transition active:scale-95 ${
                 isActive
                   ? "bg-sky-500/15 font-semibold text-sky-600 dark:bg-sky-500/20 dark:text-sky-300"
                   : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
               }`}
             >
-              <Icon className={`h-5 w-5 ${isActive ? "text-sky-600 dark:text-sky-300" : ""}`} />
-              <span className="truncate">{tab.label}</span>
+              <Icon className={`h-4 w-4 ${isActive ? "text-sky-600 dark:text-sky-300" : ""}`} />
+              <span className="truncate">{tab.shortLabel}</span>
             </button>
           );
         })}

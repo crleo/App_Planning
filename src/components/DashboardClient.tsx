@@ -18,6 +18,7 @@ import { WeeklyCalendar } from "./WeeklyCalendar";
 import { VolumeStackedChart } from "./VolumeStackedChart";
 import { DataAnalysisView } from "./DataAnalysisView";
 import { GeminiChatView } from "./GeminiChatView";
+import { RacePlanView } from "./RacePlanView";
 import { WorkoutDetailModal } from "./WorkoutDetailModal";
 import { WorkoutFormModal, type ExerciseLibraryItem } from "./WorkoutFormModal";
 import { SettingsModal } from "./SettingsModal";
@@ -189,6 +190,8 @@ export function DashboardClient({
             {activeTab === "plans" && (
               <PlansPreparationView onPlanValidated={handlePlanValidated} />
             )}
+
+            {activeTab === "race" && <RacePlanView analytics={analytics} settings={settings} />}
 
             {activeTab === "volume" && (
               <div className="space-y-6">

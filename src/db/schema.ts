@@ -11,6 +11,12 @@ import type {
   WorkoutRecord,
   WorkoutStep,
 } from "@/lib/types";
+import type {
+  NutritionConfig,
+  PacingStrategy,
+  ParsedRaceCourse,
+  RaceSport,
+} from "@/lib/race-planner";
 
 export const exercises = sqliteTable(
   "exercises",
@@ -125,8 +131,24 @@ export const planWorkouts = sqliteTable("plan_workouts", {
   linkedWorkoutId: integer("linked_workout_id"),
 });
 
+export const racePlans = sqliteTable("race_plans", {
+  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+  name: text("name").notNull(),
+  raceDate: text("race_date"),
+  sport: text("sport").$type<RaceSport>().default("run").notNull(),
+  targetTimeSec: integer("target_time_sec").notNull(),
+  pacingStrategy: text("pacing_strategy")
+    .$type<PacingStrategy>()
+    .default("even_effort")
+    .notNull(),
+  courseJson: text("course_json", { mode: "json" }).$type<ParsedRaceCourse>().notNull(),
+  nutritionJson: text("nutrition_json", { mode: "json" }).$type<NutritionConfig>().notNull(),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
+});
+
 export type WorkoutRow = typeof workouts.$inferSelect;
 export type ExerciseRow = typeof exercises.$inferSelect;
 export type UserSettingsRow = typeof userSettings.$inferSelect;
 export type TrainingPlanRow = typeof trainingPlans.$inferSelect;
 export type PlanWorkoutRow = typeof planWorkouts.$inferSelect;
+export type RacePlanRow = typeof racePlans.$inferSelect;
