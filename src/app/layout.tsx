@@ -1,0 +1,56 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "PlanSport | Suivi & Planification Endurance",
+  description: "Plateforme locale de planification structurée et d'analyse physiologique Coros",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "PlanSport",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
+    { media: "(prefers-color-scheme: dark)", color: "#090d16" },
+  ],
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+const themeInitScript = `
+(function() {
+  try {
+    var saved = localStorage.getItem('plansport-theme') || localStorage.getItem('veloxlog-theme');
+    var isDark = saved ? saved === 'dark' : true;
+    var root = document.documentElement;
+    if (isDark) {
+      root.classList.add('dark');
+      root.style.colorScheme = 'dark';
+    } else {
+      root.classList.remove('dark');
+      root.style.colorScheme = 'light';
+    }
+  } catch (e) {}
+})();
+`;
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="fr" className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
+      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased transition-colors duration-200 selection:bg-sky-500/30 dark:bg-[#090d16] dark:text-slate-100">
+        {children}
+      </body>
+    </html>
+  );
+}

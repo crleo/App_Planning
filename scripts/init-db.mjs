@@ -1,0 +1,149 @@
+import fs from "node:fs";
+import path from "node:path";
+import Database from "better-sqlite3";
+
+const dataDir = path.resolve(process.cwd(), "data");
+if (!fs.existsSync(dataDir)) {
+  fs.mkdirSync(dataDir, { recursive: true });
+}
+
+const dbPath = path.join(dataDir, "training.db");
+const db = new Database(dbPath, { fileMustExist: false });
+
+db.pragma("journal_mode = WAL");
+db.pragma("foreign_keys = ON");
+db.pragma("synchronous = NORMAL");
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS exercises (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name TEXT NOT NULL,
+    discipline TEXT NOT NULL,
+    muscle_group TEXT NOT NULL,
+    default_sets INTEGER DEFAULT 3 NOT NULL,
+    default_reps TEXT DEFAULT '10' NOT NULL,
+    notes TEXT
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS exercises_name_unique ON exercises (name);
+
+  CREATE TABLE IF NOT EXISTS user_settings (
+    id INTEGER PRIMARY KEY NOT NULL,
+    ftp_watts INTEGER DEFAULT 260 NOT NULL,
+    lthr_bpm INTEGER DEFAULT 172 NOT NULL,
+    max_hr_bpm INTEGER DEFAULT 192 NOT NULL,
+    resting_hr_bpm INTEGER DEFAULT 48 NOT NULL,
+    threshold_pace_sec_per_km INTEGER DEFAULT 255 NOT NULL,
+    swim_css_sec_per_100m INTEGER DEFAULT 105 NOT NULL,
+    weight_kg REAL DEFAULT 70 NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS training_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    target_race_name TEXT NOT NULL,
+    target_race_date TEXT NOT NULL,
+    status TEXT DEFAULT 'standby' NOT NULL,
+    validated_at TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS workouts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    title TEXT NOT NULL,
+    sport TEXT NOT NULL,
+    date TEXT NOT NULL,
+    status TEXT DEFAULT 'planned' NOT NULL,
+    source TEXT DEFAULT 'manual' NOT NULL,
+    file_hash TEXT,
+    description TEXT,
+    planned_duration_sec INTEGER,
+    planned_distance_m REAL,
+    planned_tss REAL,
+    actual_duration_sec INTEGER,
+    actual_distance_m REAL,
+    elevation_gain_m REAL,
+    avg_hr INTEGER,
+    max_hr INTEGER,
+    avg_power INTEGER,
+    normalized_power INTEGER,
+    avg_pace_sec_per_km REAL,
+    tss REAL,
+    intensity_factor REAL,
+    rpe INTEGER,
+    feeling_notes TEXT,
+    structure_json TEXT,
+    strength_json TEXT,
+    source_plan_id INTEGER,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS workouts_file_hash_unique ON workouts (file_hash);
+
+  CREATE TABLE IF NOT EXISTS workout_streams (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    workout_id INTEGER NOT NULL,
+    points_json TEXT NOT NULL,
+    FOREIGN KEY (workout_id) REFERENCES workouts(id) ON UPDATE NO ACTION ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS plan_workouts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    plan_id INTEGER NOT NULL,
+    scheduled_date TEXT NOT NULL,
+    sport TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    planned_duration_sec INTEGER DEFAULT 0 NOT NULL,
+    planned_distance_m REAL DEFAULT 0 NOT NULL,
+    estimated_tss REAL DEFAULT 0 NOT NULL,
+    structure_json TEXT,
+    linked_workout_id INTEGER,
+    FOREIGN KEY (plan_id) REFERENCES training_plans(id) ON UPDATE NO ACTION ON DELETE CASCADE
+  );
+`);
+
+// Compatibilité ascendante si une ancienne base SQLite est montée sans la colonne source_plan_id
+const workoutColumns = db.prepare("PRAGMA table_info(workouts)").all();
+const hasSourcePlanId = workoutColumns.some((col) => col.name === "source_plan_id");
+if (!hasSourcePlanId) {
+  db.exec("ALTER TABLE workouts ADD COLUMN source_plan_id INTEGER;");
+}
+
+// Seed idempotent : profil physiologique par défaut (id = 1)
+db.prepare(`
+  INSERT OR IGNORE INTO user_settings (
+    id, ftp_watts, lthr_bpm, max_hr_bpm, resting_hr_bpm,
+    threshold_pace_sec_per_km, swim_css_sec_per_100m, weight_kg
+  ) VALUES (1, 260, 172, 192, 48, 255, 105, 70)
+`).run();
+
+// Seed idempotent : bibliothèque musculation / mobilité (0 séance dans workouts)
+const defaultExercises = [
+  ["Back Squat Barre", "strength", "Quadriceps / Fessiers", 4, "6-8", "Tempo contrôlé en descente, poussée explosive"],
+  ["Soulevé de Terre Roumain (RDL)", "strength", "Ischio-jambiers / Chaîne postérieure", 3, "8-10", "Dos neutre, étirement contrôlé des ischios"],
+  ["Fentes Bulgares Haltères", "strength", "Unilatéral Membres Inférieurs", 3, "8 / jambe", "Stabilité genou et bassin"],
+  ["Mollets Debout (Élévations)", "strength", "Triceps sural / Tendon d'Achille", 4, "12-15", "Pause 2s en bas pour la rigidité tendineuse"],
+  ["Gainage Planche Frontale & Latérale", "strength", "Sangle abdominale / Core", 3, "45s / côté", "Rétroversion du bassin"],
+  ["Tirage Horizontal / Rowing", "strength", "Dos / Postural", 3, "10-12", "Fixation des omoplates"],
+  ["Développé Couché Haltères", "strength", "Pectoraux / Épaules", 3, "8-10", null],
+  ["90/90 Hip Switch", "mobility", "Hanches (Rotation interne/externe)", 3, "10 transitions", "Buste droit, mouvement lent sans à-coup"],
+  ["World's Greatest Stretch", "mobility", "Chaîne complète / Thoracique / Fléchisseurs", 2, "6 / côté", "Ouverture thoracique complète"],
+  ["Dorsiflexion Cheville au Mur", "mobility", "Chevilles", 3, "12 / côté", "Talon ancré au sol"],
+  ["Cat-Cow & Extension Thoracique", "mobility", "Rachis dorsal / Lombaires", 2, "10 cycles", "Respiration profonde synchronisée"],
+];
+
+const insertExercise = db.prepare(`
+  INSERT OR IGNORE INTO exercises (name, discipline, muscle_group, default_sets, default_reps, notes)
+  VALUES (?, ?, ?, ?, ?, ?)
+`);
+
+const seedTx = db.transaction((rows) => {
+  for (const row of rows) {
+    insertExercise.run(...row);
+  }
+});
+seedTx(defaultExercises);
+
+db.close();
+console.log(`[PlanSport] Base SQLite prête : ${dbPath}`);

@@ -1,0 +1,17 @@
+services:
+  plansport:
+    # Remplacez <GITHUB_USER> et <REPO_NAME> en minuscules par votre dépôt GitHub
+    image: ghcr.io/<GITHUB_USER>/<REPO_NAME>:latest
+    # Pour construire l'image directement en local au lieu de tirer depuis GHCR, décommentez :
+    # build: .
+    container_name: plansport
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      TZ: Europe/Paris
+    volumes:
+      - ./data:/app/data

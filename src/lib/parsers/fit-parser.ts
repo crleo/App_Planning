@@ -1,0 +1,238 @@
+import { Decoder, Stream } from "@garmin/fitsdk";
+import type { SportType, StreamPoint } from "@/lib/types";
+import { toISODateLocal } from "@/lib/date-utils";
+
+export interface ParsedActivity {
+  title: string;
+  sport: SportType;
+  date: string; // YYYY-MM-DD
+  durationSec: number;
+  distanceM: number | null;
+  elevationGainM: number | null;
+  avgHr: number | null;
+  maxHr: number | null;
+  avgPower: number | null;
+  avgPaceSecPerKm: number | null;
+  streams: StreamPoint[];
+}
+
+function mapFitSport(rawSport: unknown): SportType {
+  const s = String(rawSport ?? "").toLowerCase();
+  if (s.includes("run") || s.includes("trail") || s.includes("walk") || s.includes("hike")) {
+    return "run";
+  }
+  if (s.includes("cycl") || s.includes("bik") || s.includes("ride")) {
+    return "bike";
+  }
+  if (s.includes("swim")) {
+    return "swim";
+  }
+  if (s.includes("train") || s.includes("strength") || s.includes("weight") || s.includes("gym")) {
+    return "strength";
+  }
+  if (s.includes("yoga") || s.includes("flex") || s.includes("mobil") || s.includes("stretch")) {
+    return "mobility";
+  }
+  return "run";
+}
+
+function defaultTitleForSport(sport: SportType, dateStr: string): string {
+  const labels: Record<SportType, string> = {
+    run: "Sortie Course à pied",
+    bike: "Sortie Vélo",
+    swim: "Séance Natation",
+    strength: "Séance Musculation",
+    mobility: "Séance Mobilité",
+  };
+  return `${labels[sport]} (${dateStr})`;
+}
+
+export function parseFitBuffer(buffer: Buffer): ParsedActivity {
+  const uint8 = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
+  const stream = Stream.fromByteArray(Array.from(uint8));
+  const decoder = new Decoder(stream);
+
+  if (!decoder.isFIT() || !decoder.checkIntegrity()) {
+    throw new Error("Fichier .FIT invalide ou corrompu (échec checkIntegrity).");
+  }
+
+  const { messages, errors } = decoder.read({
+    applyScaleAndOffset: true,
+    expandSubFields: true,
+    expandComponents: true,
+    convertDateTimesToDates: true,
+    convertTypesToStrings: true,
+  });
+
+  if (errors && errors.length > 0 && !messages?.sessionMesgs?.length && !messages?.recordMesgs?.length) {
+    throw new Error(`Erreur de décodage FIT : ${errors.map(String).join(", ")}`);
+  }
+
+  const sessions = (messages?.sessionMesgs ?? []) as Record<string, unknown>[];
+  const records = (messages?.recordMesgs ?? []) as Record<string, unknown>[];
+  const fileIds = (messages?.fileIdMesgs ?? []) as Record<string, unknown>[];
+  const workoutMesgs = (messages?.workoutMesgs ?? []) as Record<string, unknown>[];
+
+  const primarySession = sessions[0] ?? {};
+  const sport = mapFitSport(primarySession.sport ?? primarySession.subSport);
+
+  // Date de début
+  const rawStart =
+    primarySession.startTime ??
+    primarySession.timestamp ??
+    records[0]?.timestamp ??
+    fileIds[0]?.timeCreated ??
+    new Date();
+  const startDate = rawStart instanceof Date ? rawStart : new Date(String(rawStart));
+  const validStartDate = Number.isNaN(startDate.getTime()) ? new Date() : startDate;
+  const dateStr = toISODateLocal(validStartDate);
+
+  // Extraction des records (streams)
+  const rawStreams: StreamPoint[] = [];
+  let startTsMs: number | null = null;
+  let computedElevationGain = 0;
+  let prevAltitude: number | null = null;
+
+  for (const rec of records) {
+    const ts = rec.timestamp instanceof Date ? rec.timestamp.getTime() : null;
+    if (ts !== null && startTsMs === null) {
+      startTsMs = ts;
+    }
+    const elapsedSec =
+      ts !== null && startTsMs !== null ? Math.max(0, Math.round((ts - startTsMs) / 1000)) : rawStreams.length;
+
+    const hr = typeof rec.heartRate === "number" ? Math.round(rec.heartRate) : null;
+    const power = typeof rec.power === "number" ? Math.round(rec.power) : null;
+    const speedMps =
+      typeof rec.enhancedSpeed === "number"
+        ? rec.enhancedSpeed
+        : typeof rec.speed === "number"
+        ? rec.speed
+        : null;
+    const elevationM =
+      typeof rec.enhancedAltitude === "number"
+        ? Math.round(rec.enhancedAltitude * 10) / 10
+        : typeof rec.altitude === "number"
+        ? Math.round(rec.altitude * 10) / 10
+        : null;
+    const cadence = typeof rec.cadence === "number" ? Math.round(rec.cadence) : null;
+
+    if (elevationM !== null) {
+      if (prevAltitude !== null && elevationM > prevAltitude) {
+        const diff = elevationM - prevAltitude;
+        if (diff < 25) {
+          computedElevationGain += diff;
+        }
+      }
+      prevAltitude = elevationM;
+    }
+
+    const paceSecPerKm =
+      speedMps !== null && speedMps > 0.3 ? Math.round((1000 / speedMps) * 10) / 10 : null;
+
+    rawStreams.push({
+      t: elapsedSec,
+      hr,
+      power,
+      paceSecPerKm,
+      speedMps,
+      elevationM,
+      cadence,
+    });
+  }
+
+  // Sous-échantillonnage intelligent si > 1200 points pour garder SQLite ultra-rapide
+  const streams = downsampleStreams(rawStreams, 1000);
+
+  // Métriques globales de session
+  const durationSec = Math.round(
+    Number(
+      primarySession.totalTimerTime ??
+        primarySession.totalElapsedTime ??
+        (rawStreams.length > 0 ? rawStreams[rawStreams.length - 1].t : 0)
+    )
+  );
+
+  const distanceM =
+    typeof primarySession.totalDistance === "number"
+      ? Math.round(primarySession.totalDistance * 10) / 10
+      : null;
+
+  const elevationGainM =
+    typeof primarySession.totalAscent === "number"
+      ? Math.round(primarySession.totalAscent)
+      : computedElevationGain > 0
+      ? Math.round(computedElevationGain)
+      : null;
+
+  const avgHr =
+    typeof primarySession.avgHeartRate === "number"
+      ? Math.round(primarySession.avgHeartRate)
+      : computeAverage(rawStreams.map((s) => s.hr));
+
+  const maxHr =
+    typeof primarySession.maxHeartRate === "number"
+      ? Math.round(primarySession.maxHeartRate)
+      : computeMax(rawStreams.map((s) => s.hr));
+
+  const avgPower =
+    typeof primarySession.avgPower === "number"
+      ? Math.round(primarySession.avgPower)
+      : computeAverage(rawStreams.map((s) => s.power));
+
+  const sessionSpeed =
+    typeof primarySession.enhancedAvgSpeed === "number"
+      ? primarySession.enhancedAvgSpeed
+      : typeof primarySession.avgSpeed === "number"
+      ? primarySession.avgSpeed
+      : null;
+
+  let avgPaceSecPerKm: number | null = null;
+  if (sessionSpeed && sessionSpeed > 0.3) {
+    avgPaceSecPerKm = Math.round((1000 / sessionSpeed) * 10) / 10;
+  } else if (distanceM && distanceM > 50 && durationSec > 0) {
+    avgPaceSecPerKm = Math.round((durationSec / (distanceM / 1000)) * 10) / 10;
+  }
+
+  const wktName = workoutMesgs[0]?.wktName;
+  const title =
+    typeof wktName === "string" && wktName.trim().length > 0
+      ? wktName.trim()
+      : defaultTitleForSport(sport, dateStr);
+
+  return {
+    title,
+    sport,
+    date: dateStr,
+    durationSec,
+    distanceM,
+    elevationGainM,
+    avgHr,
+    maxHr,
+    avgPower,
+    avgPaceSecPerKm,
+    streams,
+  };
+}
+
+function downsampleStreams(points: StreamPoint[], maxPoints: number): StreamPoint[] {
+  if (points.length <= maxPoints) return points;
+  const step = Math.ceil(points.length / maxPoints);
+  const result: StreamPoint[] = [];
+  for (let i = 0; i < points.length; i += step) {
+    result.push(points[i]);
+  }
+  return result;
+}
+
+function computeAverage(values: Array<number | null>): number | null {
+  const valid = values.filter((v): v is number => v !== null && Number.isFinite(v));
+  if (valid.length === 0) return null;
+  return Math.round(valid.reduce((a, b) => a + b, 0) / valid.length);
+}
+
+function computeMax(values: Array<number | null>): number | null {
+  const valid = values.filter((v): v is number => v !== null && Number.isFinite(v));
+  if (valid.length === 0) return null;
+  return Math.max(...valid);
+}

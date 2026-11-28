@@ -1,0 +1,132 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { workouts, workoutStreams } from "@/db/schema";
+import { parseActivityBuffer } from "@/lib/parsers/activity-parser";
+import { computePhysiologicalMetrics } from "@/lib/metrics";
+import { getUserSettings } from "./workout-actions";
+
+export interface ImportSingleResult {
+  filename: string;
+  status: "imported" | "duplicate" | "error";
+  message: string;
+  workoutId?: number;
+}
+
+export async function ingestWorkoutBuffer(params: {
+  buffer: Buffer;
+  filename: string;
+  source: "coros_ios" | "manual_upload";
+}): Promise<ImportSingleResult> {
+  try {
+    const { parsed, fileHash, detectedFormat } = parseActivityBuffer(params.buffer, params.filename);
+
+    // Vérification déduplication SHA-256
+    const existing = await db
+      .select({ id: workouts.id, title: workouts.title })
+      .from(workouts)
+      .where(eq(workouts.fileHash, fileHash))
+      .limit(1);
+
+    if (existing.length > 0) {
+      return {
+        filename: params.filename,
+        status: "duplicate",
+        message: `Activité déjà importée (#${existing[0].id} — ${existing[0].title}).`,
+        workoutId: existing[0].id,
+      };
+    }
+
+    const settings = await getUserSettings();
+    const physio = computePhysiologicalMetrics({
+      sport: parsed.sport,
+      durationSec: parsed.durationSec,
+      distanceM: parsed.distanceM,
+      elevationGainM: parsed.elevationGainM,
+      avgHr: parsed.avgHr,
+      avgPower: parsed.avgPower,
+      avgPaceSecPerKm: parsed.avgPaceSecPerKm,
+      streams: parsed.streams,
+      settings,
+    });
+
+    // Insertion stricte sans undefined (null explicite)
+    const inserted = await db
+      .insert(workouts)
+      .values({
+        title: parsed.title,
+        sport: parsed.sport,
+        date: parsed.date,
+        status: "completed",
+        source: `${params.source}_${detectedFormat}`,
+        fileHash,
+        description: null,
+        plannedDurationSec: null,
+        plannedDistanceM: null,
+        plannedTss: null,
+        actualDurationSec: parsed.durationSec > 0 ? parsed.durationSec : null,
+        actualDistanceM: parsed.distanceM ?? null,
+        elevationGainM: parsed.elevationGainM ?? null,
+        avgHr: parsed.avgHr ?? null,
+        maxHr: parsed.maxHr ?? null,
+        avgPower: parsed.avgPower ?? null,
+        normalizedPower: physio.normalizedPower ?? null,
+        avgPaceSecPerKm: parsed.avgPaceSecPerKm ?? null,
+        tss: physio.tss ?? null,
+        intensityFactor: physio.intensityFactor ?? null,
+        rpe: null,
+        feelingNotes: null,
+        structureJson: null,
+        strengthJson: null,
+        createdAt: new Date().toISOString(),
+      })
+      .returning({ id: workouts.id });
+
+    const newId = inserted[0].id;
+
+    if (parsed.streams.length > 0) {
+      await db.insert(workoutStreams).values({
+        workoutId: newId,
+        pointsJson: parsed.streams,
+      });
+    }
+
+    revalidatePath("/");
+
+    return {
+      filename: params.filename,
+      status: "imported",
+      message: `${parsed.title} importée (${detectedFormat.toUpperCase()}, TSS: ${physio.tss ?? "N/A"}).`,
+      workoutId: newId,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Erreur inconnue lors du parsing.";
+    return {
+      filename: params.filename,
+      status: "error",
+      message: msg,
+    };
+  }
+}
+
+export async function importWorkoutFilesAction(formData: FormData): Promise<ImportSingleResult[]> {
+  const files = formData.getAll("files");
+  const results: ImportSingleResult[] = [];
+
+  for (const item of files) {
+    if (item instanceof File && item.size > 0) {
+      const arrayBuf = await item.arrayBuffer();
+      const buffer = Buffer.from(arrayBuf);
+      const res = await ingestWorkoutBuffer({
+        buffer,
+        filename: item.name,
+        source: "manual_upload",
+      });
+      results.push(res);
+    }
+  }
+
+  return results;
+}

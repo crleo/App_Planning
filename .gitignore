@@ -1,0 +1,21 @@
+# Dépendances & build Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Secrets & environnement local (NE JAMAIS COMMITER)
+.env
+.env.local
+.env.*.local
+
+# Base SQLite locale & fichiers WAL (persistés via volume Docker)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# Logs & fichiers OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

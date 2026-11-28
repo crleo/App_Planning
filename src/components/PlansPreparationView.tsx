@@ -1,0 +1,1239 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  addDaysISO,
+  diffDaysISO,
+  getMondayISO,
+  getTodayISO,
+  normalizeSportKey,
+  ProjectedDayPoint,
+} from "@/lib/physiology/plannerEngine";
+import type { SportType, WorkoutStep } from "@/lib/types";
+import {
+  estimateWorkoutStepsMetrics,
+  PhysiologicalThresholds,
+  summarizeWorkoutStructure,
+  WorkoutStructureBuilder,
+} from "./WorkoutStructureBuilder";
+
+interface PlanSummary {
+  id: number;
+  name: string;
+  description: string | null;
+  targetRaceName: string;
+  targetRaceDate: string;
+  status: "standby" | "validated" | "archived";
+  sessionCount: number;
+  totalPlannedTss: number;
+  totalPlannedDurationSec: number;
+}
+
+interface PlanWorkoutItem {
+  id: number;
+  planId: number;
+  scheduledDate: string;
+  sport: SportType;
+  title: string;
+  description: string | null;
+  plannedDurationSec: number;
+  plannedDistanceM: number;
+  estimatedTss: number;
+  structureJson: string | null;
+}
+
+interface StagedWorkoutTemplate {
+  tempId: string;
+  sport: SportType;
+  title: string;
+  description: string;
+  steps: WorkoutStep[];
+  formulaSummary: string | null;
+  durationSec: number;
+  distanceM: number;
+  estimatedTss: number;
+}
+
+const SPORT_LABELS: Record<SportType, { label: string; badge: string }> = {
+  bike: {
+    label: "Cyclisme",
+    badge: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
+  },
+  run: {
+    label: "Course à pied",
+    badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+  },
+  swim: {
+    label: "Natation",
+    badge: "bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300",
+  },
+  strength: {
+    label: "Musculation",
+    badge: "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
+  },
+  mobility: {
+    label: "Mobilité",
+    badge: "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
+  },
+};
+
+function formatDuration(sec: number): string {
+  const h = Math.floor(sec / 3600);
+  const m = Math.round((sec % 3600) / 60);
+  return h > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${m} min`;
+}
+
+function formatDateFR(iso: string): string {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y.slice(2)}`;
+}
+
+function LongTermProjectionChart({
+  trajectory,
+  todayDate,
+  targetRaceDate,
+}: {
+  trajectory: ProjectedDayPoint[];
+  todayDate: string;
+  targetRaceDate: string;
+}) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  if (trajectory.length < 2) {
+    return (
+      <div className="h-64 flex items-center justify-center text-sm text-slate-500">
+        Données insuffisantes pour tracer la courbe de projection.
+      </div>
+    );
+  }
+
+  const width = 920;
+  const height = 270;
+  const padLeft = 42;
+  const padRight = 20;
+  const padTop = 20;
+  const padBottom = 32;
+  const plotW = width - padLeft - padRight;
+  const plotH = height - padTop - padBottom;
+
+  const allValues = trajectory.flatMap((p) => [p.ctl, p.atl, p.tsb]);
+  const maxY = Math.max(60, Math.ceil((Math.max(...allValues) + 10) / 10) * 10);
+  const minY = Math.min(-30, Math.floor((Math.min(...allValues) - 10) / 10) * 10);
+  const rangeY = Math.max(1, maxY - minY);
+
+  const getX = (index: number) =>
+    padLeft + (index / Math.max(1, trajectory.length - 1)) * plotW;
+  const getY = (val: number) =>
+    padTop + ((maxY - val) / rangeY) * plotH;
+
+  const todayIdx = trajectory.findIndex((p) => p.date >= todayDate);
+  const splitIdx = todayIdx === -1 ? trajectory.length - 1 : todayIdx;
+
+  const buildPolyline = (
+    slice: ProjectedDayPoint[],
+    startOffset: number,
+    selector: (p: ProjectedDayPoint) => number
+  ) =>
+    slice
+      .map((p, idx) => `${getX(startOffset + idx).toFixed(1)},${getY(selector(p)).toFixed(1)}`)
+      .join(" ");
+
+  const pastSlice = trajectory.slice(0, splitIdx + 1);
+  const futureSlice = trajectory.slice(splitIdx);
+
+  const zeroY = getY(0);
+  const taperTopY = getY(20);
+  const taperBottomY = getY(10);
+
+  const activePoint =
+    hoverIdx !== null && trajectory[hoverIdx]
+      ? trajectory[hoverIdx]
+      : trajectory[trajectory.length - 1];
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-slate-50 dark:bg-slate-800/60 px-3 py-2 rounded-lg">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="font-semibold text-slate-800 dark:text-slate-100">
+            Date : {formatDateFR(activePoint.date)}{" "}
+            {activePoint.date === targetRaceDate && (
+              <span className="ml-1 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px]">
+                COMPÉTITION
+              </span>
+            )}
+          </span>
+          <span className="text-blue-600 dark:text-blue-400 font-medium">
+            Forme (CTL) : {activePoint.ctl}
+          </span>
+          <span className="text-rose-600 dark:text-rose-400 font-medium">
+            Fatigue (ATL) : {activePoint.atl}
+          </span>
+          <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+            Fraîcheur (TSB) : {activePoint.tsb > 0 ? `+${activePoint.tsb}` : activePoint.tsb}
+          </span>
+          <span className="text-slate-600 dark:text-slate-300">
+            Charge jour : {activePoint.tssTotal} TSS
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+          <span>Trait plein : Historique</span>
+          <span>Pointillés : Projection</span>
+        </div>
+      </div>
+
+      <div className="w-full overflow-x-auto">
+        <svg
+          viewBox={`0 0 ${width} ${height}`}
+          className="w-full h-auto min-w-[600px] select-none"
+          onMouseLeave={() => setHoverIdx(null)}
+        >
+          <rect
+            x={padLeft}
+            y={Math.min(taperTopY, taperBottomY)}
+            width={plotW}
+            height={Math.abs(taperBottomY - taperTopY)}
+            fill="#10b981"
+            fillOpacity={0.1}
+          />
+
+          <line
+            x1={padLeft}
+            y1={zeroY}
+            x2={width - padRight}
+            y2={zeroY}
+            stroke="#94a3b8"
+            strokeDasharray="3 3"
+            strokeWidth={1}
+          />
+
+          {[minY, 0, Math.round(maxY / 2), maxY].map((val) => (
+            <text
+              key={val}
+              x={padLeft - 6}
+              y={getY(val) + 4}
+              textAnchor="end"
+              className="fill-slate-400 text-[10px]"
+            >
+              {val}
+            </text>
+          ))}
+
+          {trajectory.map((p, idx) => {
+            if (p.tssTotal <= 0) return null;
+            const barH = Math.min(plotH * 0.45, (p.tssTotal / 250) * (plotH * 0.45));
+            const x = getX(idx);
+            return (
+              <rect
+                key={p.date}
+                x={x - 1.5}
+                y={height - padBottom - barH}
+                width={3}
+                height={barH}
+                fill={p.isProjection ? "#60a5fa" : "#94a3b8"}
+                fillOpacity={p.isProjection ? 0.45 : 0.35}
+              />
+            );
+          })}
+
+          {todayIdx >= 0 && (
+            <g>
+              <line
+                x1={getX(todayIdx)}
+                y1={padTop}
+                x2={getX(todayIdx)}
+                y2={height - padBottom}
+                stroke="#64748b"
+                strokeWidth={1.5}
+                strokeDasharray="4 4"
+              />
+              <text
+                x={getX(todayIdx) + 4}
+                y={padTop + 10}
+                className="fill-slate-500 dark:fill-slate-400 text-[10px] font-medium"
+              >
+                Aujourd&apos;hui
+              </text>
+            </g>
+          )}
+
+          <g>
+            <line
+              x1={getX(trajectory.length - 1)}
+              y1={padTop}
+              x2={getX(trajectory.length - 1)}
+              y2={height - padBottom}
+              stroke="#f59e0b"
+              strokeWidth={2}
+            />
+            <text
+              x={getX(trajectory.length - 1) - 6}
+              y={padTop + 10}
+              textAnchor="end"
+              className="fill-amber-600 dark:fill-amber-400 text-[10px] font-bold"
+            >
+              Course ({formatDateFR(targetRaceDate)})
+            </text>
+          </g>
+
+          {pastSlice.length > 1 && (
+            <>
+              <polyline
+                fill="none"
+                stroke="#3b82f6"
+                strokeWidth={2.5}
+                points={buildPolyline(pastSlice, 0, (p) => p.ctl)}
+              />
+              <polyline
+                fill="none"
+                stroke="#f43f5e"
+                strokeWidth={2}
+                points={buildPolyline(pastSlice, 0, (p) => p.atl)}
+              />
+              <polyline
+                fill="none"
+                stroke="#10b981"
+                strokeWidth={2}
+                points={buildPolyline(pastSlice, 0, (p) => p.tsb)}
+              />
+            </>
+          )}
+
+          {futureSlice.length > 1 && (
+            <>
+              <polyline
+                fill="none"
+                stroke="#3b82f6"
+                strokeWidth={2.5}
+                strokeDasharray="6 4"
+                points={buildPolyline(futureSlice, splitIdx, (p) => p.ctl)}
+              />
+              <polyline
+                fill="none"
+                stroke="#f43f5e"
+                strokeWidth={2}
+                strokeDasharray="6 4"
+                points={buildPolyline(futureSlice, splitIdx, (p) => p.atl)}
+              />
+              <polyline
+                fill="none"
+                stroke="#10b981"
+                strokeWidth={2}
+                strokeDasharray="6 4"
+                points={buildPolyline(futureSlice, splitIdx, (p) => p.tsb)}
+              />
+            </>
+          )}
+
+          {hoverIdx !== null && trajectory[hoverIdx] && (
+            <line
+              x1={getX(hoverIdx)}
+              y1={padTop}
+              x2={getX(hoverIdx)}
+              y2={height - padBottom}
+              stroke="#0f172a"
+              strokeOpacity={0.3}
+              strokeWidth={1}
+            />
+          )}
+
+          {trajectory.map((p, idx) => {
+            const sliceW = plotW / trajectory.length;
+            return (
+              <rect
+                key={p.date}
+                x={getX(idx) - sliceW / 2}
+                y={padTop}
+                width={Math.max(2, sliceW)}
+                height={plotH}
+                fill="transparent"
+                onMouseEnter={() => setHoverIdx(idx)}
+                onClick={() => setHoverIdx(idx)}
+              />
+            );
+          })}
+
+          {trajectory.map((p, idx) => {
+            const step = Math.max(1, Math.floor(trajectory.length / 8));
+            if (idx % step !== 0 && idx !== trajectory.length - 1) return null;
+            return (
+              <text
+                key={p.date}
+                x={getX(idx)}
+                y={height - 8}
+                textAnchor="middle"
+                className="fill-slate-400 text-[10px]"
+              >
+                {formatDateFR(p.date)}
+              </text>
+            );
+          })}
+        </svg>
+      </div>
+    </div>
+  );
+}
+
+export default function PlansPreparationView({
+  onPlanValidated,
+}: {
+  onPlanValidated?: () => void;
+}) {
+  const [plans, setPlans] = useState<PlanSummary[]>([]);
+  const [thresholds, setThresholds] = useState<PhysiologicalThresholds>({
+    ftpWatts: 250,
+    thresholdPaceSecPerKm: 250,
+    lthrBpm: 172,
+  });
+  const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null);
+  const [planSessions, setPlanSessions] = useState<PlanWorkoutItem[]>([]);
+  const [trajectory, setTrajectory] = useState<ProjectedDayPoint[]>([]);
+  const [todayDate, setTodayDate] = useState<string>(getTodayISO());
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [showNewPlanForm, setShowNewPlanForm] = useState(false);
+  const [newPlanName, setNewPlanName] = useState("");
+  const [newRaceName, setNewRaceName] = useState("");
+  const [newRaceDate, setNewRaceDate] = useState(addDaysISO(getTodayISO(), 84));
+  const [newPlanDesc, setNewPlanDesc] = useState("");
+
+  const [stagingTray, setStagingTray] = useState<StagedWorkoutTemplate[]>([]);
+  const [activeStagedId, setActiveStagedId] = useState<string | null>(null);
+
+  const [draftSport, setDraftSport] = useState<SportType>("run");
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftDescription, setDraftDescription] = useState("");
+  const [draftSteps, setDraftSteps] = useState<WorkoutStep[]>([]);
+  const [manualMinutes, setManualMinutes] = useState("");
+  const [manualTss, setManualTss] = useState("");
+
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
+
+  const selectedPlan = useMemo(
+    () => plans.find((p) => p.id === selectedPlanId) || null,
+    [plans, selectedPlanId]
+  );
+
+  const loadPlansList = useCallback(async (preserveId?: number | null) => {
+    const res = await fetch("/api/plans");
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.settings) {
+      setThresholds(data.settings);
+    }
+    const list: PlanSummary[] = data.plans || [];
+    setPlans(list);
+    if (preserveId && list.some((p) => p.id === preserveId)) {
+      setSelectedPlanId(preserveId);
+    } else if (list.length > 0) {
+      setSelectedPlanId((prev) =>
+        prev && list.some((p) => p.id === prev) ? prev : list[0].id
+      );
+    } else {
+      setSelectedPlanId(null);
+    }
+  }, []);
+
+  const loadPlanDetails = useCallback(async (planId: number) => {
+    const res = await fetch(`/api/plans/${planId}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    setPlanSessions(data.sessions || []);
+    setTrajectory(data.trajectory || []);
+    if (data.today) setTodayDate(data.today);
+  }, []);
+
+  useEffect(() => {
+    async function init() {
+      setLoading(true);
+      await loadPlansList();
+      setLoading(false);
+    }
+    init();
+  }, [loadPlansList]);
+
+  useEffect(() => {
+    if (selectedPlanId !== null) {
+      loadPlanDetails(selectedPlanId);
+      setSelectedDates([]);
+    }
+  }, [selectedPlanId, loadPlanDetails]);
+
+  async function handleCreatePlan(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newPlanName.trim() || !newRaceName.trim() || !newRaceDate) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/plans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newPlanName,
+          targetRaceName: newRaceName,
+          targetRaceDate: newRaceDate,
+          description: newPlanDesc,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setNewPlanName("");
+        setNewRaceName("");
+        setNewPlanDesc("");
+        setShowNewPlanForm(false);
+        await loadPlansList(data.plan.id);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleTogglePlanStatus(action: "validate" | "standby") {
+    if (!selectedPlan) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/plans/${selectedPlan.id}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      if (res.ok) {
+        await loadPlansList(selectedPlan.id);
+        await loadPlanDetails(selectedPlan.id);
+        if (onPlanValidated) onPlanValidated();
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDeletePlan(planId: number) {
+    if (!confirm("Supprimer définitivement ce plan et ses séances associées ?")) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/plans/${planId}`, { method: "DELETE" });
+      if (res.ok) {
+        await loadPlansList(null);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const liveDraftMetrics = useMemo(
+    () => estimateWorkoutStepsMetrics(draftSteps, draftSport, thresholds),
+    [draftSteps, draftSport, thresholds]
+  );
+
+  function handleAddToStagingTray(e: React.FormEvent) {
+    e.preventDefault();
+    const formulaSummary = summarizeWorkoutStructure(draftSteps);
+    const title =
+      draftTitle.trim() ||
+      formulaSummary ||
+      `${SPORT_LABELS[draftSport].label} structuré`;
+
+    const finalDurationSec =
+      manualMinutes && Number(manualMinutes) > 0
+        ? Math.round(Number(manualMinutes) * 60)
+        : liveDraftMetrics.durationSec > 0
+        ? liveDraftMetrics.durationSec
+        : 3600;
+
+    const finalTss =
+      manualTss && Number(manualTss) > 0
+        ? Math.round(Number(manualTss))
+        : liveDraftMetrics.estimatedTss > 0
+        ? liveDraftMetrics.estimatedTss
+        : 50;
+
+    const newItem: StagedWorkoutTemplate = {
+      tempId: `tpl_${Date.now()}`,
+      sport: draftSport,
+      title,
+      description: draftDescription.trim(),
+      steps: [...draftSteps],
+      formulaSummary,
+      durationSec: finalDurationSec,
+      distanceM: liveDraftMetrics.distanceM,
+      estimatedTss: finalTss,
+    };
+    setStagingTray((prev) => [...prev, newItem]);
+    setActiveStagedId(newItem.tempId);
+    setDraftTitle("");
+    setDraftDescription("");
+    setManualMinutes("");
+    setManualTss("");
+  }
+
+  function toggleDateSelection(dateISO: string) {
+    setSelectedDates((prev) =>
+      prev.includes(dateISO) ? prev.filter((d) => d !== dateISO) : [...prev, dateISO]
+    );
+  }
+
+  function applyWeeklyRepeatFromFirstSelected() {
+    if (!selectedPlan || selectedDates.length === 0) return;
+    const baseDate = [...selectedDates].sort()[0];
+    const limitDate = addDaysISO(selectedPlan.targetRaceDate, -7);
+    const generated: string[] = [];
+    let cursor = baseDate;
+    while (cursor <= limitDate) {
+      generated.push(cursor);
+      cursor = addDaysISO(cursor, 7);
+    }
+    setSelectedDates(Array.from(new Set([...selectedDates, ...generated])));
+  }
+
+  async function handleBatchAssign() {
+    if (!selectedPlan || !activeStagedId || selectedDates.length === 0) return;
+    const template = stagingTray.find((t) => t.tempId === activeStagedId);
+    if (!template) return;
+
+    setSubmitting(true);
+    try {
+      const payload = selectedDates.sort().map((date) => ({
+        scheduledDate: date,
+        sport: template.sport,
+        title: template.title,
+        description: template.description,
+        plannedDurationSec: template.durationSec,
+        plannedDistanceM: template.distanceM,
+        estimatedTss: template.estimatedTss,
+        structureJson: template.steps.length > 0 ? JSON.stringify(template.steps) : undefined,
+      }));
+
+      const res = await fetch(`/api/plans/${selectedPlan.id}/workouts/batch`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessions: payload }),
+      });
+
+      if (res.ok) {
+        setSelectedDates([]);
+        await loadPlansList(selectedPlan.id);
+        await loadPlanDetails(selectedPlan.id);
+        if (selectedPlan.status === "validated" && onPlanValidated) {
+          onPlanValidated();
+        }
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleRemovePlanSession(sessionId: number) {
+    if (!selectedPlan) return;
+    const res = await fetch(
+      `/api/plans/${selectedPlan.id}/workouts/batch?sessionId=${sessionId}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      await loadPlansList(selectedPlan.id);
+      await loadPlanDetails(selectedPlan.id);
+      if (selectedPlan.status === "validated" && onPlanValidated) {
+        onPlanValidated();
+      }
+    }
+  }
+
+  const calendarWeeks = useMemo(() => {
+    if (!selectedPlan) return [];
+    const startMonday = getMondayISO(todayDate);
+    const endDate =
+      selectedPlan.targetRaceDate >= todayDate
+        ? selectedPlan.targetRaceDate
+        : addDaysISO(todayDate, 28);
+    const totalWeeks = Math.min(
+      36,
+      Math.max(4, Math.ceil((diffDaysISO(startMonday, endDate) + 1) / 7))
+    );
+
+    const weeks: string[][] = [];
+    for (let w = 0; w < totalWeeks; w++) {
+      const days: string[] = [];
+      for (let d = 0; d < 7; d++) {
+        days.push(addDaysISO(startMonday, w * 7 + d));
+      }
+      weeks.push(days);
+    }
+    return weeks;
+  }, [selectedPlan, todayDate]);
+
+  const raceDayPoint =
+    trajectory.length > 0 ? trajectory[trajectory.length - 1] : null;
+  const daysToRace = selectedPlan
+    ? diffDaysISO(todayDate, selectedPlan.targetRaceDate)
+    : 0;
+
+  if (loading) {
+    return (
+      <div className="p-6 text-sm text-slate-500">
+        Chargement de l&apos;espace de planification...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Sélecteur multi-plans parallèles */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+          <div>
+            <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+              Préparation de Plans & Projection Long Terme
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Simulez plusieurs scénarios en mode Standby avant de les valider dans votre calendrier réel.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowNewPlanForm((v) => !v)}
+            className="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition self-start"
+          >
+            {showNewPlanForm ? "Fermer" : "+ Nouveau plan parallèle"}
+          </button>
+        </div>
+
+        {showNewPlanForm && (
+          <form
+            onSubmit={handleCreatePlan}
+            className="mb-4 p-4 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-4 gap-3"
+          >
+            <div>
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                Nom du scénario
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="ex: Prépa Triathlon L - Volume"
+                value={newPlanName}
+                onChange={(e) => setNewPlanName(e.target.value)}
+                className="w-full px-3 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                Compétition cible
+              </label>
+              <input
+                type="text"
+                required
+                placeholder="ex: Half-Ironman"
+                value={newRaceName}
+                onChange={(e) => setNewRaceName(e.target.value)}
+                className="w-full px-3 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                Date d&apos;échéance
+              </label>
+              <input
+                type="date"
+                required
+                value={newRaceDate}
+                onChange={(e) => setNewRaceDate(e.target.value)}
+                className="w-full px-3 py-1.5 text-xs rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+              />
+            </div>
+
+            <div className="flex items-end">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full py-1.5 px-3 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition"
+              >
+                Créer en Standby
+              </button>
+            </div>
+          </form>
+        )}
+
+        {plans.length === 0 ? (
+          <div className="text-center py-8 text-xs text-slate-500">
+            Aucun plan créé. Cliquez sur « + Nouveau plan parallèle » pour démarrer une simulation.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {plans.map((p) => {
+              const isSelected = p.id === selectedPlanId;
+              const isValidated = p.status === "validated";
+              const dLeft = diffDaysISO(todayDate, p.targetRaceDate);
+
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setSelectedPlanId(p.id)}
+                  className={`text-left p-3.5 rounded-xl border transition ${
+                    isSelected
+                      ? "border-blue-500 bg-blue-50/40 dark:bg-blue-950/30 ring-1 ring-blue-500"
+                      : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="font-semibold text-sm text-slate-900 dark:text-white truncate">
+                      {p.name}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
+                        isValidated
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                          : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                      }`}
+                    >
+                      {isValidated ? "Validé" : "Standby"}
+                    </span>
+                  </div>
+
+                  <div className="text-xs text-slate-600 dark:text-slate-300">
+                    Objectif : <strong>{p.targetRaceName}</strong> ({formatDateFR(p.targetRaceDate)} •{" "}
+                    {dLeft >= 0 ? `J-${dLeft}` : `J+${Math.abs(dLeft)}`})
+                  </div>
+
+                  <div className="mt-2 flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>{p.sessionCount} séances</span>
+                    <span>{formatDuration(p.totalPlannedDurationSec)}</span>
+                    <span>{p.totalPlannedTss} TSS</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {selectedPlan && (
+        <>
+          {/* Courbe de projection long terme CTL / ATL / TSB */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                    {selectedPlan.name}
+                  </h2>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                      selectedPlan.status === "validated"
+                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                        : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                    }`}
+                  >
+                    {selectedPlan.status === "validated"
+                      ? "Validé (actif dans le planning)"
+                      : "En Standby (prédiction uniquement)"}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Échéance : <strong>{selectedPlan.targetRaceName}</strong> le{" "}
+                  {formatDateFR(selectedPlan.targetRaceDate)} (
+                  {daysToRace >= 0 ? `dans ${daysToRace} jours` : "échéance passée"})
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedPlan.status === "standby" ? (
+                  <button
+                    type="button"
+                    disabled={submitting || planSessions.length === 0}
+                    onClick={() => handleTogglePlanStatus("validate")}
+                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold transition"
+                  >
+                    Valider le plan ({planSessions.length} séances → Planning)
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => handleTogglePlanStatus("standby")}
+                    className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition"
+                  >
+                    Repasser en Standby (retirer les séances futures)
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => handleDeletePlan(selectedPlan.id)}
+                  className="px-3 py-2 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-medium transition"
+                >
+                  Supprimer
+                </button>
+              </div>
+            </div>
+
+            {raceDayPoint && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Forme projetée (CTL Course)
+                  </div>
+                  <div className="text-lg font-bold text-blue-600 dark:text-blue-400">
+                    {raceDayPoint.ctl}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Fatigue projetée (ATL Course)
+                  </div>
+                  <div className="text-lg font-bold text-rose-600 dark:text-rose-400">
+                    {raceDayPoint.atl}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Fraîcheur (TSB Course)
+                  </div>
+                  <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                    {raceDayPoint.tsb > 0 ? `+${raceDayPoint.tsb}` : raceDayPoint.tsb}
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    {raceDayPoint.tsb >= 10 && raceDayPoint.tsb <= 22
+                      ? "Affûtage optimal (+10 à +20)"
+                      : raceDayPoint.tsb < 0
+                      ? "Attention : fatigue résiduelle"
+                      : "Fraîcheur élevée"}
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Volume total du plan
+                  </div>
+                  <div className="text-lg font-bold text-slate-900 dark:text-white">
+                    {formatDuration(selectedPlan.totalPlannedDurationSec)}
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    {selectedPlan.totalPlannedTss} TSS cumulés
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <LongTermProjectionChart
+              trajectory={trajectory}
+              todayDate={todayDate}
+              targetRaceDate={selectedPlan.targetRaceDate}
+            />
+          </div>
+
+          {/* Pré-remplissage en lot avec le nouveau modèle structuré */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-4">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                  Étape 1
+                </span>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Créer des séances types structurées
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Définissez vos répétitions indentées et allures en min/km, puis ajoutez la séance au panier.
+                </p>
+              </div>
+
+              <form onSubmit={handleAddToStagingTray} className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                      Discipline
+                    </label>
+                    <select
+                      value={draftSport}
+                      onChange={(e) => setDraftSport(e.target.value as SportType)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    >
+                      <option value="run">Course à pied</option>
+                      <option value="bike">Cyclisme</option>
+                      <option value="swim">Natation</option>
+                      <option value="strength">Musculation</option>
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-8">
+                    <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                      Titre de la séance
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Auto-rempli ou ex: 3 × (10min @ 3:55/km / récup 2min)"
+                      value={draftTitle}
+                      onChange={(e) => setDraftTitle(e.target.value)}
+                      className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                    />
+                  </div>
+                </div>
+
+                {draftSport !== "strength" && draftSport !== "mobility" ? (
+                  <WorkoutStructureBuilder
+                    sport={draftSport}
+                    steps={draftSteps}
+                    onChange={setDraftSteps}
+                    onSuggestTitle={(suggested) => {
+                      if (!draftTitle.trim()) setDraftTitle(suggested);
+                    }}
+                    thresholds={thresholds}
+                  />
+                ) : (
+                  <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-slate-50 dark:bg-slate-950/50">
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                        Durée (min)
+                      </label>
+                      <input
+                        type="number"
+                        min={10}
+                        placeholder="45"
+                        value={manualMinutes}
+                        onChange={(e) => setManualMinutes(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                        TSS estimé
+                      </label>
+                      <input
+                        type="number"
+                        min={5}
+                        placeholder="35"
+                        value={manualTss}
+                        onChange={(e) => setManualTss(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <input
+                    type="text"
+                    value={draftDescription}
+                    onChange={(e) => setDraftDescription(e.target.value)}
+                    placeholder="Consignes optionnelles (ravitaillement, terrain, cadence...)"
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full py-2.5 px-3 rounded-lg bg-slate-900 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white text-xs font-semibold transition"
+                >
+                  + Ajouter cette séance au panier
+                </button>
+              </form>
+
+              {/* Panier de séances prêtes à placer */}
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  Panier de séances ({stagingTray.length}) — cliquez pour sélectionner :
+                </div>
+
+                {stagingTray.length === 0 ? (
+                  <p className="text-[11px] text-slate-400">
+                    Votre panier est vide. Créez une ou plusieurs séances ci-dessus.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {stagingTray.map((item) => {
+                      const active = item.tempId === activeStagedId;
+                      return (
+                        <div
+                          key={item.tempId}
+                          onClick={() => setActiveStagedId(item.tempId)}
+                          className={`cursor-pointer p-2.5 rounded-lg border flex items-center justify-between gap-2 transition ${
+                            active
+                              ? "border-blue-500 bg-blue-50/60 dark:bg-blue-950/40"
+                              : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                                  SPORT_LABELS[item.sport].badge
+                                }`}
+                              >
+                                {SPORT_LABELS[item.sport].label}
+                              </span>
+                              <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                                {item.title}
+                              </span>
+                            </div>
+                            {item.formulaSummary && item.formulaSummary !== item.title && (
+                              <div className="text-[11px] font-medium text-amber-700 dark:text-amber-300 truncate mt-0.5">
+                                {item.formulaSummary}
+                              </div>
+                            )}
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                              {formatDuration(item.durationSec)}
+                              {item.distanceM > 0
+                                ? ` • ${(item.distanceM / 1000).toFixed(1)} km`
+                                : ""}{" "}
+                              • {item.estimatedTss} TSS
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setStagingTray((prev) =>
+                                prev.filter((t) => t.tempId !== item.tempId)
+                              );
+                              if (activeStagedId === item.tempId) setActiveStagedId(null);
+                            }}
+                            className="text-xs text-slate-400 hover:text-rose-500 px-1.5"
+                          >
+                            Suppr.
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Étape 2 : Grille calendrier multi-sélection */}
+            <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                    Étape 2
+                  </span>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    Placer sur le calendrier jusqu&apos;à la compétition
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Sélectionnez une séance dans le panier, cochez les dates puis placez-la.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedDates.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={applyWeeklyRepeatFromFirstSelected}
+                      className="px-2.5 py-1.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-[11px] font-medium transition"
+                    >
+                      Répéter chaque semaine
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={
+                      submitting || !activeStagedId || selectedDates.length === 0
+                    }
+                    onClick={handleBatchAssign}
+                    className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-semibold transition"
+                  >
+                    Placer sur {selectedDates.length} date(s)
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                {["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"].map((d) => (
+                  <div key={d}>{d}</div>
+                ))}
+              </div>
+
+              <div className="space-y-1.5 max-h-[580px] overflow-y-auto pr-1">
+                {calendarWeeks.map((weekDays) => (
+                  <div key={weekDays[0]} className="grid grid-cols-7 gap-1">
+                    {weekDays.map((dayISO) => {
+                      const isSelected = selectedDates.includes(dayISO);
+                      const isRaceDay = dayISO === selectedPlan.targetRaceDate;
+                      const isPast = dayISO < todayDate;
+                      const daySessions = planSessions.filter(
+                        (s) => s.scheduledDate === dayISO
+                      );
+
+                      return (
+                        <div
+                          key={dayISO}
+                          onClick={() => {
+                            if (!isPast) toggleDateSelection(dayISO);
+                          }}
+                          className={`min-h-[84px] p-1.5 rounded-lg border text-left transition flex flex-col justify-between ${
+                            isPast
+                              ? "bg-slate-50/50 dark:bg-slate-900/40 border-slate-100 dark:border-slate-800/50 opacity-50 cursor-not-allowed"
+                              : isSelected
+                              ? "border-blue-500 bg-blue-50 dark:bg-blue-950/50 ring-1 ring-blue-500 cursor-pointer"
+                              : isRaceDay
+                              ? "border-amber-400 bg-amber-50/60 dark:bg-amber-950/30 cursor-pointer"
+                              : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-[10px]">
+                            <span
+                              className={`font-semibold ${
+                                dayISO === todayDate
+                                  ? "text-blue-600 dark:text-blue-400 underline"
+                                  : "text-slate-600 dark:text-slate-300"
+                              }`}
+                            >
+                              {dayISO.slice(8, 10)}/{dayISO.slice(5, 7)}
+                            </span>
+                            {isRaceDay && (
+                              <span className="px-1 rounded bg-amber-500 text-white text-[9px] font-bold">
+                                COURSE
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="space-y-1 mt-1">
+                            {daySessions.map((s) => {
+                              const sp = normalizeSportKey(s.sport);
+                              const formula = summarizeWorkoutStructure(s.structureJson);
+                              return (
+                                <div
+                                  key={s.id}
+                                  onClick={(e) => e.stopPropagation()}
+                                  title={formula ? `${s.title} — ${formula}` : s.title}
+                                  className={`group relative px-1.5 py-0.5 rounded text-[10px] leading-tight ${
+                                    SPORT_LABELS[sp]?.badge ||
+                                    "bg-slate-100 text-slate-800"
+                                  }`}
+                                >
+                                  <div className="font-medium truncate pr-3">{s.title}</div>
+                                  <div className="text-[9px] opacity-80">
+                                    {formatDuration(s.plannedDurationSec)} • {s.estimatedTss} TSS
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRemovePlanSession(s.id)}
+                                    className="opacity-0 group-hover:opacity-100 absolute top-0.5 right-1 text-[10px] font-bold hover:text-rose-600"
+                                    title="Retirer du plan"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
