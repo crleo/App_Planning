@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -23,14 +24,22 @@ import {
   Bot,
   ArrowRight,
   Layers,
+  Trophy,
+  HeartPulse,
+  Sparkles,
 } from "lucide-react";
 import type { AnalyticsSummary, TidProfileType } from "@/lib/analytics";
-import type { UserSettingsData } from "@/lib/types";
+import type { DailyWellnessData, UserSettingsData } from "@/lib/types";
+import type { PersonalRecordsSummary, ThresholdSuggestion } from "@/lib/records";
+import { updateUserSettingsAction } from "@/actions/workout-actions";
+import { getRpeMeta, ZONE_STYLES } from "@/lib/zones";
 import { useIsDarkTheme } from "./ThemeToggle";
 
 interface DataAnalysisViewProps {
   analytics: AnalyticsSummary;
   settings?: UserSettingsData;
+  wellnessHistory?: DailyWellnessData[];
+  recordsSummary?: PersonalRecordsSummary;
   onOpenCoach?: () => void;
 }
 
@@ -54,19 +63,64 @@ function formatMinutesCompact(min: number): string {
   return m > 0 ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
 }
 
-export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewProps) {
+export function DataAnalysisView({
+  analytics,
+  settings,
+  wellnessHistory = [],
+  recordsSummary,
+  onOpenCoach,
+}: DataAnalysisViewProps) {
+  const router = useRouter();
   const isDark = useIsDarkTheme();
   const [mounted, setMounted] = useState(false);
   const [showReferenceSection, setShowReferenceSection] = useState(false);
   const [zoneWindow, setZoneWindow] = useState<"7d" | "28d" | "90d">("28d");
   const [zoneMetric, setZoneMetric] = useState<"load" | "time">("load");
+  const [weekly4wMode, setWeekly4wMode] = useState<"pct" | "min" | "tss">("pct");
+  const [applyingSuggestionId, setApplyingSuggestionId] = useState<string | null>(null);
+
+  const handleApplySuggestion = async (s: ThresholdSuggestion) => {
+    if (!settings) return;
+    setApplyingSuggestionId(s.id);
+    try {
+      await updateUserSettingsAction({
+        ftpWatts: s.id === "ftp" ? s.suggestedNumeric : settings.ftpWatts,
+        lthrBpm: settings.lthrBpm,
+        maxHrBpm: s.id === "max_hr" ? s.suggestedNumeric : settings.maxHrBpm,
+        restingHrBpm: settings.restingHrBpm,
+        thresholdPaceSecPerKm:
+          s.id === "threshold_pace" ? s.suggestedNumeric : settings.thresholdPaceSecPerKm,
+        swimCssSecPer100m: settings.swimCssSecPer100m,
+        weightKg: settings.weightKg,
+        notes: `Réévaluation auto : ${s.label} (${s.currentLabel} → ${s.suggestedLabel})`,
+      });
+      router.refresh();
+    } finally {
+      setApplyingSuggestionId(null);
+    }
+  };
+
+  const recentWellnessAsc = [...wellnessHistory]
+    .slice(0, 21)
+    .reverse()
+    .map((w) => ({
+      ...w,
+      shortDate: `${w.date.slice(8, 10)}/${w.date.slice(5, 7)}`,
+    }));
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const { latestPmc, monotony, decouplingHistory, interferenceAlerts, zoneDistributions } =
-    analytics;
+  const {
+    latestPmc,
+    monotony,
+    decouplingHistory,
+    interferenceAlerts,
+    zoneDistributions,
+    weeklyZoneHistory4w,
+    rpeSummary,
+  } = analytics;
   const activeZones = zoneDistributions[zoneWindow];
 
   return (
@@ -429,6 +483,256 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
         </div>
       </section>
 
+      {/* 3c. Distribution des zones d'entraînement sur les 4 dernières semaines (semaine par semaine) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <Layers className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Distribution des zones sur les 4 dernières semaines
+              </h3>
+              <p className="text-[10px] text-slate-400">
+                Évolution hebdomadaire Z1 → Z5 basée sur les zones personnalisées de votre profil
+              </p>
+            </div>
+          </div>
+
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-950/70">
+            {(
+              [
+                { id: "pct", label: "% Temps" },
+                { id: "min", label: "Minutes" },
+                { id: "tss", label: "TSS" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setWeekly4wMode(opt.id)}
+                className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                  weekly4wMode === opt.id
+                    ? "bg-sky-500 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="h-56 w-full min-w-0">
+          {mounted && (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={weeklyZoneHistory4w}
+                margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
+                <XAxis
+                  dataKey="weekLabel"
+                  tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                />
+                <YAxis
+                  unit={weekly4wMode === "pct" ? "%" : ""}
+                  domain={weekly4wMode === "pct" ? [0, 100] : undefined}
+                  tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: isDark ? "#353942" : "#ffffff",
+                    borderColor: isDark ? "#5f6675" : "#cbd5e1",
+                    color: isDark ? "#f6f8fb" : "#0f172a",
+                    borderRadius: "0.75rem",
+                    fontSize: "11px",
+                  }}
+                  formatter={(val, name) => [
+                    weekly4wMode === "pct"
+                      ? `${val}%`
+                      : weekly4wMode === "min"
+                      ? formatMinutesCompact(Number(val) || 0)
+                      : `${val} TSS`,
+                    String(name),
+                  ]}
+                />
+                <Legend wrapperStyle={{ fontSize: "11px" }} />
+                <Bar
+                  dataKey={weekly4wMode === "pct" ? "z1Pct" : weekly4wMode === "min" ? "z1Min" : "z1Tss"}
+                  name="Z1 Récup"
+                  stackId="z4w"
+                  fill={ZONE_STYLES.Z1.hex}
+                />
+                <Bar
+                  dataKey={weekly4wMode === "pct" ? "z2Pct" : weekly4wMode === "min" ? "z2Min" : "z2Tss"}
+                  name="Z2 Endur."
+                  stackId="z4w"
+                  fill={ZONE_STYLES.Z2.hex}
+                />
+                <Bar
+                  dataKey={weekly4wMode === "pct" ? "z3Pct" : weekly4wMode === "min" ? "z3Min" : "z3Tss"}
+                  name="Z3 Tempo"
+                  stackId="z4w"
+                  fill={ZONE_STYLES.Z3.hex}
+                />
+                <Bar
+                  dataKey={weekly4wMode === "pct" ? "z4Pct" : weekly4wMode === "min" ? "z4Min" : "z4Tss"}
+                  name="Z4 Seuil"
+                  stackId="z4w"
+                  fill={ZONE_STYLES.Z4.hex}
+                />
+                <Bar
+                  dataKey={weekly4wMode === "pct" ? "z5Pct" : weekly4wMode === "min" ? "z5Min" : "z5Tss"}
+                  name="Z5 VO2max"
+                  stackId="z4w"
+                  fill={ZONE_STYLES.Z5.hex}
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+
+        {/* Tableau synthétique 4 semaines */}
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-left text-[11px]">
+            <thead className="border-b border-slate-200 text-[10px] text-slate-400 dark:border-slate-800">
+              <tr>
+                <th className="py-1.5 pr-2">Semaine</th>
+                <th className="py-1.5 px-2">Total</th>
+                <th className="py-1.5 px-2 text-slate-500">Z1</th>
+                <th className="py-1.5 px-2 text-sky-500">Z2</th>
+                <th className="py-1.5 px-2 text-emerald-500">Z3</th>
+                <th className="py-1.5 px-2 text-amber-500">Z4</th>
+                <th className="py-1.5 pl-2 text-rose-500">Z5</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
+              {weeklyZoneHistory4w.map((wk) => (
+                <tr key={wk.weekStart}>
+                  <td className="py-1.5 pr-2 font-semibold text-slate-800 dark:text-slate-100">
+                    {wk.weekLabel}
+                  </td>
+                  <td className="py-1.5 px-2 text-slate-600 dark:text-slate-300">
+                    {formatMinutesCompact(wk.totalMinutes)} • {wk.totalTss} TSS
+                  </td>
+                  <td className="py-1.5 px-2 font-mono">{wk.z1Min}m ({wk.z1Pct}%)</td>
+                  <td className="py-1.5 px-2 font-mono font-semibold text-sky-600 dark:text-sky-400">
+                    {wk.z2Min}m ({wk.z2Pct}%)
+                  </td>
+                  <td className="py-1.5 px-2 font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                    {wk.z3Min}m ({wk.z3Pct}%)
+                  </td>
+                  <td className="py-1.5 px-2 font-mono font-semibold text-amber-600 dark:text-amber-400">
+                    {wk.z4Min}m ({wk.z4Pct}%)
+                  </td>
+                  <td className="py-1.5 pl-2 font-mono font-semibold text-rose-600 dark:text-rose-400">
+                    {wk.z5Min}m ({wk.z5Pct}%)
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* 3d. Données physiologiques & Ressenti (RPE / sRPE) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-amber-500" />
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Données physiologiques &amp; Ressenti (RPE / sRPE)
+              </h3>
+              <p className="text-[10px] text-slate-400">
+                Charge interne subjective (Foster sRPE = RPE × min) et ressenti des dernières séances
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 text-xs">
+            <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 dark:border-slate-800 dark:bg-slate-950/70">
+              RPE moy. 7j :{" "}
+              <strong className="text-amber-600 dark:text-amber-400">
+                {rpeSummary.avgRpe7d !== null ? `${rpeSummary.avgRpe7d}/10` : "—"}
+              </strong>
+            </span>
+            <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 dark:border-slate-800 dark:bg-slate-950/70">
+              sRPE 7j :{" "}
+              <strong className="text-slate-900 dark:text-white">{rpeSummary.weeklySrpe} UA</strong>{" "}
+              <span className="text-[10px] text-slate-400">
+                (moy. 28j : {rpeSummary.avg28dWeeklySrpe})
+              </span>
+            </span>
+          </div>
+        </div>
+
+        {rpeSummary.recentEntries.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-slate-700">
+            Renseignez votre RPE (1–10) et vos sensations dans le détail de vos séances pour
+            croiser charge interne et données physiologiques.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 text-[10px] text-slate-400 dark:border-slate-800">
+                <tr>
+                  <th className="py-1.5 pr-2">Séance</th>
+                  <th className="py-1.5 px-2">RPE</th>
+                  <th className="py-1.5 px-2">sRPE</th>
+                  <th className="py-1.5 px-2">FC moy</th>
+                  <th className="py-1.5 px-2">TSS</th>
+                  <th className="py-1.5 pl-2">Ressenti</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
+                {rpeSummary.recentEntries.map((entry) => {
+                  const meta = getRpeMeta(entry.rpe);
+                  return (
+                    <tr key={entry.workoutId}>
+                      <td className="py-2 pr-2">
+                        <div className="font-semibold text-slate-900 dark:text-white">
+                          {entry.title}
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          {entry.date} • {entry.durationMin} min
+                        </div>
+                      </td>
+                      <td className="py-2 px-2">
+                        {entry.rpe ? (
+                          <span
+                            className={`inline-block rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                              meta?.badgeClass ?? ""
+                            }`}
+                          >
+                            {entry.rpe}/10
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="py-2 px-2 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                        {entry.sRpe > 0 ? `${entry.sRpe} UA` : "—"}
+                      </td>
+                      <td className="py-2 px-2 text-rose-600 dark:text-rose-400">
+                        {entry.avgHr ? `${entry.avgHr} bpm` : "—"}
+                      </td>
+                      <td className="py-2 px-2 font-semibold text-amber-600 dark:text-amber-400">
+                        {entry.tss ?? "—"}
+                      </td>
+                      <td className="py-2 pl-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        {entry.feelingNotes ?? "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
       {/* 4. Découplage aérobie & Interférences */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
@@ -530,6 +834,204 @@ export function DataAnalysisView({ analytics, onOpenCoach }: DataAnalysisViewPro
           )}
         </section>
       </div>
+
+      {/* 4b. Records automatiques (90j) & Alertes réévaluation de seuils */}
+      {recordsSummary && (recordsSummary.records.length > 0 || recordsSummary.suggestions.length > 0) && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
+          <div className="mb-3 flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-amber-500" />
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Records récents (90 jours) &amp; Progression des seuils
+              </h3>
+              <p className="text-[10px] text-slate-400">
+                Détection automatique depuis vos séances et streams importés
+              </p>
+            </div>
+          </div>
+
+          {recordsSummary.suggestions.length > 0 && (
+            <div className="mb-4 space-y-2">
+              {recordsSummary.suggestions.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs"
+                >
+                  <div className="flex items-start gap-2">
+                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                    <div>
+                      <div className="font-bold text-emerald-900 dark:text-emerald-200">
+                        {s.label} : {s.currentLabel} → {s.suggestedLabel}
+                      </div>
+                      <p className="text-[11px] text-emerald-800/90 dark:text-emerald-300/90">
+                        {s.reason}
+                      </p>
+                    </div>
+                  </div>
+                  {settings && (
+                    <button
+                      type="button"
+                      disabled={applyingSuggestionId === s.id}
+                      onClick={() => void handleApplySuggestion(s)}
+                      className="rounded-xl bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      {applyingSuggestionId === s.id ? "Mise à jour..." : "Appliquer ce seuil"}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {recordsSummary.records.length > 0 && (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {recordsSummary.records.map((rec) => (
+                <div
+                  key={rec.id}
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70"
+                >
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">{rec.label}</p>
+                  <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
+                    {rec.valueLabel}
+                  </p>
+                  <p className="mt-0.5 truncate text-[10px] text-slate-400">
+                    {rec.date} • {rec.workoutTitle}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 4c. Suivi de la récupération (Journal quotidien) */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
+        <div className="mb-3 flex items-center gap-2">
+          <HeartPulse className="h-4 w-4 text-rose-500" />
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Suivi de la récupération (Check-in matinal)
+            </h3>
+            <p className="text-[10px] text-slate-400">
+              Sommeil, FC repos, HRV, énergie &amp; courbatures saisis depuis le Planning
+            </p>
+          </div>
+        </div>
+
+        {recentWellnessAsc.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-slate-700">
+            Aucun check-in de récupération enregistré pour l&apos;instant. Remplissez la barre « Check-in
+            récupération » en haut de l&apos;onglet Planning (10 secondes par matin) pour suivre vos
+            tendances et nourrir le Coach IA.
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {recentWellnessAsc.length >= 2 && mounted && (
+              <div className="h-48 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart
+                    data={recentWellnessAsc}
+                    margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
+                    <XAxis
+                      dataKey="shortDate"
+                      tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                    />
+                    <YAxis
+                      yAxisId="left"
+                      tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                    />
+                    <YAxis
+                      yAxisId="right"
+                      orientation="right"
+                      domain={[0, 12]}
+                      tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: isDark ? "#353942" : "#ffffff",
+                        borderColor: isDark ? "#5f6675" : "#cbd5e1",
+                        color: isDark ? "#f6f8fb" : "#0f172a",
+                        borderRadius: "0.75rem",
+                        fontSize: "11px",
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: "11px" }} />
+                    <Bar
+                      yAxisId="right"
+                      dataKey="sleepHours"
+                      name="Sommeil (h)"
+                      fill="#6366f1"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={24}
+                    />
+                    <Line
+                      yAxisId="left"
+                      type="monotone"
+                      dataKey="restingHr"
+                      name="FC repos (bpm)"
+                      stroke="#f43f5e"
+                      strokeWidth={2}
+                      connectNulls
+                    />
+                    <Line
+                      yAxisId="left"
+                      type="monotone"
+                      dataKey="hrvMs"
+                      name="HRV (ms)"
+                      stroke="#10b981"
+                      strokeWidth={2}
+                      connectNulls
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 text-[10px] text-slate-400 dark:border-slate-800">
+                  <tr>
+                    <th className="py-1.5 pr-2">Date</th>
+                    <th className="py-1.5 px-2">Sommeil</th>
+                    <th className="py-1.5 px-2">FC repos</th>
+                    <th className="py-1.5 px-2">HRV</th>
+                    <th className="py-1.5 px-2">Énergie</th>
+                    <th className="py-1.5 px-2">Douleurs</th>
+                    <th className="py-1.5 pl-2">Note</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
+                  {wellnessHistory.slice(0, 7).map((w) => (
+                    <tr key={w.date}>
+                      <td className="py-1.5 pr-2 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                        {w.date}
+                      </td>
+                      <td className="py-1.5 px-2 font-medium text-indigo-600 dark:text-indigo-300">
+                        {w.sleepHours != null ? `${w.sleepHours}h` : "—"}
+                      </td>
+                      <td className="py-1.5 px-2 text-rose-600 dark:text-rose-400">
+                        {w.restingHr != null ? `${w.restingHr} bpm` : "—"}
+                      </td>
+                      <td className="py-1.5 px-2 text-emerald-600 dark:text-emerald-400">
+                        {w.hrvMs != null ? `${w.hrvMs} ms` : "—"}
+                      </td>
+                      <td className="py-1.5 px-2">{w.energyScore != null ? `${w.energyScore}/5` : "—"}</td>
+                      <td className="py-1.5 px-2">
+                        {w.sorenessScore != null ? `${w.sorenessScore}/5` : "—"}
+                      </td>
+                      <td className="py-1.5 pl-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        {w.notes ?? "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </section>
 
       {/* 5. Référentiel & limites (replié par défaut pour garder une page lisible) */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">

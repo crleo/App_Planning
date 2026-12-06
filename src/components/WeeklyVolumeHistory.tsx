@@ -16,9 +16,10 @@ const SPORT_META: Record<
   run: { label: "Course à pied", colorClass: "bg-emerald-500" },
   swim: { label: "Natation", colorClass: "bg-cyan-500" },
   strength: { label: "Musculation", colorClass: "bg-purple-500" },
+  mobility: { label: "Mobilité", colorClass: "bg-teal-500" },
 };
 
-const SPORTS_ORDER: SportType[] = ["bike", "run", "swim", "strength"];
+const SPORTS_ORDER: SportType[] = ["bike", "run", "swim", "strength", "mobility"];
 
 function formatDurationHours(sec: number): string {
   const h = Math.floor(sec / 3600);

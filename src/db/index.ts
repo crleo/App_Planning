@@ -29,4 +29,5 @@ if (process.env.NODE_ENV !== "production") {
   globalForDb.sqliteInstance = sqlite;
 }
 
+export { sqlite, dbPath };
 export const db = drizzle(sqlite, { schema });

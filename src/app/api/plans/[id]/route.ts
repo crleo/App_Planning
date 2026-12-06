@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import { trainingPlans, planWorkouts, workouts } from "@/db/schema";
+import { ensureExtendedTables } from "@/db/ensure-tables";
+import { trainingPlans, planBlocks, planWorkouts, workouts } from "@/db/schema";
 import { and, asc, eq, gte } from "drizzle-orm";
 import {
   addDaysISO,
@@ -15,6 +16,7 @@ export async function GET(
   context: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
+    ensureExtendedTables();
     const resolvedParams = await Promise.resolve(context.params);
     const planId = Number(resolvedParams.id);
 
@@ -27,11 +29,18 @@ export async function GET(
       return NextResponse.json({ error: "Plan introuvable" }, { status: 404 });
     }
 
-    const sessions = await db
-      .select()
-      .from(planWorkouts)
-      .where(eq(planWorkouts.planId, planId))
-      .orderBy(asc(planWorkouts.scheduledDate));
+    const [sessions, blocks] = await Promise.all([
+      db
+        .select()
+        .from(planWorkouts)
+        .where(eq(planWorkouts.planId, planId))
+        .orderBy(asc(planWorkouts.scheduledDate)),
+      db
+        .select()
+        .from(planBlocks)
+        .where(eq(planBlocks.planId, planId))
+        .orderBy(asc(planBlocks.startDate), asc(planBlocks.sortOrder)),
+    ]);
 
     const today = getTodayISO();
     const historyStart = addDaysISO(today, -90);
@@ -86,6 +95,7 @@ export async function GET(
 
     return NextResponse.json({
       plan,
+      blocks,
       sessions,
       trajectory,
       today,

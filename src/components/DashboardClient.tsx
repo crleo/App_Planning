@@ -1,15 +1,25 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, CalendarCheck, Loader2 } from "lucide-react";
-import type { StreamPoint, UserSettingsData, WorkoutRecord } from "@/lib/types";
+import type {
+  DailyWellnessData,
+  StreamPoint,
+  ThresholdHistoryData,
+  UpcomingRaceGoal,
+  UserSettingsData,
+  WorkoutRecord,
+  WorkoutTemplateData,
+} from "@/lib/types";
 import type { AnalyticsSummary } from "@/lib/analytics";
+import type { PersonalRecordsSummary } from "@/lib/records";
 import { addDaysISO, getMondayOfWeek } from "@/lib/date-utils";
 import {
   DesktopSidebar,
   MobileBottomNav,
+  MobileSubTabBar,
   MobileTopBar,
   type AppTab,
 } from "./HeaderBar";
@@ -27,14 +37,20 @@ import PlansPreparationView from "./PlansPreparationView";
 import WeeklyVolumeHistory from "./WeeklyVolumeHistory";
 
 interface DashboardClientProps {
+  initialTab?: AppTab;
   mondayStr: string;
   weekDates: string[];
   todayStr: string;
   workouts: WorkoutRecord[];
   streamsByWorkoutId: Record<number, StreamPoint[]>;
   analytics: AnalyticsSummary;
+  recordsSummary: PersonalRecordsSummary;
   settings: UserSettingsData;
   exercisesLibrary: ExerciseLibraryItem[];
+  templates: WorkoutTemplateData[];
+  wellnessHistory: DailyWellnessData[];
+  thresholdHistory: ThresholdHistoryData[];
+  upcomingGoals: UpcomingRaceGoal[];
 }
 
 function formatShortFr(isoDate: string): string {
@@ -43,22 +59,44 @@ function formatShortFr(isoDate: string): string {
 }
 
 export function DashboardClient({
+  initialTab = "calendar",
   mondayStr,
   weekDates,
   todayStr,
   workouts,
   streamsByWorkoutId,
   analytics,
+  recordsSummary,
   settings,
   exercisesLibrary,
+  templates,
+  wellnessHistory,
+  thresholdHistory,
+  upcomingGoals,
 }: DashboardClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [activeTab, setActiveTab] = useState<AppTab>("calendar");
+  const [activeTab, setActiveTab] = useState<AppTab>(initialTab);
   const [showImport, setShowImport] = useState(false);
   const [selectedWorkout, setSelectedWorkout] = useState<WorkoutRecord | null>(null);
   const [newWorkoutDate, setNewWorkoutDate] = useState<string | null>(null);
+  const [editingWorkout, setEditingWorkout] = useState<WorkoutRecord | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+
+  // Synchroniser l'URL sans rechargement complet lorsqu'on change d'onglet
+  const handleTabChange = (nextTab: AppTab) => {
+    setActiveTab(nextTab);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", nextTab);
+      window.history.replaceState(null, "", url.toString());
+    }
+  };
+
+  // Fermer les modales si la semaine change
+  useEffect(() => {
+    setSelectedWorkout(null);
+  }, [mondayStr]);
 
   const safeWorkouts = useMemo(
     () =>
@@ -75,15 +113,27 @@ export function DashboardClient({
     [workouts]
   );
 
+  const todayWellness = useMemo(
+    () => wellnessHistory.find((e) => e.date === todayStr) ?? null,
+    [wellnessHistory, todayStr]
+  );
+
   const prevMonday = addDaysISO(mondayStr, -7);
   const nextMonday = addDaysISO(mondayStr, 7);
   const currentMonday = getMondayOfWeek(todayStr);
   const sundayStr = weekDates[6];
 
-  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, targetMonday: string) => {
+  const buildWeekHref = (targetMonday: string, targetTab: AppTab = activeTab) =>
+    `/?week=${targetMonday}&tab=${targetTab}`;
+
+  const handleLinkClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    targetMonday: string,
+    targetTab: AppTab = activeTab
+  ) => {
     e.preventDefault();
     startTransition(() => {
-      router.push(`/?week=${targetMonday}`);
+      router.push(buildWeekHref(targetMonday, targetTab));
     });
   };
 
@@ -95,8 +145,11 @@ export function DashboardClient({
 
   const navProps = {
     activeTab,
-    onTabChange: setActiveTab,
-    onOpenNewWorkout: () => setNewWorkoutDate(todayStr),
+    onTabChange: handleTabChange,
+    onOpenNewWorkout: () => {
+      setEditingWorkout(null);
+      setNewWorkoutDate(todayStr);
+    },
     onOpenSettings: () => setShowSettings(true),
     onToggleImport: () => setShowImport((prev) => !prev),
     showImport,
@@ -104,12 +157,9 @@ export function DashboardClient({
 
   return (
     <div className="min-h-screen bg-slate-50 transition-colors md:flex dark:bg-[#2b2e35]">
-      {/* Barre latérale gauche sur ordinateur */}
       <DesktopSidebar {...navProps} />
 
-      {/* Colonne principale */}
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        {/* En-tête compact en haut sur mobile */}
         <MobileTopBar
           onOpenNewWorkout={navProps.onOpenNewWorkout}
           onOpenSettings={navProps.onOpenSettings}
@@ -117,15 +167,18 @@ export function DashboardClient({
           showImport={showImport}
         />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:px-5 md:px-6 md:py-6 md:pb-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] print:p-0 sm:px-5 md:px-6 md:py-6 md:pb-8">
           {showImport && <ImportDropzone onClose={() => setShowImport(false)} />}
+
+          {/* Sous-onglets mobile pour Prépa (Plans/Course) et Suivi (Analyse/Volume) */}
+          <MobileSubTabBar activeTab={activeTab} onTabChange={handleTabChange} />
 
           {/* Barre de navigation hebdomadaire (affichée sur Planning et Volume) */}
           {(activeTab === "calendar" || activeTab === "volume") && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm transition-colors sm:px-4 sm:py-3 dark:border-slate-800 dark:bg-slate-900/90">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm transition-colors print:hidden sm:px-4 sm:py-3 dark:border-slate-800 dark:bg-slate-900/90">
               <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
                 <Link
-                  href={`/?week=${prevMonday}`}
+                  href={buildWeekHref(prevMonday)}
                   onClick={(e) => handleLinkClick(e, prevMonday)}
                   className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation select-none items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-700 transition active:scale-95 hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-200 dark:hover:text-white"
                   aria-label="Semaine précédente"
@@ -134,7 +187,7 @@ export function DashboardClient({
                 </Link>
 
                 <Link
-                  href={`/?week=${currentMonday}`}
+                  href={buildWeekHref(currentMonday)}
                   onClick={(e) => handleLinkClick(e, currentMonday)}
                   className="inline-flex min-h-[44px] flex-1 touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-700 transition active:scale-95 hover:border-sky-500/50 hover:text-sky-600 sm:flex-initial dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-200 dark:hover:text-sky-300"
                 >
@@ -147,7 +200,7 @@ export function DashboardClient({
                 </Link>
 
                 <Link
-                  href={`/?week=${nextMonday}`}
+                  href={buildWeekHref(nextMonday)}
                   onClick={(e) => handleLinkClick(e, nextMonday)}
                   className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation select-none items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-700 transition active:scale-95 hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-200 dark:hover:text-white"
                   aria-label="Semaine suivante"
@@ -159,7 +212,8 @@ export function DashboardClient({
               <div className="flex w-full items-center justify-between text-xs sm:w-auto sm:gap-4 sm:text-sm">
                 <span className="font-semibold text-slate-900 dark:text-white">
                   Sem. du{" "}
-                  <span className="text-sky-600 dark:text-sky-400">{formatShortFr(mondayStr)}</span> au{" "}
+                  <span className="text-sky-600 dark:text-sky-400">{formatShortFr(mondayStr)}</span>{" "}
+                  au{" "}
                   <span className="text-sky-600 dark:text-sky-400">{formatShortFr(sundayStr)}</span>
                   <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
                     ({mondayStr.slice(0, 4)})
@@ -180,16 +234,25 @@ export function DashboardClient({
           <div className={isPending ? "opacity-60 transition-opacity" : "transition-opacity"}>
             {activeTab === "calendar" && (
               <WeeklyCalendar
+                mondayStr={mondayStr}
                 weekDates={weekDates}
                 todayStr={todayStr}
                 workouts={safeWorkouts}
+                settings={settings}
+                todayWellness={todayWellness}
+                defaultWeightKg={settings.weightKg}
+                upcomingGoals={upcomingGoals}
+                onNavigateTab={(t) => handleTabChange(t)}
                 onSelectWorkout={(w) => setSelectedWorkout(w)}
-                onAddWorkoutOnDate={(dateStr) => setNewWorkoutDate(dateStr)}
+                onAddWorkoutOnDate={(dateStr) => {
+                  setEditingWorkout(null);
+                  setNewWorkoutDate(dateStr);
+                }}
               />
             )}
 
             {activeTab === "plans" && (
-              <PlansPreparationView onPlanValidated={handlePlanValidated} />
+              <PlansPreparationView onPlanValidated={handlePlanValidated} settings={settings} />
             )}
 
             {activeTab === "race" && <RacePlanView analytics={analytics} settings={settings} />}
@@ -200,7 +263,7 @@ export function DashboardClient({
                 <WeeklyVolumeHistory
                   onSelectWeek={(weekStartISO) => {
                     startTransition(() => {
-                      router.push(`/?week=${weekStartISO}`);
+                      router.push(buildWeekHref(weekStartISO, "volume"));
                     });
                   }}
                 />
@@ -211,7 +274,9 @@ export function DashboardClient({
               <DataAnalysisView
                 analytics={analytics}
                 settings={settings}
-                onOpenCoach={() => setActiveTab("coach")}
+                wellnessHistory={wellnessHistory}
+                recordsSummary={recordsSummary}
+                onOpenCoach={() => handleTabChange("coach")}
               />
             )}
 
@@ -222,30 +287,46 @@ export function DashboardClient({
         </main>
       </div>
 
-      {/* Barre d'onglets fixe en bas sur mobile / iPhone */}
-      <MobileBottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+      <MobileBottomNav activeTab={activeTab} onTabChange={handleTabChange} />
 
       {/* Modale détail séance */}
       {selectedWorkout && (
         <WorkoutDetailModal
           workout={selectedWorkout}
           streams={streamsByWorkoutId[selectedWorkout.id] ?? []}
+          weekWorkouts={safeWorkouts}
+          settings={settings}
+          onEdit={(w) => {
+            setSelectedWorkout(null);
+            setEditingWorkout(w);
+            setNewWorkoutDate(w.date);
+          }}
           onClose={() => setSelectedWorkout(null)}
         />
       )}
 
-      {/* Modale création séance */}
-      {newWorkoutDate && (
+      {/* Modale création / édition séance */}
+      {(newWorkoutDate || editingWorkout) && (
         <WorkoutFormModal
-          initialDate={newWorkoutDate}
+          initialDate={editingWorkout?.date ?? newWorkoutDate ?? todayStr}
+          editingWorkout={editingWorkout}
           exercisesLibrary={exercisesLibrary}
-          onClose={() => setNewWorkoutDate(null)}
+          templates={templates}
+          settings={settings}
+          onClose={() => {
+            setNewWorkoutDate(null);
+            setEditingWorkout(null);
+          }}
         />
       )}
 
-      {/* Modale paramètres physiologiques */}
+      {/* Modale paramètres physiologiques, historique & sauvegardes */}
       {showSettings && (
-        <SettingsModal settings={settings} onClose={() => setShowSettings(false)} />
+        <SettingsModal
+          settings={settings}
+          thresholdHistory={thresholdHistory}
+          onClose={() => setShowSettings(false)}
+        />
       )}
     </div>
   );

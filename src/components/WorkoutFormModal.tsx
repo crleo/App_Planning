@@ -2,13 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { X, Plus, Trash2 } from "lucide-react";
+import { X, Plus, Trash2, Bookmark, BookmarkPlus } from "lucide-react";
 import type {
   SportType,
   StrengthBlockItem,
+  UserSettingsData,
+  WorkoutRecord,
   WorkoutStep,
+  WorkoutTemplateData,
 } from "@/lib/types";
-import { createPlannedWorkoutAction } from "@/actions/workout-actions";
+import {
+  createPlannedWorkoutAction,
+  updateWorkoutAction,
+} from "@/actions/workout-actions";
 import { WorkoutStructureBuilder } from "./WorkoutStructureBuilder";
 
 export interface ExerciseLibraryItem {
@@ -23,27 +29,70 @@ export interface ExerciseLibraryItem {
 
 interface WorkoutFormModalProps {
   initialDate: string;
+  editingWorkout?: WorkoutRecord | null;
   exercisesLibrary: ExerciseLibraryItem[];
+  templates?: WorkoutTemplateData[];
+  settings?: UserSettingsData;
   onClose: () => void;
 }
 
 export function WorkoutFormModal({
   initialDate,
+  editingWorkout = null,
   exercisesLibrary,
+  templates = [],
+  settings,
   onClose,
 }: WorkoutFormModalProps) {
   const router = useRouter();
-  const [title, setTitle] = useState("");
-  const [sport, setSport] = useState<SportType>("run");
-  const [date, setDate] = useState(initialDate);
-  const [description, setDescription] = useState("");
-  const [manualDurationMin, setManualDurationMin] = useState("");
-  const [manualTss, setManualTss] = useState("");
-  const [steps, setSteps] = useState<WorkoutStep[]>([]);
-  const [strengthBlocks, setStrengthBlocks] = useState<StrengthBlockItem[]>([]);
+  const isEditMode = Boolean(editingWorkout);
+
+  const [title, setTitle] = useState(editingWorkout?.title ?? "");
+  const [sport, setSport] = useState<SportType>(editingWorkout?.sport ?? "run");
+  const [date, setDate] = useState(editingWorkout?.date ?? initialDate);
+  const [description, setDescription] = useState(editingWorkout?.description ?? "");
+  const [manualDurationMin, setManualDurationMin] = useState(
+    editingWorkout?.plannedDurationSec && editingWorkout.plannedDurationSec > 0
+      ? String(Math.round(editingWorkout.plannedDurationSec / 60))
+      : ""
+  );
+  const [manualTss, setManualTss] = useState(
+    editingWorkout?.plannedTss && editingWorkout.plannedTss > 0
+      ? String(Math.round(editingWorkout.plannedTss))
+      : ""
+  );
+  const [steps, setSteps] = useState<WorkoutStep[]>(editingWorkout?.structureJson ?? []);
+  const [strengthBlocks, setStrengthBlocks] = useState<StrengthBlockItem[]>(
+    editingWorkout?.strengthJson ?? []
+  );
+  const [saveAsTemplate, setSaveAsTemplate] = useState(false);
+  const [localTemplates, setLocalTemplates] = useState<WorkoutTemplateData[]>(templates);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isStrengthOrMobility = sport === "strength" || sport === "mobility";
+
+  const applyTemplate = (tpl: WorkoutTemplateData) => {
+    setTitle(tpl.title);
+    setSport(tpl.sport);
+    setDescription(tpl.description ?? "");
+    setManualDurationMin(
+      tpl.plannedDurationSec ? String(Math.round(tpl.plannedDurationSec / 60)) : ""
+    );
+    setManualTss(tpl.plannedTss ? String(Math.round(tpl.plannedTss)) : "");
+    setSteps(tpl.structureJson ?? []);
+    setStrengthBlocks(tpl.strengthJson ?? []);
+  };
+
+  const handleDeleteTemplate = async (tplId: number) => {
+    try {
+      const res = await fetch(`/api/templates/${tplId}`, { method: "DELETE" });
+      if (res.ok) {
+        setLocalTemplates((prev) => prev.filter((t) => t.id !== tplId));
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   const addStrengthExercise = (ex?: ExerciseLibraryItem) => {
     setStrengthBlocks((prev) => [
@@ -65,16 +114,56 @@ export function WorkoutFormModal({
     e.preventDefault();
     setIsSubmitting(true);
     try {
-      await createPlannedWorkoutAction({
-        title: title.trim() || `Séance ${sport}`,
-        sport,
-        date,
-        description: description.trim() || null,
-        manualDurationMin: manualDurationMin ? Number(manualDurationMin) : null,
-        manualTss: manualTss ? Number(manualTss) : null,
-        structureJson: !isStrengthOrMobility && steps.length > 0 ? steps : null,
-        strengthJson: isStrengthOrMobility && strengthBlocks.length > 0 ? strengthBlocks : null,
-      });
+      const cleanTitle = title.trim() || `Séance ${sport}`;
+      const cleanDescription = description.trim() || null;
+      const cleanDurMin = manualDurationMin ? Number(manualDurationMin) : null;
+      const cleanTss = manualTss ? Number(manualTss) : null;
+      const cleanSteps = !isStrengthOrMobility && steps.length > 0 ? steps : null;
+      const cleanStrength =
+        isStrengthOrMobility && strengthBlocks.length > 0 ? strengthBlocks : null;
+
+      if (editingWorkout) {
+        await updateWorkoutAction({
+          id: editingWorkout.id,
+          title: cleanTitle,
+          sport,
+          date,
+          description: cleanDescription,
+          manualDurationMin: cleanDurMin,
+          manualTss: cleanTss,
+          structureJson: cleanSteps,
+          strengthJson: cleanStrength,
+        });
+      } else {
+        await createPlannedWorkoutAction({
+          title: cleanTitle,
+          sport,
+          date,
+          description: cleanDescription,
+          manualDurationMin: cleanDurMin,
+          manualTss: cleanTss,
+          structureJson: cleanSteps,
+          strengthJson: cleanStrength,
+        });
+      }
+
+      if (saveAsTemplate) {
+        await fetch("/api/templates", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: cleanTitle,
+            sport,
+            description: cleanDescription,
+            plannedDurationSec: cleanDurMin ? Math.round(cleanDurMin * 60) : null,
+            plannedDistanceM: null,
+            plannedTss: cleanTss,
+            structureJson: cleanSteps,
+            strengthJson: cleanStrength,
+          }),
+        });
+      }
+
       router.refresh();
       onClose();
     } finally {
@@ -88,7 +177,7 @@ export function WorkoutFormModal({
         <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Planifier une nouvelle séance
+              {isEditMode ? "Modifier la séance" : "Planifier une nouvelle séance"}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Construisez vos blocs et répétitions structurées (compatible export .FIT Coros)
@@ -102,6 +191,43 @@ export function WorkoutFormModal({
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {/* Bibliothèque de séances types (création uniquement) */}
+        {!isEditMode && localTemplates.length > 0 && (
+          <div className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/5 p-3">
+            <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+              <Bookmark className="h-3.5 w-3.5" />
+              <span>Charger depuis vos séances types ({localTemplates.length})</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {localTemplates.map((tpl) => (
+                <div
+                  key={tpl.id}
+                  className="inline-flex items-center overflow-hidden rounded-lg border border-sky-500/30 bg-white text-xs dark:bg-slate-900"
+                >
+                  <button
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className="px-2.5 py-1 font-medium text-slate-800 hover:bg-sky-500/10 dark:text-slate-200"
+                  >
+                    {tpl.title}
+                    <span className="ml-1 text-[10px] uppercase text-slate-400">
+                      ({tpl.sport})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Supprimer ce modèle"
+                    onClick={() => void handleDeleteTemplate(tpl.id)}
+                    className="border-l border-slate-200 px-1.5 py-1 text-slate-400 hover:text-rose-500 dark:border-slate-700"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
@@ -155,6 +281,7 @@ export function WorkoutFormModal({
               sport={sport}
               steps={steps}
               onChange={setSteps}
+              settings={settings}
               onSuggestTitle={(suggested) => {
                 if (!title.trim()) setTitle(suggested);
               }}
@@ -168,7 +295,9 @@ export function WorkoutFormModal({
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     onChange={(e) => {
-                      const found = exercisesLibrary.find((ex) => ex.id === Number(e.target.value));
+                      const found = exercisesLibrary.find(
+                        (ex) => ex.id === Number(e.target.value)
+                      );
                       if (found) addStrengthExercise(found);
                       e.target.value = "";
                     }}
@@ -314,21 +443,38 @@ export function WorkoutFormModal({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="rounded-xl bg-sky-500 px-5 py-2 text-xs font-semibold text-white hover:bg-sky-400 disabled:opacity-50 dark:text-slate-950"
-            >
-              {isSubmitting ? "Création..." : "Ajouter au planning"}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4 dark:border-slate-800">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={saveAsTemplate}
+                onChange={(e) => setSaveAsTemplate(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-sky-500"
+              />
+              <BookmarkPlus className="h-3.5 w-3.5 text-sky-500" />
+              <span>Enregistrer aussi comme séance type</span>
+            </label>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="rounded-xl bg-sky-500 px-5 py-2 text-xs font-semibold text-white hover:bg-sky-400 disabled:opacity-50 dark:text-slate-950"
+              >
+                {isSubmitting
+                  ? "Enregistrement..."
+                  : isEditMode
+                  ? "Mettre à jour"
+                  : "Ajouter au planning"}
+              </button>
+            </div>
           </div>
         </form>
       </div>

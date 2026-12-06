@@ -1,4 +1,4 @@
-export type SportType = "bike" | "run" | "swim" | "strength";
+export type SportType = "bike" | "run" | "swim" | "strength" | "mobility";
 
 export interface StructuredBlock {
   id: string;
@@ -88,6 +88,7 @@ export function normalizeSportKey(raw: string): SportType {
   if (s === "bike" || s === "cycling") return "bike";
   if (s === "run" || s === "running") return "run";
   if (s === "swim" || s === "swimming") return "swim";
+  if (s === "mobility" || s === "yoga" || s === "stretching") return "mobility";
   return "strength";
 }
 
@@ -141,6 +142,7 @@ export function estimateSessionMetricsFromBlocks(
     run: 1.08,
     swim: 0.95,
     strength: 0.72,
+    mobility: 0.35,
   };
 
   const rawTss = (weightedIntensityTime / 3600) * 100 * sportMultiplier[sport];
@@ -171,9 +173,9 @@ export function computeHistoricalWeeklyVolumes(
       totalTss: 0,
       totalDistanceM: 0,
       sessionCount: 0,
-      bySportDurationSec: { bike: 0, run: 0, swim: 0, strength: 0 },
-      bySportDistanceM: { bike: 0, run: 0, swim: 0, strength: 0 },
-      bySportTss: { bike: 0, run: 0, swim: 0, strength: 0 },
+      bySportDurationSec: { bike: 0, run: 0, swim: 0, strength: 0, mobility: 0 },
+      bySportDistanceM: { bike: 0, run: 0, swim: 0, strength: 0, mobility: 0 },
+      bySportTss: { bike: 0, run: 0, swim: 0, strength: 0, mobility: 0 },
       rampRatePct: null,
     });
   }

@@ -28,9 +28,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 
-# Copie du serveur Next.js standalone + assets statiques + script d'init SQLite
+# Copie du serveur Next.js standalone + assets statiques + public + script d'init SQLite
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
 COPY --from=builder /app/scripts/init-db.mjs ./scripts/init-db.mjs
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 

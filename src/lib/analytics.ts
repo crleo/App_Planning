@@ -1,5 +1,12 @@
 import type { SportType, StreamPoint, UserSettingsData, WorkoutRecord } from "./types";
-import { addDaysISO } from "./date-utils";
+import { addDaysISO, getMondayOfWeek } from "./date-utils";
+import {
+  classifyHrToZoneIdx,
+  classifyPaceToZoneIdx,
+  classifyPowerToZoneIdx,
+  classifyStreamPointToZoneIdx,
+  resolveAthleteZones,
+} from "./zones";
 
 export interface DailyPmcPoint {
   date: string;
@@ -100,6 +107,51 @@ export interface ZoneDistributionWindow {
   profileDescription: string;
 }
 
+export interface WeeklyZoneHistoryItem {
+  weekStart: string;
+  weekLabel: string;
+  totalMinutes: number;
+  totalTss: number;
+  sessionsCount: number;
+  z1Min: number;
+  z2Min: number;
+  z3Min: number;
+  z4Min: number;
+  z5Min: number;
+  z1Pct: number;
+  z2Pct: number;
+  z3Pct: number;
+  z4Pct: number;
+  z5Pct: number;
+  z1Tss: number;
+  z2Tss: number;
+  z3Tss: number;
+  z4Tss: number;
+  z5Tss: number;
+}
+
+export interface RpePhysioEntry {
+  workoutId: number;
+  date: string;
+  title: string;
+  sport: SportType;
+  durationMin: number;
+  rpe: number | null;
+  sRpe: number;
+  avgHr: number | null;
+  tss: number | null;
+  feelingNotes: string | null;
+}
+
+export interface RpePhysioSummary {
+  avgRpe7d: number | null;
+  avgRpe28d: number | null;
+  weeklySrpe: number;
+  avg28dWeeklySrpe: number;
+  ratedCount28d: number;
+  recentEntries: RpePhysioEntry[];
+}
+
 export interface AnalyticsSummary {
   pmcSeries: DailyPmcPoint[];
   latestPmc: DailyPmcPoint;
@@ -108,6 +160,8 @@ export interface AnalyticsSummary {
   monotony: MonotonyMetrics;
   interferenceAlerts: InterferenceAlert[];
   zoneDistributions: Record<"7d" | "28d" | "90d", ZoneDistributionWindow>;
+  weeklyZoneHistory4w: WeeklyZoneHistoryItem[];
+  rpeSummary: RpePhysioSummary;
   completedCount90d: number;
 }
 
@@ -222,12 +276,9 @@ function classifyWorkoutZones(
   settings: UserSettingsData
 ): { zoneSec: [number, number, number, number, number]; usedStream: boolean } {
   const zoneSec: [number, number, number, number, number] = [0, 0, 0, 0, 0];
-  const ftp = Math.max(80, settings.ftpWatts || 260);
-  const lthr = Math.max(100, settings.lthrBpm || 172);
-  const thrPace = Math.max(150, settings.thresholdPaceSecPerKm || 255); // sec/km
-  const thrSpeedMps = 1000 / thrPace;
+  const athleteZones = resolveAthleteZones(settings);
 
-  // 1. Calcul précis point par point sur les streams si disponibles
+  // 1. Calcul précis point par point sur les streams en utilisant les zones personnalisées de l'athlète
   if (streams && streams.length >= 10) {
     let validStreamSec = 0;
     for (let i = 0; i < streams.length; i++) {
@@ -235,17 +286,7 @@ function classifyWorkoutZones(
       const nextT = i + 1 < streams.length ? streams[i + 1].t : p.t + 1;
       const dt = Math.min(30, Math.max(1, nextT - p.t));
 
-      let zIdx: 0 | 1 | 2 | 3 | 4 | null = null;
-
-      if (workout.sport === "bike" && p.power !== null && p.power > 0) {
-        zIdx = classifyRatioToZone(p.power / ftp, [0.55, 0.75, 0.9, 1.05]);
-      } else if (workout.sport === "run" && p.speedMps !== null && p.speedMps > 0.8) {
-        zIdx = classifyRatioToZone(p.speedMps / thrSpeedMps, [0.78, 0.88, 0.95, 1.03]);
-      } else if (workout.sport === "run" && p.paceSecPerKm !== null && p.paceSecPerKm > 120 && p.paceSecPerKm < 900) {
-        zIdx = classifyRatioToZone(thrPace / p.paceSecPerKm, [0.78, 0.88, 0.95, 1.03]);
-      } else if (p.hr !== null && p.hr > 60) {
-        zIdx = classifyRatioToZone(p.hr / lthr, [0.81, 0.89, 0.95, 1.01]);
-      }
+      const zIdx = classifyStreamPointToZoneIdx(p, workout.sport, athleteZones);
 
       if (zIdx !== null) {
         zoneSec[zIdx] += dt;
@@ -254,7 +295,6 @@ function classifyWorkoutZones(
     }
 
     if (validStreamSec >= 60) {
-      // Recaler proportionnellement sur la durée réelle si le stream a été sous-échantillonné
       const actualDur = workout.actualDurationSec ?? validStreamSec;
       if (actualDur > 0 && Math.abs(actualDur - validStreamSec) / actualDur > 0.08) {
         const scale = actualDur / validStreamSec;
@@ -264,18 +304,18 @@ function classifyWorkoutZones(
     }
   }
 
-  // 2. Fallback sur les métriques globales de la séance
+  // 2. Fallback sur les métriques globales de la séance avec zones personnelles (FC CAP, FC Vélo, Allure, Puissance)
   const dur = workout.actualDurationSec ?? workout.plannedDurationSec ?? 0;
   if (dur <= 0) return { zoneSec, usedStream: false };
 
-  let primaryZone: 0 | 1 | 2 | 3 | 4 = 1; // Z2 par défaut pour l'endurance
+  let primaryZone: 0 | 1 | 2 | 3 | 4 = 1;
   if (workout.sport === "bike" && (workout.normalizedPower || workout.avgPower)) {
     const pwr = workout.normalizedPower ?? workout.avgPower ?? 0;
-    primaryZone = classifyRatioToZone(pwr / ftp, [0.55, 0.75, 0.9, 1.05]);
+    primaryZone = classifyPowerToZoneIdx(pwr, athleteZones);
   } else if (workout.sport === "run" && workout.avgPaceSecPerKm && workout.avgPaceSecPerKm > 120) {
-    primaryZone = classifyRatioToZone(thrPace / workout.avgPaceSecPerKm, [0.78, 0.88, 0.95, 1.03]);
+    primaryZone = classifyPaceToZoneIdx(workout.avgPaceSecPerKm, athleteZones);
   } else if (workout.avgHr && workout.avgHr > 60) {
-    primaryZone = classifyRatioToZone(workout.avgHr / lthr, [0.81, 0.89, 0.95, 1.01]);
+    primaryZone = classifyHrToZoneIdx(workout.avgHr, workout.sport, athleteZones);
   } else if (workout.intensityFactor && workout.intensityFactor > 0) {
     primaryZone = classifyRatioToZone(workout.intensityFactor, [0.6, 0.75, 0.88, 1.0]);
   } else if (workout.rpe && workout.rpe > 0) {
@@ -286,7 +326,6 @@ function classifyWorkoutZones(
     else primaryZone = 4;
   }
 
-  // Pour les séances intenses sans stream, on répartit 30% en échauffement/retour au calme (Z1/Z2) et 70% dans la zone cible
   if (primaryZone >= 3) {
     zoneSec[1] += dur * 0.3;
     zoneSec[primaryZone] += dur * 0.7;
@@ -678,6 +717,115 @@ export function buildAnalyticsSummary(params: {
     "90d": buildZoneDistributionWindow(90, todayStr, completed, streamsByWorkoutId, settings),
   };
 
+  // 7. Distribution des zones semaine par semaine sur les 4 dernières semaines (S-3 -> Sem. actuelle)
+  const currentMonday = getMondayOfWeek(todayStr);
+  const weeklyZoneHistory4w: WeeklyZoneHistoryItem[] = [];
+
+  for (let offset = -3; offset <= 0; offset++) {
+    const wkStart = addDaysISO(currentMonday, offset * 7);
+    const wkEnd = addDaysISO(wkStart, 6);
+    const wkEndurance = completed.filter(
+      (w) =>
+        w.date >= wkStart &&
+        w.date <= wkEnd &&
+        (w.sport === "run" || w.sport === "bike" || w.sport === "swim")
+    );
+
+    const zSec: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+    const zTss: [number, number, number, number, number] = [0, 0, 0, 0, 0];
+
+    for (const w of wkEndurance) {
+      const { zoneSec } = classifyWorkoutZones(w, streamsByWorkoutId[w.id], settings);
+      const durSec = zoneSec.reduce((a, b) => a + b, 0);
+      const workoutTss = w.tss ?? (durSec > 0 ? (durSec / 3600) * 48 : 0);
+      let wSum = 0;
+      for (let k = 0; k < 5; k++) wSum += zoneSec[k] * ZONE_META[k].tssWeight;
+      for (let k = 0; k < 5; k++) {
+        zSec[k] += zoneSec[k];
+        if (wSum > 0 && workoutTss > 0) {
+          zTss[k] += workoutTss * ((zoneSec[k] * ZONE_META[k].tssWeight) / wSum);
+        }
+      }
+    }
+
+    const sumSec = zSec.reduce((a, b) => a + b, 0);
+    const sumTss = zTss.reduce((a, b) => a + b, 0);
+    const pct = (idx: number) =>
+      sumSec > 0 ? Math.round((zSec[idx] / sumSec) * 1000) / 10 : 0;
+    const mins = (idx: number) => Math.round(zSec[idx] / 60);
+
+    weeklyZoneHistory4w.push({
+      weekStart: wkStart,
+      weekLabel:
+        offset === 0
+          ? `Actuelle (${wkStart.slice(8, 10)}/${wkStart.slice(5, 7)})`
+          : `Sem. ${wkStart.slice(8, 10)}/${wkStart.slice(5, 7)}`,
+      totalMinutes: Math.round(sumSec / 60),
+      totalTss: Math.round(sumTss),
+      sessionsCount: wkEndurance.length,
+      z1Min: mins(0),
+      z2Min: mins(1),
+      z3Min: mins(2),
+      z4Min: mins(3),
+      z5Min: mins(4),
+      z1Pct: pct(0),
+      z2Pct: pct(1),
+      z3Pct: pct(2),
+      z4Pct: pct(3),
+      z5Pct: pct(4),
+      z1Tss: Math.round(zTss[0]),
+      z2Tss: Math.round(zTss[1]),
+      z3Tss: Math.round(zTss[2]),
+      z4Tss: Math.round(zTss[3]),
+      z5Tss: Math.round(zTss[4]),
+    });
+  }
+
+  // 8. Synthèse Physiologie & Ressenti (RPE / sRPE)
+  const rated7d = w7d.filter((w) => w.rpe && w.rpe > 0);
+  const rated28d = w28d.filter((w) => w.rpe && w.rpe > 0);
+  const avgRpe7d =
+    rated7d.length > 0
+      ? Math.round((rated7d.reduce((a, w) => a + (w.rpe ?? 0), 0) / rated7d.length) * 10) / 10
+      : null;
+  const avgRpe28d =
+    rated28d.length > 0
+      ? Math.round((rated28d.reduce((a, w) => a + (w.rpe ?? 0), 0) / rated28d.length) * 10) / 10
+      : null;
+  const totalSrpe28d = w28d.reduce(
+    (acc, w) => acc + computeFosterSrpe(w.actualDurationSec ?? w.plannedDurationSec ?? 0, w.rpe),
+    0
+  );
+
+  const recentRpeEntries: RpePhysioEntry[] = [...completed]
+    .filter((w) => (w.rpe && w.rpe > 0) || Boolean(w.feelingNotes) || Boolean(w.avgHr))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 8)
+    .map((w) => {
+      const durSec = w.actualDurationSec ?? w.plannedDurationSec ?? 0;
+      return {
+        workoutId: w.id,
+        date: w.date,
+        title: w.title,
+        sport: w.sport,
+        durationMin: Math.round(durSec / 60),
+        rpe: w.rpe,
+        sRpe: computeFosterSrpe(durSec, w.rpe),
+        avgHr: w.avgHr,
+        tss: w.tss ? Math.round(w.tss) : null,
+        feelingNotes: w.feelingNotes,
+      };
+    });
+
+  const rpeSummary: RpePhysioSummary = {
+    avgRpe7d,
+    avgRpe28d,
+    weeklySrpe: vector3d.weeklySrpe,
+    avg28dWeeklySrpe: Math.round(totalSrpe28d / 4),
+    ratedCount28d: rated28d.length,
+    recentEntries: recentRpeEntries,
+  };
+
   return {
     pmcSeries,
     latestPmc,
@@ -686,6 +834,8 @@ export function buildAnalyticsSummary(params: {
     monotony: monotonyMetrics,
     interferenceAlerts,
     zoneDistributions,
+    weeklyZoneHistory4w,
+    rpeSummary,
     completedCount90d: completed.length,
   };
 }

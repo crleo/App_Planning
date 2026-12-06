@@ -1,59 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { AnalyticsSummary } from "@/lib/analytics";
-import type { UserSettingsData } from "@/lib/types";
-import {
-  AUTO_MODEL,
-  generateWithFallback,
-  resolveApiKey,
-  sanitizeSecrets,
-  type ChatTurn,
-} from "@/lib/gemini";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { ensureExtendedTables } from "@/db/ensure-tables";
+import { aiConversations, aiMessages } from "@/db/schema";
+import { generateCoachReply, type ChatTurn } from "@/lib/ai-coach";
+import { buildFullAthleteContext } from "@/lib/ai-context";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 const MAX_TURNS = 20;
 const MAX_TURN_CHARS = 8000;
 
-const COACH_SYSTEM_PROMPT = `Tu es le coach IA de PlanSport : physiologiste du sport et data scientist senior spécialisé dans l'entraînement d'endurance (course, vélo, natation) et la préparation physique.
-
-Cadre d'analyse :
-- Modèle de Banister & PMC (CTL tau=42j, ATL tau=7j, TSB = CTL_{t-1} - ATL_{t-1}) — heuristique empirique à croiser avec le terrain.
-- Charge vectorielle 3D (métabolique/TRIMP/sRPE ; mécanique/km course/D+/tonnage ; neuromusculaire/haute intensité/séries lourdes).
-- Découplage aérobie (EF 1re vs 2e moitié, repère < 5%).
-- Monotonie de Foster (alerte si > 2.0) et limites statistiques de l'ACWR.
-- Affûtage (Bosquet et al.) : réduction exponentielle du volume de 41–60% sur 8–14j en maintenant l'intensité.
-- Effet d'interférence (Hickson) : antagonisme AMPK vs mTORC1 (espacer de 6–24h, privilégier le travail neural lourd/explosif).
-- Angles morts : contrainte mécanique/tendineuse non captée par le TSS, durabilité après accumulation de kJ, fiabilité des capteurs.
-
-Règles de réponse :
-- Réponds toujours en français, de façon claire, structurée (Markdown léger : titres courts, listes, **gras**) et chiffrée à partir des données réelles ci-dessous.
-- Adapte la longueur à la question : concis pour une question simple, 300 à 450 mots maximum pour un bilan complet.
-- Si une donnée manque, dis-le explicitement plutôt que d'inventer.`;
-
 interface AnalyzeRequestBody {
-  model?: string;
+  conversationId?: number | null;
+  model?: string | null;
   messages?: Array<{ role?: string; text?: string }>;
-  promptType?: string;
   customQuestion?: string;
-  analytics?: AnalyticsSummary;
-  settings?: UserSettingsData;
-}
-
-function buildSystemInstruction(body: AnalyzeRequestBody): string {
-  const analytics = body.analytics;
-  const context = analytics
-    ? {
-        profilPhysiologique: body.settings ?? null,
-        etatActuelPMC: analytics.latestPmc,
-        chargeVectorielle3D_7j: analytics.vector3d,
-        monotonieFoster_7j: analytics.monotony,
-        decouplagesAerobiesRecents: analytics.decouplingHistory.slice(0, 5),
-        alertesInterference14j: analytics.interferenceAlerts,
-        historiqueSeances90j: analytics.completedCount90d,
-      }
-    : { profilPhysiologique: body.settings ?? null };
-
-  return `${COACH_SYSTEM_PROMPT}\n\nDonnées actuelles de l'athlète (JSON) :\n${JSON.stringify(context, null, 2)}`;
 }
 
 function buildTurns(body: AnalyzeRequestBody): ChatTurn[] {
@@ -71,37 +34,21 @@ function buildTurns(body: AnalyzeRequestBody): ChatTurn[] {
 
   if (fromMessages.length > 0) {
     let turns = fromMessages.slice(-MAX_TURNS);
-    // Gemini attend une conversation qui commence par l'utilisateur
     while (turns.length > 0 && turns[0].role !== "user") {
       turns = turns.slice(1);
     }
     return turns;
   }
 
-  // Compatibilité : ancien format question unique
   const question =
-    body.customQuestion && body.customQuestion.trim().length > 0
-      ? body.customQuestion.trim()
-      : body.promptType === "interference"
-      ? "Fais un audit clair de la récupération, de la monotonie de Foster, du découplage aérobie et des risques d'interférence entre endurance et musculation."
-      : body.promptType === "tapering"
-      ? "Propose un protocole d'affûtage sur 10–12 jours adapté à mon CTL, ATL et TSB actuels."
-      : "Fais un bilan clair et chiffré de ma charge actuelle (3 axes, CTL/ATL/TSB, découplage aérobie) et donne 2-3 ajustements concrets.";
-
+    body.customQuestion?.trim() ||
+    "Fais un bilan clair et chiffré de ma charge actuelle (PMC, 3 axes, zones TID, récupération) et donne 2-3 ajustements concrets.";
   return [{ role: "user", text: question }];
 }
 
 export async function POST(req: NextRequest) {
-  const apiKey = resolveApiKey();
-
-  if (!apiKey) {
-    const error =
-      "Clé API Gemini manquante ou invalide (placeholder détecté). Définissez GEMINI_API_KEY (ou GOOGLE_API_KEY) dans l'environnement du serveur (.env.local ou docker-compose) puis redémarrez.";
-    console.error(`[PlanSport][Gemini] ${error}`);
-    return NextResponse.json({ ok: false, error }, { status: 400 });
-  }
-
   try {
+    ensureExtendedTables();
     const body = (await req.json()) as AnalyzeRequestBody;
     const turns = buildTurns(body);
 
@@ -112,37 +59,73 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const outcome = await generateWithFallback({
-      apiKey,
-      systemInstruction: buildSystemInstruction(body),
+    const { systemInstruction } = await buildFullAthleteContext();
+
+    const outcome = await generateCoachReply({
+      systemInstruction,
       turns,
-      preferredModel: body.model ?? AUTO_MODEL,
+      overrideModel: body.model,
     });
 
-    if (outcome.ok) {
-      return NextResponse.json({
-        ok: true,
-        modelUsed: outcome.modelUsed,
-        endpointUsed: outcome.endpointUsed,
-        analysis: outcome.text,
-      });
+    if (!outcome.ok) {
+      return NextResponse.json(
+        { ok: false, error: outcome.error },
+        { status: outcome.httpStatus }
+      );
     }
 
-    return NextResponse.json(
+    // Persistance SQLite synchronisée PC <-> iPhone
+    const now = new Date().toISOString();
+    const lastUserText = turns[turns.length - 1].text;
+    let convId = body.conversationId ?? null;
+
+    if (!convId) {
+      const autoTitle = lastUserText.replace(/\s+/g, " ").slice(0, 56);
+      const [created] = await db
+        .insert(aiConversations)
+        .values({
+          title: autoTitle || "Discussion Coach",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning({ id: aiConversations.id });
+      convId = created.id;
+    } else {
+      await db
+        .update(aiConversations)
+        .set({ updatedAt: now })
+        .where(eq(aiConversations.id, convId));
+    }
+
+    await db.insert(aiMessages).values([
       {
-        ok: false,
-        error: outcome.error,
-        testedModels: outcome.testedModels,
-        attempts: outcome.attempts,
+        conversationId: convId,
+        role: "user",
+        text: lastUserText,
+        providerUsed: null,
+        modelUsed: null,
+        createdAt: now,
       },
-      { status: outcome.httpStatus }
-    );
+      {
+        conversationId: convId,
+        role: "model",
+        text: outcome.text,
+        providerUsed: outcome.providerUsed,
+        modelUsed: outcome.modelUsed,
+        createdAt: now,
+      },
+    ]);
+
+    return NextResponse.json({
+      ok: true,
+      conversationId: convId,
+      providerUsed: outcome.providerUsed,
+      modelUsed: outcome.modelUsed,
+      analysis: outcome.text,
+    });
   } catch (err) {
-    const rawMessage = err instanceof Error ? err.message : "Erreur interne lors de l'appel à Gemini.";
-    console.error("[PlanSport][Gemini /api/ai/analyze] Exception non gérée :", err);
-    return NextResponse.json(
-      { ok: false, error: sanitizeSecrets(rawMessage, apiKey) },
-      { status: 500 }
-    );
+    const rawMessage = err instanceof Error ? err.message : "Erreur interne lors de l'appel IA.";
+    console.error("[PlanSport][POST /api/ai/analyze]", err);
+    return NextResponse.json({ ok: false, error: rawMessage }, { status: 500 });
   }
 }

@@ -136,6 +136,7 @@ export interface SavedRacePlanRecord {
   pacingStrategy: PacingStrategy;
   courseJson: ParsedRaceCourse;
   nutritionJson: NutritionConfig;
+  trainingPlanId?: number | null;
   createdAt: string;
 }
 

@@ -14,6 +14,7 @@ interface IncomingBatchSession {
   plannedDistanceM: number;
   estimatedTss: number;
   structureJson?: string;
+  blockId?: number | null;
 }
 
 function parseWorkoutSteps(raw?: string | null): WorkoutStep[] | null {
@@ -91,6 +92,7 @@ export async function POST(
         tx.insert(planWorkouts)
           .values({
             planId,
+            blockId: s.blockId ?? null,
             scheduledDate: s.scheduledDate,
             sport: sportKey,
             title: s.title,

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
+import { ensureExtendedTables } from "@/db/ensure-tables";
 import { trainingPlans, planWorkouts, workouts, userSettings } from "@/db/schema";
 import { desc, eq, gte } from "drizzle-orm";
 import {
@@ -12,6 +13,7 @@ import {
 
 export async function GET() {
   try {
+    ensureExtendedTables();
     const today = getTodayISO();
     const twelveWeeksAgo = addDaysISO(today, -90);
 
@@ -38,11 +40,17 @@ export async function GET() {
           ftpWatts: settingsRows[0].ftpWatts,
           thresholdPaceSecPerKm: settingsRows[0].thresholdPaceSecPerKm,
           lthrBpm: settingsRows[0].lthrBpm,
+          maxHrBpm: settingsRows[0].maxHrBpm,
+          restingHrBpm: settingsRows[0].restingHrBpm,
+          zonesJson: settingsRows[0].zonesJson ?? null,
         }
       : {
-          ftpWatts: 250,
-          thresholdPaceSecPerKm: 250,
+          ftpWatts: 260,
+          thresholdPaceSecPerKm: 255,
           lthrBpm: 172,
+          maxHrBpm: 192,
+          restingHrBpm: 48,
+          zonesJson: null,
         };
 
     const normalizedHistory: DailyLoadInput[] = recentWorkouts.map((w) => {

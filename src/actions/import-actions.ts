@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { workouts, workoutStreams } from "@/db/schema";
 import { parseActivityBuffer } from "@/lib/parsers/activity-parser";
@@ -13,6 +13,11 @@ export interface ImportSingleResult {
   status: "imported" | "duplicate" | "error";
   message: string;
   workoutId?: number;
+  mergedWithPlanned?: boolean;
+}
+
+function isGenericParsedTitle(title: string): boolean {
+  return /^(Sortie|Séance)\s+(Course|Vélo|Natation|Musculation|Mobilité)/i.test(title.trim());
 }
 
 export async function ingestWorkoutBuffer(params: {
@@ -23,7 +28,7 @@ export async function ingestWorkoutBuffer(params: {
   try {
     const { parsed, fileHash, detectedFormat } = parseActivityBuffer(params.buffer, params.filename);
 
-    // Vérification déduplication SHA-256
+    // 1. Vérification déduplication SHA-256
     const existing = await db
       .select({ id: workouts.id, title: workouts.title })
       .from(workouts)
@@ -52,7 +57,63 @@ export async function ingestWorkoutBuffer(params: {
       settings,
     });
 
-    // Insertion stricte sans undefined (null explicite)
+    // 2. Rapprochement automatique Planifié <-> Réalisé :
+    // Si exactement 1 séance planifiée existe le même jour et dans la même discipline, on fusionne !
+    const matchingPlanned = await db
+      .select()
+      .from(workouts)
+      .where(
+        and(
+          eq(workouts.date, parsed.date),
+          eq(workouts.sport, parsed.sport),
+          eq(workouts.status, "planned")
+        )
+      );
+
+    if (matchingPlanned.length === 1) {
+      const target = matchingPlanned[0];
+      const finalTitle = isGenericParsedTitle(parsed.title) ? target.title : parsed.title;
+
+      await db
+        .update(workouts)
+        .set({
+          title: finalTitle,
+          status: "completed",
+          source: `${params.source}_${detectedFormat}`,
+          fileHash,
+          actualDurationSec: parsed.durationSec > 0 ? parsed.durationSec : null,
+          actualDistanceM: parsed.distanceM ?? null,
+          elevationGainM: parsed.elevationGainM ?? null,
+          avgHr: parsed.avgHr ?? null,
+          maxHr: parsed.maxHr ?? null,
+          avgPower: parsed.avgPower ?? null,
+          normalizedPower: physio.normalizedPower ?? null,
+          avgPaceSecPerKm: parsed.avgPaceSecPerKm ?? null,
+          tss: physio.tss ?? null,
+          intensityFactor: physio.intensityFactor ?? null,
+        })
+        .where(eq(workouts.id, target.id));
+
+      if (parsed.streams.length > 0) {
+        await db.delete(workoutStreams).where(eq(workoutStreams.workoutId, target.id));
+        await db.insert(workoutStreams).values({
+          workoutId: target.id,
+          pointsJson: parsed.streams,
+        });
+      }
+
+      revalidatePath("/");
+
+      return {
+        filename: params.filename,
+        status: "imported",
+        mergedWithPlanned: true,
+        message: `Rapprochée de « ${target.title} » (${detectedFormat.toUpperCase()}, TSS: ${physio.tss ?? "N/A"}).`,
+        workoutId: target.id,
+      };
+    }
+
+    // 3. Sinon, insertion d'une nouvelle séance réalisée
     const inserted = await db
       .insert(workouts)
       .values({
@@ -98,6 +159,7 @@ export async function ingestWorkoutBuffer(params: {
     return {
       filename: params.filename,
       status: "imported",
+      mergedWithPlanned: false,
       message: `${parsed.title} importée (${detectedFormat.toUpperCase()}, TSS: ${physio.tss ?? "N/A"}).`,
       workoutId: newId,
     };

@@ -2,6 +2,17 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  Cell,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
+import { Layers, Plus, Trash2, Sparkles } from "lucide-react";
+import {
   addDaysISO,
   diffDaysISO,
   getMondayISO,
@@ -9,13 +20,20 @@ import {
   normalizeSportKey,
   ProjectedDayPoint,
 } from "@/lib/physiology/plannerEngine";
-import type { SportType, WorkoutStep } from "@/lib/types";
+import type { SportType, UserSettingsData, WorkoutStep } from "@/lib/types";
+import {
+  accumulateStepsZones,
+  finalizePlannedZoneDistribution,
+  resolveAthleteZones,
+  type ZoneId,
+} from "@/lib/zones";
 import {
   estimateWorkoutStepsMetrics,
   PhysiologicalThresholds,
   summarizeWorkoutStructure,
   WorkoutStructureBuilder,
 } from "./WorkoutStructureBuilder";
+import { useIsDarkTheme } from "./ThemeToggle";
 
 interface PlanSummary {
   id: number;
@@ -29,9 +47,22 @@ interface PlanSummary {
   totalPlannedDurationSec: number;
 }
 
+interface PlanBlockItem {
+  id: number;
+  planId: number;
+  name: string;
+  focus: string;
+  startDate: string;
+  weeksCount: number;
+  color: string;
+  notes: string | null;
+  sortOrder: number;
+}
+
 interface PlanWorkoutItem {
   id: number;
   planId: number;
+  blockId?: number | null;
   scheduledDate: string;
   sport: SportType;
   title: string;
@@ -41,6 +72,57 @@ interface PlanWorkoutItem {
   estimatedTss: number;
   structureJson: string | null;
 }
+
+const BLOCK_PRESETS = [
+  {
+    focus: "race_10k",
+    label: "Spé Allure 10 km",
+    defaultName: "Bloc Spé Allure 10 km",
+    defaultWeeks: 4,
+    color: "#f59e0b",
+    desc: "1000m Z4/Z5 + Seuil Z4 + EF Z2 + décharge S4",
+  },
+  {
+    focus: "base",
+    label: "Base Aérobie",
+    defaultName: "Bloc Base Aérobie",
+    defaultWeeks: 4,
+    color: "#0ea5e9",
+    desc: "Volume Z2 + rappels Tempo Z3",
+  },
+  {
+    focus: "race_half_marathon",
+    label: "Spé Semi / Marathon",
+    defaultName: "Bloc Spé Semi / Marathon",
+    defaultWeeks: 4,
+    color: "#10b981",
+    desc: "Blocs allure spécifique Z3 + sorties longues progressives",
+  },
+  {
+    focus: "bike_threshold",
+    label: "Seuil / Sweet Spot Vélo",
+    defaultName: "Bloc Seuil Vélo",
+    defaultWeeks: 4,
+    color: "#8b5cf6",
+    desc: "Sweet Spot / Seuil Z4 + endurance Z2",
+  },
+  {
+    focus: "taper",
+    label: "Affûtage Pré-Course",
+    defaultName: "Bloc Affûtage",
+    defaultWeeks: 2,
+    color: "#f43f5e",
+    desc: "Volume réduit (-50%), rappels courts Z4",
+  },
+  {
+    focus: "custom",
+    label: "Bloc personnalisé (vide)",
+    defaultName: "Bloc Spécifique",
+    defaultWeeks: 4,
+    color: "#64748b",
+    desc: "Bloc libre à remplir avec vos séances",
+  },
+] as const;
 
 interface StagedWorkoutTemplate {
   tempId: string;
@@ -376,21 +458,44 @@ function LongTermProjectionChart({
 
 export default function PlansPreparationView({
   onPlanValidated,
+  settings,
 }: {
   onPlanValidated?: () => void;
+  settings?: UserSettingsData;
 }) {
+  const isDark = useIsDarkTheme();
+  const [mounted, setMounted] = useState(false);
   const [plans, setPlans] = useState<PlanSummary[]>([]);
   const [thresholds, setThresholds] = useState<PhysiologicalThresholds>({
-    ftpWatts: 250,
-    thresholdPaceSecPerKm: 250,
-    lthrBpm: 172,
+    ftpWatts: settings?.ftpWatts ?? 260,
+    thresholdPaceSecPerKm: settings?.thresholdPaceSecPerKm ?? 255,
+    lthrBpm: settings?.lthrBpm ?? 172,
+    maxHrBpm: settings?.maxHrBpm ?? 192,
+    restingHrBpm: settings?.restingHrBpm ?? 48,
+    zonesJson: settings?.zonesJson ?? null,
   });
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null);
+  const [planBlocks, setPlanBlocks] = useState<PlanBlockItem[]>([]);
   const [planSessions, setPlanSessions] = useState<PlanWorkoutItem[]>([]);
   const [trajectory, setTrajectory] = useState<ProjectedDayPoint[]>([]);
   const [todayDate, setTodayDate] = useState<string>(getTodayISO());
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
+  // Formulaire multi-blocs & filtre résumé zones
+  const [showNewBlockForm, setShowNewBlockForm] = useState(false);
+  const [blockFocus, setBlockFocus] = useState<string>("race_10k");
+  const [blockName, setBlockName] = useState("Bloc Spé Allure 10 km");
+  const [blockStartDate, setBlockStartDate] = useState(getMondayISO(getTodayISO()));
+  const [blockWeeks, setBlockWeeks] = useState(4);
+  const [blockColor, setBlockColor] = useState("#f59e0b");
+  const [blockNotes, setBlockNotes] = useState("");
+  const [blockAutoFill, setBlockAutoFill] = useState(true);
+  const [summaryBlockFilter, setSummaryBlockFilter] = useState<number | "all">("all");
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const [showNewPlanForm, setShowNewPlanForm] = useState(false);
   const [newPlanName, setNewPlanName] = useState("");
@@ -439,9 +544,19 @@ export default function PlansPreparationView({
     const res = await fetch(`/api/plans/${planId}`);
     if (!res.ok) return;
     const data = await res.json();
+    const loadedBlocks: PlanBlockItem[] = data.blocks || [];
+    setPlanBlocks(loadedBlocks);
     setPlanSessions(data.sessions || []);
     setTrajectory(data.trajectory || []);
     if (data.today) setTodayDate(data.today);
+
+    // Pré-remplir la date de début du prochain bloc juste après le dernier bloc existant
+    if (loadedBlocks.length > 0) {
+      const last = loadedBlocks[loadedBlocks.length - 1];
+      setBlockStartDate(addDaysISO(last.startDate, last.weeksCount * 7));
+    } else {
+      setBlockStartDate(getMondayISO(data.today || getTodayISO()));
+    }
   }, []);
 
   useEffect(() => {
@@ -520,6 +635,138 @@ export default function PlansPreparationView({
     }
   }
 
+  async function handleCreateBlock(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedPlan || !blockName.trim() || !blockStartDate) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/plans/${selectedPlan.id}/blocks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: blockName.trim(),
+          focus: blockFocus,
+          startDate: blockStartDate,
+          weeksCount: blockWeeks,
+          color: blockColor,
+          notes: blockNotes.trim() || null,
+          autoGenerateSessions: blockAutoFill && blockFocus !== "custom",
+        }),
+      });
+      if (res.ok) {
+        setShowNewBlockForm(false);
+        setBlockNotes("");
+        await loadPlansList(selectedPlan.id);
+        await loadPlanDetails(selectedPlan.id);
+        if (selectedPlan.status === "validated" && onPlanValidated) {
+          onPlanValidated();
+        }
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleDeleteBlock(block: PlanBlockItem) {
+    if (!selectedPlan) return;
+    const deleteSessions = window.confirm(
+      `Supprimer le bloc « ${block.name} » ?\nCliquez OK pour supprimer aussi ses séances associées, ou Annuler pour annuler.`
+    );
+    if (!deleteSessions) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch(
+        `/api/plans/${selectedPlan.id}/blocks?blockId=${block.id}&deleteSessions=1`,
+        { method: "DELETE" }
+      );
+      if (res.ok) {
+        if (summaryBlockFilter === block.id) setSummaryBlockFilter("all");
+        await loadPlansList(selectedPlan.id);
+        await loadPlanDetails(selectedPlan.id);
+        if (selectedPlan.status === "validated" && onPlanValidated) {
+          onPlanValidated();
+        }
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const athleteZones = useMemo(
+    () => resolveAthleteZones(settings ?? thresholds),
+    [settings, thresholds]
+  );
+
+  const findBlockForDate = useCallback(
+    (dateIso: string): PlanBlockItem | null => {
+      for (const b of planBlocks) {
+        const endIso = addDaysISO(b.startDate, b.weeksCount * 7 - 1);
+        if (dateIso >= b.startDate && dateIso <= endIso) return b;
+      }
+      return null;
+    },
+    [planBlocks]
+  );
+
+  // Résumé du plan : calcul de la répartition par zones Z1..Z5 (sur tout le plan ou sur un bloc)
+  const planZoneSummary = useMemo(() => {
+    const filtered =
+      summaryBlockFilter === "all"
+        ? planSessions
+        : planSessions.filter((s) => {
+            if (s.blockId === summaryBlockFilter) return true;
+            const blk = planBlocks.find((b) => b.id === summaryBlockFilter);
+            if (!blk) return false;
+            const endIso = addDaysISO(blk.startDate, blk.weeksCount * 7 - 1);
+            return s.scheduledDate >= blk.startDate && s.scheduledDate <= endIso;
+          });
+
+    const buckets: Record<ZoneId, number> = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 };
+    let totalSessions = 0;
+    let totalTss = 0;
+
+    for (const s of filtered) {
+      totalSessions++;
+      totalTss += s.estimatedTss || 0;
+      const sp = normalizeSportKey(s.sport);
+      let parsedSteps: WorkoutStep[] | null = null;
+      if (s.structureJson) {
+        try {
+          const parsed = JSON.parse(s.structureJson);
+          if (Array.isArray(parsed) && parsed.length > 0 && "durationType" in parsed[0]) {
+            parsedSteps = parsed as WorkoutStep[];
+          }
+        } catch {
+          parsedSteps = null;
+        }
+      }
+
+      if (parsedSteps && parsedSteps.length > 0) {
+        accumulateStepsZones(parsedSteps, sp, athleteZones, buckets, 1);
+      } else if (s.plannedDurationSec > 0 && (sp === "run" || sp === "bike" || sp === "swim")) {
+        // Fallback pour séance endurance sans blocs détaillés : estimation par densité TSS/h
+        const tssPerHour = s.estimatedTss / Math.max(0.25, s.plannedDurationSec / 3600);
+        const zone: ZoneId =
+          tssPerHour < 40
+            ? "Z1"
+            : tssPerHour < 62
+            ? "Z2"
+            : tssPerHour < 82
+            ? "Z3"
+            : tssPerHour < 102
+            ? "Z4"
+            : "Z5";
+        buckets[zone] += s.plannedDurationSec;
+      }
+    }
+
+    return {
+      distribution: finalizePlannedZoneDistribution(buckets),
+      totalSessions,
+      totalTss: Math.round(totalTss),
+    };
+  }, [planSessions, planBlocks, summaryBlockFilter, athleteZones]);
+
   const liveDraftMetrics = useMemo(
     () => estimateWorkoutStepsMetrics(draftSteps, draftSport, thresholds),
     [draftSteps, draftSport, thresholds]
@@ -592,16 +839,20 @@ export default function PlansPreparationView({
 
     setSubmitting(true);
     try {
-      const payload = selectedDates.sort().map((date) => ({
-        scheduledDate: date,
-        sport: template.sport,
-        title: template.title,
-        description: template.description,
-        plannedDurationSec: template.durationSec,
-        plannedDistanceM: template.distanceM,
-        estimatedTss: template.estimatedTss,
-        structureJson: template.steps.length > 0 ? JSON.stringify(template.steps) : undefined,
-      }));
+      const payload = selectedDates.sort().map((date) => {
+        const blk = findBlockForDate(date);
+        return {
+          scheduledDate: date,
+          sport: template.sport,
+          title: template.title,
+          description: template.description,
+          plannedDurationSec: template.durationSec,
+          plannedDistanceM: template.distanceM,
+          estimatedTss: template.estimatedTss,
+          structureJson: template.steps.length > 0 ? JSON.stringify(template.steps) : undefined,
+          blockId: blk?.id ?? null,
+        };
+      });
 
       const res = await fetch(`/api/plans/${selectedPlan.id}/workouts/batch`, {
         method: "POST",
@@ -927,6 +1178,334 @@ export default function PlansPreparationView({
             />
           </div>
 
+          {/* Architecture Multi-Blocs + Résumé de plan (Diagramme répartition zones d'allures) */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Blocs d'entraînement spécifiques */}
+            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-6 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+                    <Layers className="h-4 w-4 text-sky-500" />
+                    Blocs d&apos;entraînement du plan ({planBlocks.length})
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Enchaînez plusieurs blocs (ex. Base 4 sem. → Spé 10 km 4 sem. → Affûtage 2 sem.)
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowNewBlockForm((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-400"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {showNewBlockForm ? "Fermer" : "Ajouter un bloc"}
+                </button>
+              </div>
+
+              {showNewBlockForm && (
+                <form
+                  onSubmit={(e) => void handleCreateBlock(e)}
+                  className="space-y-3 rounded-xl border border-sky-500/40 bg-slate-50 p-3.5 text-xs dark:bg-slate-950/70"
+                >
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Type de bloc spécifique
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {BLOCK_PRESETS.map((preset) => (
+                        <button
+                          key={preset.focus}
+                          type="button"
+                          onClick={() => {
+                            setBlockFocus(preset.focus);
+                            setBlockName(preset.defaultName);
+                            setBlockWeeks(preset.defaultWeeks);
+                            setBlockColor(preset.color);
+                            setBlockAutoFill(preset.focus !== "custom");
+                          }}
+                          className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                            blockFocus === preset.focus
+                              ? "border-sky-500 bg-sky-500 text-white"
+                              : "border-slate-300 bg-white text-slate-700 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                    <div className="sm:col-span-6">
+                      <label className="mb-1 block text-[11px] text-slate-500 dark:text-slate-400">
+                        Nom du bloc
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={blockName}
+                        onChange={(e) => setBlockName(e.target.value)}
+                        placeholder="ex. Bloc 4 sem. Spé Allure 10 km"
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <label className="mb-1 block text-[11px] text-slate-500 dark:text-slate-400">
+                        Début (semaine du)
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={blockStartDate}
+                        onChange={(e) => setBlockStartDate(e.target.value)}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-[11px] text-slate-500 dark:text-slate-400">
+                        Semaines
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={16}
+                        value={blockWeeks}
+                        onChange={(e) =>
+                          setBlockWeeks(Math.max(1, Math.min(16, Number(e.target.value) || 1)))
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-center text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                      />
+                    </div>
+                  </div>
+
+                  {blockFocus !== "custom" && (
+                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-2 text-[11px] font-medium text-emerald-800 dark:text-emerald-200">
+                      <input
+                        type="checkbox"
+                        checked={blockAutoFill}
+                        onChange={(e) => setBlockAutoFill(e.target.checked)}
+                        className="h-4 w-4 rounded"
+                      />
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                      <span>
+                        Générer automatiquement les séances du bloc calibrées sur mes zones Z1–Z5
+                      </span>
+                    </label>
+                  )}
+
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowNewBlockForm(false)}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                    >
+                      {submitting ? "Création..." : "Créer le bloc"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {planBlocks.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-xs text-slate-500 dark:border-slate-700">
+                  Aucun bloc défini. Cliquez sur <strong>+ Ajouter un bloc</strong> pour structurer
+                  votre plan en phases (ex. Base Aérobie → Spé Allure 10 km → Affûtage).
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {planBlocks.map((b, bIdx) => {
+                    const endDate = addDaysISO(b.startDate, b.weeksCount * 7 - 1);
+                    const countInBlock = planSessions.filter(
+                      (s) =>
+                        s.blockId === b.id ||
+                        (s.scheduledDate >= b.startDate && s.scheduledDate <= endDate)
+                    ).length;
+                    const isFiltered = summaryBlockFilter === b.id;
+
+                    return (
+                      <div
+                        key={b.id}
+                        onClick={() =>
+                          setSummaryBlockFilter(isFiltered ? "all" : b.id)
+                        }
+                        style={{ borderLeftColor: b.color }}
+                        className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-l-4 p-3 transition ${
+                          isFiltered
+                            ? "border-sky-500 bg-sky-500/10"
+                            : "border-slate-200 bg-slate-50/70 hover:bg-slate-100/70 dark:border-slate-800 dark:bg-slate-950/60"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                              Bloc {bIdx + 1}
+                            </span>
+                            <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                              {b.name}
+                            </span>
+                            <span className="text-[10px] font-semibold text-sky-600 dark:text-sky-400">
+                              • {b.weeksCount} sem.
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            Du {formatDateFR(b.startDate)} au {formatDateFR(endDate)} •{" "}
+                            <strong>{countInBlock}</strong> séance(s)
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleDeleteBlock(b);
+                          }}
+                          title="Supprimer ce bloc et ses séances"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-500/10 hover:text-rose-500"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Résumé de plan : Diagramme de répartition des zones d'allures / intensités */}
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 lg:col-span-6 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Résumé du plan — Répartition des zones d&apos;allures
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {planZoneSummary.totalSessions} séance(s) •{" "}
+                    {formatDuration(planZoneSummary.distribution.totalSeconds)} d&apos;endurance •{" "}
+                    {planZoneSummary.totalTss} TSS
+                  </p>
+                </div>
+
+                {planBlocks.length > 0 && (
+                  <select
+                    value={summaryBlockFilter}
+                    onChange={(e) =>
+                      setSummaryBlockFilter(
+                        e.target.value === "all" ? "all" : Number(e.target.value)
+                      )
+                    }
+                    className="rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  >
+                    <option value="all">Tout le plan</option>
+                    {planBlocks.map((b, i) => (
+                      <option key={b.id} value={b.id}>
+                        Bloc {i + 1} : {b.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              {planZoneSummary.distribution.totalSeconds === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500 dark:border-slate-700">
+                  Ajoutez des séances structurées ou un bloc pré-rempli pour visualiser le diagramme
+                  du temps passé dans chaque zone (Z1 à Z5).
+                </div>
+              ) : (
+                <>
+                  <div className="h-48 w-full min-w-0">
+                    {mounted && (
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart
+                          data={planZoneSummary.distribution.zones}
+                          margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+                        >
+                          <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke={isDark ? "#494f5c" : "#e2e8f0"}
+                          />
+                          <XAxis
+                            dataKey="shortLabel"
+                            tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                          />
+                          <YAxis
+                            unit="%"
+                            domain={[0, 100]}
+                            tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: isDark ? "#353942" : "#ffffff",
+                              borderColor: isDark ? "#5f6675" : "#cbd5e1",
+                              color: isDark ? "#f6f8fb" : "#0f172a",
+                              borderRadius: "0.75rem",
+                              fontSize: "11px",
+                            }}
+                            formatter={(value, _name, item) => {
+                              const payload = item?.payload as
+                                | { seconds: number; percent: number }
+                                | undefined;
+                              return [
+                                `${value}% (${formatDuration(payload?.seconds ?? 0)})`,
+                                "Temps en zone",
+                              ];
+                            }}
+                          />
+                          <Bar dataKey="percent" radius={[6, 6, 0, 0]} maxBarSize={44}>
+                            {planZoneSummary.distribution.zones.map((z) => (
+                              <Cell key={z.zone} fill={z.color} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    )}
+                  </div>
+
+                  {/* Détail chiffré temps exact par zone */}
+                  <div className="grid grid-cols-5 gap-1.5 text-center text-[10px]">
+                    {planZoneSummary.distribution.zones.map((z) => (
+                      <div
+                        key={z.zone}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1.5 dark:border-slate-800 dark:bg-slate-950/70"
+                      >
+                        <div className="flex items-center justify-center gap-1 font-bold text-slate-900 dark:text-white">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: z.color }}
+                          />
+                          {z.zone}
+                        </div>
+                        <div className="mt-0.5 font-mono text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
+                          {formatDuration(z.seconds)}
+                        </div>
+                        <div className="text-slate-500 dark:text-slate-400">{z.percent}%</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Barre 3 zones Seiler */}
+                  <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-[11px] dark:bg-slate-950/60">
+                    <span className="text-sky-600 dark:text-sky-400">
+                      Basse (Z1–Z2) : <strong>{planZoneSummary.distribution.lowPct}%</strong>
+                    </span>
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      Modérée (Z3) : <strong>{planZoneSummary.distribution.moderatePct}%</strong>
+                    </span>
+                    <span className="text-rose-600 dark:text-rose-400">
+                      Haute (Z4–Z5) : <strong>{planZoneSummary.distribution.highPct}%</strong>
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
           {/* Pré-remplissage en lot avec le nouveau modèle structuré */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-4">
@@ -983,6 +1562,7 @@ export default function PlansPreparationView({
                       if (!draftTitle.trim()) setDraftTitle(suggested);
                     }}
                     thresholds={thresholds}
+                    settings={settings}
                   />
                 ) : (
                   <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200 dark:border-slate-800 p-3 bg-slate-50 dark:bg-slate-950/50">
@@ -1151,8 +1731,20 @@ export default function PlansPreparationView({
               </div>
 
               <div className="space-y-1.5 max-h-[580px] overflow-y-auto pr-1">
-                {calendarWeeks.map((weekDays) => (
-                  <div key={weekDays[0]} className="grid grid-cols-7 gap-1">
+                {calendarWeeks.map((weekDays) => {
+                  const weekBlock = findBlockForDate(weekDays[0]);
+                  return (
+                    <div key={weekDays[0]} className="space-y-1">
+                      {weekBlock && (
+                        <div
+                          style={{ borderLeftColor: weekBlock.color }}
+                          className="flex items-center justify-between rounded-md border-l-4 bg-slate-100/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:bg-slate-800/70 dark:text-slate-200"
+                        >
+                          <span>{weekBlock.name}</span>
+                          <span className="opacity-70">Sem. du {formatDateFR(weekDays[0])}</span>
+                        </div>
+                      )}
+                      <div className="grid grid-cols-7 gap-1">
                     {weekDays.map((dayISO) => {
                       const isSelected = selectedDates.includes(dayISO);
                       const isRaceDay = dayISO === selectedPlan.targetRaceDate;
@@ -1227,8 +1819,10 @@ export default function PlansPreparationView({
                         </div>
                       );
                     })}
-                  </div>
-                ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

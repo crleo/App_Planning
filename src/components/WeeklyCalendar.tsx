@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Footprints,
   Bike,
@@ -14,14 +15,36 @@ import {
   Mountain,
   Route,
   Timer,
+  CopyPlus,
+  Flag,
+  ArrowRight,
 } from "lucide-react";
-import type { SportType, WorkoutRecord } from "@/lib/types";
-import { formatDistanceKm, formatDuration } from "@/lib/date-utils";
+import type {
+  DailyWellnessData,
+  SportType,
+  UpcomingRaceGoal,
+  UserSettingsData,
+  WorkoutRecord,
+} from "@/lib/types";
+import { addDaysISO, formatDistanceKm, formatDuration } from "@/lib/date-utils";
+import {
+  computeStepsZoneDistribution,
+  getRpeMeta,
+  resolveAthleteZones,
+} from "@/lib/zones";
+import { duplicateWeekAction } from "@/actions/workout-actions";
+import { WellnessCheckinCard } from "./WellnessCheckinCard";
 
 interface WeeklyCalendarProps {
+  mondayStr: string;
   weekDates: string[];
   todayStr: string;
   workouts: WorkoutRecord[];
+  settings?: UserSettingsData;
+  todayWellness?: DailyWellnessData | null;
+  defaultWeightKg?: number;
+  upcomingGoals?: UpcomingRaceGoal[];
+  onNavigateTab?: (tab: "plans" | "race") => void;
   onSelectWorkout: (workout: WorkoutRecord) => void;
   onAddWorkoutOnDate: (dateStr: string) => void;
 }
@@ -77,33 +100,58 @@ const SPORT_META: Record<
 };
 
 export function WeeklyCalendar({
+  mondayStr,
   weekDates,
   todayStr,
   workouts,
+  settings,
+  todayWellness = null,
+  defaultWeightKg,
+  upcomingGoals = [],
+  onNavigateTab,
   onSelectWorkout,
   onAddWorkoutOnDate,
 }: WeeklyCalendarProps) {
-  // Bilan hebdomadaire agrégé pour l'en-tête du Planning
+  const router = useRouter();
+  const [copyingWeek, setCopyingWeek] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const athleteZones = useMemo(() => resolveAthleteZones(settings), [settings]);
+
+  const nextGoal = upcomingGoals[0] ?? null;
+
+  // Bilan hebdomadaire agrégé (Réalisé vs Prévu sans double comptage)
   const weeklySummary = useMemo(() => {
     let totalDurationSec = 0;
     let completedDurationSec = 0;
+    let plannedDurationSec = 0;
     let totalDistanceM = 0;
     let totalElevationM = 0;
     let totalTss = 0;
+    let completedTss = 0;
+    let plannedTss = 0;
     let completedCount = 0;
 
-    const bySport: Partial<Record<SportType, { durationSec: number; distanceM: number; count: number }>> =
-      {};
+    const bySport: Partial<
+      Record<SportType, { durationSec: number; distanceM: number; count: number }>
+    > = {};
 
     for (const w of workouts) {
       const isDone = w.status === "completed";
-      const dur = isDone ? w.actualDurationSec || w.plannedDurationSec || 0 : w.plannedDurationSec || 0;
-      const dist = isDone ? w.actualDistanceM || w.plannedDistanceM || 0 : w.plannedDistanceM || 0;
-      const tss = isDone ? w.tss || 0 : w.plannedTss || 0;
+      const dur = isDone
+        ? w.actualDurationSec || w.plannedDurationSec || 0
+        : w.plannedDurationSec || 0;
+      const dist = isDone
+        ? w.actualDistanceM || w.plannedDistanceM || 0
+        : w.plannedDistanceM || 0;
+      const tss = isDone ? w.tss || w.plannedTss || 0 : w.plannedTss || 0;
 
       totalDurationSec += dur;
+      plannedDurationSec += w.plannedDurationSec || 0;
+      plannedTss += w.plannedTss || 0;
+
       if (isDone) {
         completedDurationSec += dur;
+        completedTss += tss;
         completedCount += 1;
       }
       totalDistanceM += dist;
@@ -123,15 +171,20 @@ export function WeeklyCalendar({
     return {
       totalDurationSec,
       completedDurationSec,
+      plannedDurationSec,
       totalDistanceM,
       totalElevationM,
       totalTss: Math.round(totalTss),
+      completedTss: Math.round(completedTss),
+      plannedTss: Math.round(plannedTss),
       completedCount,
       totalCount,
       completionPct,
-      sportEntries: (Object.entries(bySport) as Array<
-        [SportType, { durationSec: number; distanceM: number; count: number }]
-      >).sort((a, b) => b[1].durationSec - a[1].durationSec),
+      sportEntries: (
+        Object.entries(bySport) as Array<
+          [SportType, { durationSec: number; distanceM: number; count: number }]
+        >
+      ).sort((a, b) => b[1].durationSec - a[1].durationSec),
     };
   }, [workouts]);
 
@@ -142,14 +195,105 @@ export function WeeklyCalendar({
     }
   };
 
+  const handleDuplicateWeek = async () => {
+    if (workouts.length === 0) return;
+    const nextMonday = addDaysISO(mondayStr, 7);
+    if (
+      !window.confirm(
+        `Copier les ${workouts.length} séance(s) de cette semaine vers la semaine du ${nextMonday.slice(
+          8,
+          10
+        )}/${nextMonday.slice(5, 7)} (en statut Planifiée) ?`
+      )
+    ) {
+      return;
+    }
+    setCopyingWeek(true);
+    setCopyFeedback(null);
+    try {
+      const res = await duplicateWeekAction({
+        sourceMonday: mondayStr,
+        targetMonday: nextMonday,
+      });
+      setCopyFeedback(`${res.copiedCount} séance(s) copiée(s) vers la semaine suivante.`);
+      router.refresh();
+      setTimeout(() => setCopyFeedback(null), 4000);
+    } finally {
+      setCopyingWeek(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
+      {/* Bandeau compte à rebours J-XX prochain objectif */}
+      {nextGoal && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-amber-500/35 bg-gradient-to-r from-amber-500/10 via-sky-500/5 to-transparent px-4 py-2.5 shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-300">
+              <Flag className="h-4 w-4" />
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-amber-500 px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-white dark:text-slate-950">
+                  {nextGoal.daysLeft === 0 ? "JOUR J" : `J-${nextGoal.daysLeft}`}
+                </span>
+                <span className="text-xs font-bold text-slate-900 dark:text-white">
+                  {nextGoal.name}
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  ({nextGoal.date.slice(8, 10)}/{nextGoal.date.slice(5, 7)}/{nextGoal.date.slice(0, 4)})
+                </span>
+              </div>
+              {upcomingGoals.length > 1 && (
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  +{upcomingGoals.length - 1} autre(s) objectif(s) planifié(s)
+                </p>
+              )}
+            </div>
+          </div>
+
+          {onNavigateTab && (
+            <button
+              type="button"
+              onClick={() =>
+                onNavigateTab(
+                  nextGoal.source === "race_plan" || nextGoal.linkedRacePlanId ? "race" : "plans"
+                )
+              }
+              className="inline-flex items-center gap-1 rounded-xl border border-amber-500/40 bg-white/80 px-3 py-1.5 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-500/15 dark:bg-slate-900/70 dark:text-amber-200"
+            >
+              <span>
+                {nextGoal.source === "race_plan" || nextGoal.linkedRacePlanId
+                  ? "Plan de course"
+                  : "Voir le plan"}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Bilan hebdomadaire en haut du Planning */}
       <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm transition-colors sm:p-4 dark:border-slate-800 dark:bg-slate-900/90">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            Bilan de la semaine
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Bilan de la semaine
+            </h2>
+            {workouts.length > 0 && (
+              <button
+                type="button"
+                disabled={copyingWeek}
+                onClick={() => void handleDuplicateWeek()}
+                title="Copier toutes les séances de cette semaine vers la semaine suivante"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-600 transition hover:border-sky-500/50 hover:text-sky-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+              >
+                <CopyPlus className="h-3 w-3" />
+                <span>{copyingWeek ? "Copie..." : "Copier → S+1"}</span>
+              </button>
+            )}
+          </div>
+
           <div className="flex items-center gap-2 text-xs">
             <span className="font-semibold text-slate-800 dark:text-slate-100">
               {weeklySummary.completedCount} / {weeklySummary.totalCount} séance
@@ -167,6 +311,12 @@ export function WeeklyCalendar({
           </div>
         </div>
 
+        {copyFeedback && (
+          <div className="mb-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+            {copyFeedback}
+          </div>
+        )}
+
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/70">
             <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -174,12 +324,15 @@ export function WeeklyCalendar({
               <span>Durée</span>
             </div>
             <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
-              {weeklySummary.totalDurationSec > 0 ? formatDuration(weeklySummary.totalDurationSec) : "0 min"}
+              {weeklySummary.totalDurationSec > 0
+                ? formatDuration(weeklySummary.totalDurationSec)
+                : "0 min"}
             </p>
             {weeklySummary.completedDurationSec > 0 &&
-              weeklySummary.completedDurationSec < weeklySummary.totalDurationSec && (
+              weeklySummary.plannedDurationSec > 0 && (
                 <p className="text-[10px] text-emerald-600 dark:text-emerald-400">
-                  {formatDuration(weeklySummary.completedDurationSec)} réalisées
+                  {formatDuration(weeklySummary.completedDurationSec)} fait /{" "}
+                  {formatDuration(weeklySummary.plannedDurationSec)} prévu
                 </p>
               )}
           </div>
@@ -190,7 +343,9 @@ export function WeeklyCalendar({
               <span>Distance</span>
             </div>
             <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
-              {weeklySummary.totalDistanceM > 0 ? formatDistanceKm(weeklySummary.totalDistanceM) : "0 km"}
+              {weeklySummary.totalDistanceM > 0
+                ? formatDistanceKm(weeklySummary.totalDistanceM)
+                : "0 km"}
             </p>
           </div>
 
@@ -212,6 +367,11 @@ export function WeeklyCalendar({
             <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
               {weeklySummary.totalTss}
             </p>
+            {weeklySummary.completedTss > 0 && weeklySummary.plannedTss > 0 && (
+              <p className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                {weeklySummary.completedTss} fait / {weeklySummary.plannedTss} prévu
+              </p>
+            )}
           </div>
         </div>
 
@@ -238,9 +398,15 @@ export function WeeklyCalendar({
         )}
       </section>
 
-      {/* VUE MOBILE / iPHONE : Raccourci jours + Agenda hebdomadaire vertical (scroll haut → bas) */}
+      {/* Check-in récupération du jour (collapsible, 10s sur iPhone) */}
+      <WellnessCheckinCard
+        todayStr={todayStr}
+        todayEntry={todayWellness}
+        defaultWeightKg={defaultWeightKg}
+      />
+
+      {/* VUE MOBILE / iPHONE : Raccourci jours + Agenda hebdomadaire vertical */}
       <div className="space-y-3 md:hidden">
-        {/* Bandeau rapide cliquable L M M J V S D pour sauter directement à un jour */}
         <div className="grid grid-cols-7 gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
           {weekDates.map((dateStr, idx) => {
             const dayWorkouts = workouts.filter((w) => w.date === dateStr);
@@ -257,7 +423,11 @@ export function WeeklyCalendar({
                     : "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
                 }`}
               >
-                <span className={`text-[10px] font-medium ${isToday ? "text-white/90" : "text-slate-400"}`}>
+                <span
+                  className={`text-[10px] font-medium ${
+                    isToday ? "text-white/90" : "text-slate-400"
+                  }`}
+                >
                   {DAY_NAMES_SHORT[idx][0]}
                 </span>
                 <span className="text-xs font-bold">{dayNumber}</span>
@@ -267,7 +437,9 @@ export function WeeklyCalendar({
                     return (
                       <span
                         key={w.id}
-                        className={`h-1.5 w-1.5 rounded-full ${isToday ? "bg-white" : meta.dotClass}`}
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          isToday ? "bg-white" : meta.dotClass
+                        }`}
                       />
                     );
                   })}
@@ -277,7 +449,6 @@ export function WeeklyCalendar({
           })}
         </div>
 
-        {/* Liste verticale scrollable des 7 jours */}
         <div className="flex flex-col gap-2.5">
           {weekDates.map((dateStr, idx) => {
             const dayWorkouts = workouts.filter((w) => w.date === dateStr);
@@ -285,7 +456,9 @@ export function WeeklyCalendar({
             const dayNumber = dateStr.slice(8, 10);
             const monthNumber = dateStr.slice(5, 7);
             const dayTss = dayWorkouts.reduce(
-              (sum, w) => sum + (w.status === "completed" ? w.tss ?? 0 : w.plannedTss ?? 0),
+              (sum, w) =>
+                sum +
+                (w.status === "completed" ? w.tss || w.plannedTss || 0 : w.plannedTss || 0),
               0
             );
 
@@ -353,9 +526,21 @@ export function WeeklyCalendar({
                       const meta = SPORT_META[w.sport] ?? SPORT_META.run;
                       const Icon = meta.Icon;
                       const isDone = w.status === "completed";
-                      const dur = isDone ? w.actualDurationSec : w.plannedDurationSec;
-                      const dist = isDone ? w.actualDistanceM : w.plannedDistanceM;
-                      const tss = isDone ? w.tss : w.plannedTss;
+                      const dur = isDone
+                        ? w.actualDurationSec || w.plannedDurationSec
+                        : w.plannedDurationSec;
+                      const dist = isDone
+                        ? w.actualDistanceM || w.plannedDistanceM
+                        : w.plannedDistanceM;
+                      const tss = isDone ? w.tss || w.plannedTss : w.plannedTss;
+                      const isMatched =
+                        isDone &&
+                        Boolean(w.plannedDurationSec && w.plannedDurationSec > 0) &&
+                        Boolean(w.actualDurationSec && w.actualDurationSec > 0);
+                      const pct =
+                        isMatched && w.plannedDurationSec
+                          ? Math.round(((w.actualDurationSec ?? 0) / w.plannedDurationSec) * 100)
+                          : null;
 
                       return (
                         <button
@@ -374,7 +559,7 @@ export function WeeklyCalendar({
                             {isDone ? (
                               <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
                                 <CheckCircle2 className="h-3.5 w-3.5" />
-                                Réalisée
+                                {pct !== null ? `Réalisée (${pct}%)` : "Réalisée"}
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-[10px] font-medium text-slate-400">
@@ -396,13 +581,47 @@ export function WeeklyCalendar({
                                 • {Math.round(tss)} TSS
                               </span>
                             ) : null}
+                            {w.rpe ? (
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                  getRpeMeta(w.rpe)?.badgeClass ?? ""
+                                }`}
+                              >
+                                RPE {w.rpe}
+                              </span>
+                            ) : null}
                           </div>
 
-                          {w.structureJson && w.structureJson.length > 0 && (
-                            <span className="mt-2 inline-block self-start rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-slate-800 dark:text-sky-300">
-                              {w.structureJson.length} bloc(s) structuré(s)
-                            </span>
-                          )}
+                          {w.structureJson && w.structureJson.length > 0 && (() => {
+                            const distZ = computeStepsZoneDistribution(
+                              w.structureJson,
+                              w.sport,
+                              athleteZones
+                            );
+                            return (
+                              <div className="mt-2 space-y-1">
+                                {distZ.totalSeconds > 0 && (
+                                  <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                                    {distZ.zones.map(
+                                      (z) =>
+                                        z.percent > 0 && (
+                                          <div
+                                            key={z.zone}
+                                            style={{
+                                              width: `${z.percent}%`,
+                                              backgroundColor: z.color,
+                                            }}
+                                          />
+                                        )
+                                    )}
+                                  </div>
+                                )}
+                                <span className="inline-block rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-slate-800 dark:text-sky-300">
+                                  {w.structureJson.length} bloc(s) structuré(s)
+                                </span>
+                              </div>
+                            );
+                          })()}
                         </button>
                       );
                     })}
@@ -414,7 +633,7 @@ export function WeeklyCalendar({
         </div>
       </div>
 
-      {/* VUE ORDINATEUR (md+) : Grille horizontale 7 colonnes identique à l'original */}
+      {/* VUE ORDINATEUR (md+) : Grille horizontale 7 colonnes */}
       <div className="hidden gap-3 md:grid md:grid-cols-7">
         {weekDates.map((dateStr, idx) => {
           const dayWorkouts = workouts.filter((w) => w.date === dateStr);
@@ -423,7 +642,8 @@ export function WeeklyCalendar({
           const monthNumber = dateStr.slice(5, 7);
 
           const dayTss = dayWorkouts.reduce(
-            (sum, w) => sum + (w.status === "completed" ? w.tss ?? 0 : w.plannedTss ?? 0),
+            (sum, w) =>
+              sum + (w.status === "completed" ? w.tss || w.plannedTss || 0 : w.plannedTss || 0),
             0
           );
 
@@ -436,7 +656,6 @@ export function WeeklyCalendar({
                   : "border-slate-200 bg-white/80 dark:border-slate-800 dark:bg-slate-900/75"
               }`}
             >
-              {/* En-tête jour */}
               <div className="mb-2.5 flex items-center justify-between border-b border-slate-200/80 pb-2 dark:border-slate-800">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -469,7 +688,6 @@ export function WeeklyCalendar({
                 </div>
               </div>
 
-              {/* Liste des séances du jour */}
               <div className="flex flex-1 flex-col gap-2">
                 {dayWorkouts.length === 0 ? (
                   <button
@@ -484,9 +702,21 @@ export function WeeklyCalendar({
                     const meta = SPORT_META[w.sport] ?? SPORT_META.run;
                     const Icon = meta.Icon;
                     const isDone = w.status === "completed";
-                    const dur = isDone ? w.actualDurationSec : w.plannedDurationSec;
-                    const dist = isDone ? w.actualDistanceM : w.plannedDistanceM;
-                    const tss = isDone ? w.tss : w.plannedTss;
+                    const dur = isDone
+                      ? w.actualDurationSec || w.plannedDurationSec
+                      : w.plannedDurationSec;
+                    const dist = isDone
+                      ? w.actualDistanceM || w.plannedDistanceM
+                      : w.plannedDistanceM;
+                    const tss = isDone ? w.tss || w.plannedTss : w.plannedTss;
+                    const isMatched =
+                      isDone &&
+                      Boolean(w.plannedDurationSec && w.plannedDurationSec > 0) &&
+                      Boolean(w.actualDurationSec && w.actualDurationSec > 0);
+                    const pct =
+                      isMatched && w.plannedDurationSec
+                        ? Math.round(((w.actualDurationSec ?? 0) / w.plannedDurationSec) * 100)
+                        : null;
 
                     return (
                       <button
@@ -502,11 +732,18 @@ export function WeeklyCalendar({
                             <Icon className="h-3 w-3" />
                             {meta.label}
                           </span>
-                          {isDone ? (
-                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500 dark:text-emerald-400" />
-                          ) : (
-                            <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
-                          )}
+                          <div className="flex items-center gap-1">
+                            {pct !== null && (
+                              <span className="rounded bg-emerald-500/15 px-1 py-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">
+                                {pct}%
+                              </span>
+                            )}
+                            {isDone ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500 dark:text-emerald-400" />
+                            ) : (
+                              <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
+                            )}
+                          </div>
                         </div>
 
                         <p className="line-clamp-2 text-xs font-semibold text-slate-900 group-hover:text-sky-600 dark:text-slate-100 dark:group-hover:text-sky-300">
@@ -521,13 +758,47 @@ export function WeeklyCalendar({
                               • {Math.round(tss)} TSS
                             </span>
                           ) : null}
+                          {w.rpe ? (
+                            <span
+                              className={`rounded px-1 py-0.5 text-[9px] font-bold ${
+                                getRpeMeta(w.rpe)?.badgeClass ?? ""
+                              }`}
+                            >
+                              RPE {w.rpe}
+                            </span>
+                          ) : null}
                         </div>
 
-                        {w.structureJson && w.structureJson.length > 0 && (
-                          <span className="mt-1.5 inline-block rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-slate-800/90 dark:text-sky-300">
-                            {w.structureJson.length} bloc(s) structuré(s)
-                          </span>
-                        )}
+                        {w.structureJson && w.structureJson.length > 0 && (() => {
+                          const distZ = computeStepsZoneDistribution(
+                            w.structureJson,
+                            w.sport,
+                            athleteZones
+                          );
+                          return (
+                            <div className="mt-1.5 w-full space-y-1">
+                              {distZ.totalSeconds > 0 && (
+                                <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                                  {distZ.zones.map(
+                                    (z) =>
+                                      z.percent > 0 && (
+                                        <div
+                                          key={z.zone}
+                                          style={{
+                                            width: `${z.percent}%`,
+                                            backgroundColor: z.color,
+                                          }}
+                                        />
+                                      )
+                                  )}
+                                </div>
+                              )}
+                              <span className="inline-block rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-medium text-sky-700 dark:bg-slate-800/90 dark:text-sky-300">
+                                {w.structureJson.length} bloc(s)
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </button>
                     );
                   })

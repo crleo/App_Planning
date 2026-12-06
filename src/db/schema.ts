@@ -17,6 +17,7 @@ import type {
   ParsedRaceCourse,
   RaceSport,
 } from "@/lib/race-planner";
+import type { AthleteZonesConfig } from "@/lib/zones";
 
 export const exercises = sqliteTable(
   "exercises",
@@ -45,6 +46,7 @@ export const userSettings = sqliteTable("user_settings", {
     .notNull(),
   swimCssSecPer100m: integer("swim_css_sec_per_100m").default(105).notNull(),
   weightKg: real("weight_kg").default(70).notNull(),
+  zonesJson: text("zones_json", { mode: "json" }).$type<AthleteZonesConfig>(),
 });
 
 export const trainingPlans = sqliteTable("training_plans", {
@@ -115,11 +117,26 @@ export const workoutStreams = sqliteTable("workout_streams", {
     .notNull(),
 });
 
+export const planBlocks = sqliteTable("plan_blocks", {
+  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+  planId: integer("plan_id")
+    .notNull()
+    .references(() => trainingPlans.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  focus: text("focus").default("custom").notNull(),
+  startDate: text("start_date").notNull(),
+  weeksCount: integer("weeks_count").default(4).notNull(),
+  color: text("color").default("#0ea5e9").notNull(),
+  notes: text("notes"),
+  sortOrder: integer("sort_order").default(0).notNull(),
+});
+
 export const planWorkouts = sqliteTable("plan_workouts", {
   id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
   planId: integer("plan_id")
     .notNull()
     .references(() => trainingPlans.id, { onDelete: "cascade" }),
+  blockId: integer("block_id"),
   scheduledDate: text("scheduled_date").notNull(),
   sport: text("sport").$type<SportType>().notNull(),
   title: text("title").notNull(),
@@ -143,6 +160,7 @@ export const racePlans = sqliteTable("race_plans", {
     .notNull(),
   courseJson: text("course_json", { mode: "json" }).$type<ParsedRaceCourse>().notNull(),
   nutritionJson: text("nutrition_json", { mode: "json" }).$type<NutritionConfig>().notNull(),
+  trainingPlanId: integer("training_plan_id"),
   createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
 });
 
@@ -163,6 +181,87 @@ export const gear = sqliteTable("gear", {
   createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
 });
 
+export type AiProviderId =
+  | "groq"
+  | "openrouter"
+  | "mistral"
+  | "openai"
+  | "ollama"
+  | "anthropic"
+  | "gemini"
+  | "custom"
+  | "manual";
+
+export const aiSettings = sqliteTable("ai_settings", {
+  id: integer("id").primaryKey().notNull(),
+  provider: text("provider").$type<AiProviderId>().default("manual").notNull(),
+  apiKey: text("api_key"),
+  baseUrl: text("base_url"),
+  model: text("model"),
+  updatedAt: text("updated_at").default("CURRENT_TIMESTAMP").notNull(),
+});
+
+export const aiConversations = sqliteTable("ai_conversations", {
+  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+  title: text("title").notNull(),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
+  updatedAt: text("updated_at").default("CURRENT_TIMESTAMP").notNull(),
+});
+
+export const aiMessages = sqliteTable("ai_messages", {
+  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+  conversationId: integer("conversation_id")
+    .notNull()
+    .references(() => aiConversations.id, { onDelete: "cascade" }),
+  role: text("role").$type<"user" | "model">().notNull(),
+  text: text("text").notNull(),
+  providerUsed: text("provider_used"),
+  modelUsed: text("model_used"),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
+});
+
+export const dailyWellness = sqliteTable("daily_wellness", {
+  date: text("date").primaryKey().notNull(),
+  restingHr: integer("resting_hr"),
+  hrvMs: real("hrv_ms"),
+  sleepHours: real("sleep_hours"),
+  sleepQuality: integer("sleep_quality"),
+  energyScore: integer("energy_score"),
+  sorenessScore: integer("soreness_score"),
+  weightKg: real("weight_kg"),
+  notes: text("notes"),
+  updatedAt: text("updated_at").default("CURRENT_TIMESTAMP").notNull(),
+});
+
+export const workoutTemplates = sqliteTable("workout_templates", {
+  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+  title: text("title").notNull(),
+  sport: text("sport").$type<SportType>().notNull(),
+  description: text("description"),
+  plannedDurationSec: integer("planned_duration_sec"),
+  plannedDistanceM: real("planned_distance_m"),
+  plannedTss: real("planned_tss"),
+  structureJson: text("structure_json", { mode: "json" }).$type<WorkoutStep[]>(),
+  strengthJson: text("strength_json", { mode: "json" }).$type<
+    WorkoutRecord["strengthJson"]
+  >(),
+  createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
+});
+
+export const thresholdHistory = sqliteTable("threshold_history", {
+  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+  recordedAt: text("recorded_at").notNull(),
+  ftpWatts: integer("ftp_watts").notNull(),
+  lthrBpm: integer("lthr_bpm").notNull(),
+  maxHrBpm: integer("max_hr_bpm").notNull(),
+  restingHrBpm: integer("resting_hr_bpm").notNull(),
+  thresholdPaceSecPerKm: integer("threshold_pace_sec_per_km").notNull(),
+  swimCssSecPer100m: integer("swim_css_sec_per_100m").notNull(),
+  weightKg: real("weight_kg").notNull(),
+  source: text("source").default("manual").notNull(),
+  notes: text("notes"),
+});
+
 export type WorkoutRow = typeof workouts.$inferSelect;
 export type ExerciseRow = typeof exercises.$inferSelect;
 export type UserSettingsRow = typeof userSettings.$inferSelect;
@@ -170,3 +269,9 @@ export type TrainingPlanRow = typeof trainingPlans.$inferSelect;
 export type PlanWorkoutRow = typeof planWorkouts.$inferSelect;
 export type RacePlanRow = typeof racePlans.$inferSelect;
 export type GearRow = typeof gear.$inferSelect;
+export type AiSettingsRow = typeof aiSettings.$inferSelect;
+export type AiConversationRow = typeof aiConversations.$inferSelect;
+export type AiMessageRow = typeof aiMessages.$inferSelect;
+export type DailyWellnessRow = typeof dailyWellness.$inferSelect;
+export type WorkoutTemplateRow = typeof workoutTemplates.$inferSelect;
+export type ThresholdHistoryRow = typeof thresholdHistory.$inferSelect;

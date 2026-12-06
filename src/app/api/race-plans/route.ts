@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { desc, sql } from "drizzle-orm";
 import { db } from "@/db";
+import { ensureExtendedTables } from "@/db/ensure-tables";
 import { racePlans } from "@/db/schema";
 import type {
   NutritionConfig,
@@ -23,9 +24,11 @@ function ensureRacePlansTable() {
       pacing_strategy TEXT DEFAULT 'even_effort' NOT NULL,
       course_json TEXT NOT NULL,
       nutrition_json TEXT NOT NULL,
+      training_plan_id INTEGER,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
     )
   `);
+  ensureExtendedTables();
 }
 
 export async function GET() {
@@ -51,6 +54,7 @@ export async function POST(req: NextRequest) {
       pacingStrategy?: PacingStrategy;
       courseJson?: ParsedRaceCourse;
       nutritionJson?: NutritionConfig;
+      trainingPlanId?: number | null;
     };
 
     const name = (body.name ?? "").trim();
@@ -71,6 +75,10 @@ export async function POST(req: NextRequest) {
         pacingStrategy: body.pacingStrategy ?? "even_effort",
         courseJson: body.courseJson,
         nutritionJson: body.nutritionJson,
+        trainingPlanId:
+          body.trainingPlanId && Number.isFinite(Number(body.trainingPlanId))
+            ? Number(body.trainingPlanId)
+            : null,
       })
       .returning();
 

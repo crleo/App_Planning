@@ -30,6 +30,8 @@ import {
   Info,
   FolderOpen,
   Loader2,
+  Printer,
+  Link2,
 } from "lucide-react";
 import type { AnalyticsSummary } from "@/lib/analytics";
 import type { UserSettingsData } from "@/lib/types";
@@ -107,6 +109,10 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
   const [targetTimeSec, setTargetTimeSec] = useState<number>(5400);
   const [pacingStrategy, setPacingStrategy] = useState<PacingStrategy>("even_effort");
   const [nutritionConfig, setNutritionConfig] = useState<NutritionConfig>(DEFAULT_NUTRITION);
+  const [trainingPlanId, setTrainingPlanId] = useState<number | null>(null);
+  const [availableTrainingPlans, setAvailableTrainingPlans] = useState<
+    Array<{ id: number; name: string; targetRaceName: string; targetRaceDate: string }>
+  >([]);
 
   // UI & persistance
   const [isDragging, setIsDragging] = useState(false);
@@ -139,6 +145,21 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
 
   useEffect(() => {
     void fetchSavedPlans();
+    fetch("/api/plans", { cache: "no-store" })
+      .then((r) => r.json())
+      .then(
+        (d: {
+          plans?: Array<{
+            id: number;
+            name: string;
+            targetRaceName: string;
+            targetRaceDate: string;
+          }>;
+        }) => {
+          if (Array.isArray(d.plans)) setAvailableTrainingPlans(d.plans);
+        }
+      )
+      .catch(() => {});
   }, [fetchSavedPlans]);
 
   const loadGpxFile = async (file: File) => {
@@ -199,6 +220,7 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
     setTargetTimeSec(plan.targetTimeSec);
     setPacingStrategy(plan.pacingStrategy);
     setNutritionConfig(plan.nutritionJson);
+    setTrainingPlanId(plan.trainingPlanId ?? null);
     setOnlyKeyKms(plan.courseJson.segments.length > 60);
   };
 
@@ -218,6 +240,7 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
           pacingStrategy,
           courseJson: course,
           nutritionJson: nutritionConfig,
+          trainingPlanId,
         }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string };
@@ -321,7 +344,7 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
   return (
     <div className="space-y-5">
       {/* 1. En-tête + Import GPX + Plans enregistrés */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm print:hidden sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
@@ -483,6 +506,31 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
                   />
                 </div>
 
+                {availableTrainingPlans.length > 0 && (
+                  <div className="print:hidden">
+                    <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      <Link2 className="h-3 w-3" /> Plan lié
+                    </label>
+                    <select
+                      value={trainingPlanId ?? ""}
+                      onChange={(e) => {
+                        const nextId = e.target.value ? Number(e.target.value) : null;
+                        setTrainingPlanId(nextId);
+                        const found = availableTrainingPlans.find((tp) => tp.id === nextId);
+                        if (found && !raceDate) setRaceDate(found.targetRaceDate);
+                      }}
+                      className="min-h-[38px] max-w-[190px] rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    >
+                      <option value="">Aucun plan lié</option>
+                      {availableTrainingPlans.map((tp) => (
+                        <option key={tp.id} value={tp.id}>
+                          {tp.targetRaceName} ({tp.targetRaceDate})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
                 <div>
                   <label className="mb-1 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     Discipline
@@ -516,7 +564,16 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 transition hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Imprimer / Bracelet
+                </button>
+
                 <button
                   type="button"
                   onClick={() => void handleCopyMemo()}

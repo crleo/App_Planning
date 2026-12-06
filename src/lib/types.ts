@@ -10,6 +10,8 @@ export type StepTargetType = "pace" | "power" | "hr" | "open";
 
 export type StepTargetUnit = "sec_per_km" | "watts" | "percent_ftp" | "bpm";
 
+export type ZoneId = "Z1" | "Z2" | "Z3" | "Z4" | "Z5";
+
 export interface WorkoutStep {
   id: string;
   type: StepType;
@@ -19,6 +21,7 @@ export interface WorkoutStep {
   durationType: StepDurationType;
   durationValue: number; // secondes si time, mètres si distance, 0 si open
   targetType: StepTargetType;
+  targetZone?: ZoneId;
   targetMin?: number;
   targetMax?: number;
   targetUnit?: StepTargetUnit;
@@ -55,6 +58,7 @@ export interface UserSettingsData {
   thresholdPaceSecPerKm: number; // ex. 255 = 4:15/km
   swimCssSecPer100m: number; // ex. 105 = 1:45/100m
   weightKg: number;
+  zonesJson?: import("./zones").AthleteZonesConfig | null;
 }
 
 export interface WorkoutRecord {
@@ -83,5 +87,68 @@ export interface WorkoutRecord {
   feelingNotes: string | null;
   structureJson: WorkoutStep[] | null;
   strengthJson: StrengthBlockItem[] | null;
+  sourcePlanId?: number | null;
   createdAt: string;
+}
+
+export interface DailyWellnessData {
+  date: string;
+  restingHr: number | null;
+  hrvMs: number | null;
+  sleepHours: number | null;
+  sleepQuality: number | null;
+  energyScore: number | null;
+  sorenessScore: number | null;
+  weightKg: number | null;
+  notes: string | null;
+  updatedAt: string;
+}
+
+export interface WorkoutTemplateData {
+  id: number;
+  title: string;
+  sport: SportType;
+  description: string | null;
+  plannedDurationSec: number | null;
+  plannedDistanceM: number | null;
+  plannedTss: number | null;
+  structureJson: WorkoutStep[] | null;
+  strengthJson: StrengthBlockItem[] | null;
+  createdAt: string;
+}
+
+export interface ThresholdHistoryData {
+  id: number;
+  recordedAt: string;
+  ftpWatts: number;
+  lthrBpm: number;
+  maxHrBpm: number;
+  restingHrBpm: number;
+  thresholdPaceSecPerKm: number;
+  swimCssSecPer100m: number;
+  weightKg: number;
+  source: string;
+  notes: string | null;
+}
+
+export interface UpcomingRaceGoal {
+  source: "training_plan" | "race_plan";
+  id: number;
+  name: string;
+  date: string;
+  daysLeft: number;
+  sport?: SportType | null;
+  targetTimeSec?: number | null;
+  linkedRacePlanId?: number | null;
+}
+
+export interface SuggestedWorkoutPayload {
+  title: string;
+  sport: SportType;
+  date?: string;
+  description?: string | null;
+  estimatedDurationMin?: number | null;
+  estimatedTss?: number | null;
+  steps?: WorkoutStep[] | null;
+  strength?: StrengthBlockItem[] | null;
 }

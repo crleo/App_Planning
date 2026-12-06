@@ -29,14 +29,64 @@ export interface NavigationProps {
   showImport: boolean;
 }
 
-const TABS: Array<{ id: AppTab; label: string; shortLabel: string; icon: ComponentType<{ className?: string }> }> = [
-  { id: "calendar", label: "Planning", shortLabel: "Plan.", icon: CalendarDays },
-  { id: "plans", label: "Plans", shortLabel: "Plans", icon: Target },
-  { id: "race", label: "Course", shortLabel: "Course", icon: Flag },
-  { id: "volume", label: "Volume", shortLabel: "Vol.", icon: BarChart3 },
-  { id: "analytics", label: "Analyse", shortLabel: "Analyse", icon: BrainCircuit },
-  { id: "gear", label: "Matériel", shortLabel: "Matos", icon: Wrench },
-  { id: "coach", label: "Coach IA", shortLabel: "Coach", icon: Bot },
+const DESKTOP_TABS: Array<{
+  id: AppTab;
+  label: string;
+  icon: ComponentType<{ className?: string }>;
+}> = [
+  { id: "calendar", label: "Planning", icon: CalendarDays },
+  { id: "plans", label: "Plans", icon: Target },
+  { id: "race", label: "Course", icon: Flag },
+  { id: "volume", label: "Volume", icon: BarChart3 },
+  { id: "analytics", label: "Analyse", icon: BrainCircuit },
+  { id: "gear", label: "Matériel", icon: Wrench },
+  { id: "coach", label: "Coach IA", icon: Bot },
+];
+
+type MobileGroupId = "calendar" | "prepa" | "suivi" | "gear" | "coach";
+
+const MOBILE_GROUPS: Array<{
+  id: MobileGroupId;
+  label: string;
+  defaultTab: AppTab;
+  matches: AppTab[];
+  icon: ComponentType<{ className?: string }>;
+}> = [
+  {
+    id: "calendar",
+    label: "Planning",
+    defaultTab: "calendar",
+    matches: ["calendar"],
+    icon: CalendarDays,
+  },
+  {
+    id: "prepa",
+    label: "Prépa",
+    defaultTab: "plans",
+    matches: ["plans", "race"],
+    icon: Flag,
+  },
+  {
+    id: "suivi",
+    label: "Suivi",
+    defaultTab: "analytics",
+    matches: ["analytics", "volume"],
+    icon: BrainCircuit,
+  },
+  {
+    id: "gear",
+    label: "Matériel",
+    defaultTab: "gear",
+    matches: ["gear"],
+    icon: Wrench,
+  },
+  {
+    id: "coach",
+    label: "Coach IA",
+    defaultTab: "coach",
+    matches: ["coach"],
+    icon: Bot,
+  },
 ];
 
 const mobileIconButton =
@@ -61,8 +111,7 @@ export function DesktopSidebar({
   };
 
   return (
-    <aside className="sticky top-0 z-30 hidden h-screen w-56 shrink-0 flex-col justify-between border-r border-slate-200/90 bg-white/95 px-3 py-4 backdrop-blur-md transition-colors md:flex lg:w-60 dark:border-slate-800 dark:bg-slate-900/95">
-      {/* Haut : Identité + bouton action principale + onglets verticaux */}
+    <aside className="sticky top-0 z-30 hidden h-screen w-56 shrink-0 flex-col justify-between border-r border-slate-200/90 bg-white/95 px-3 py-4 backdrop-blur-md transition-colors print:hidden md:flex lg:w-60 dark:border-slate-800 dark:bg-slate-900/95">
       <div className="space-y-5">
         <div className="flex items-center gap-2.5 px-1.5">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 ring-1 ring-sky-500/30 dark:text-sky-400">
@@ -88,7 +137,7 @@ export function DesktopSidebar({
         </button>
 
         <nav className="space-y-1" aria-label="Navigation principale">
-          {TABS.map((tab) => {
+          {DESKTOP_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -111,7 +160,6 @@ export function DesktopSidebar({
         </nav>
       </div>
 
-      {/* Bas : Outils secondaires & Thème */}
       <div className="space-y-1.5 border-t border-slate-200/80 pt-3 dark:border-slate-800">
         <button
           type="button"
@@ -130,11 +178,11 @@ export function DesktopSidebar({
         <button
           type="button"
           onClick={onOpenSettings}
-          title="Paramètres physiologiques (FTP, LTHR, Allure seuil)"
+          title="Paramètres physiologiques, historique & sauvegardes"
           className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-200 dark:hover:border-slate-700 dark:hover:bg-slate-800"
         >
           <Sliders className="h-3.5 w-3.5 shrink-0" />
-          <span>Seuils &amp; profil</span>
+          <span>Seuils &amp; sauvegardes</span>
         </button>
 
         <button
@@ -144,7 +192,9 @@ export function DesktopSidebar({
           className="flex min-h-[38px] w-full items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-200 dark:hover:border-slate-700 dark:hover:text-sky-300"
         >
           <RefreshCw
-            className={`h-3.5 w-3.5 shrink-0 ${isRefreshing ? "animate-spin text-sky-500 dark:text-sky-400" : ""}`}
+            className={`h-3.5 w-3.5 shrink-0 ${
+              isRefreshing ? "animate-spin text-sky-500 dark:text-sky-400" : ""
+            }`}
           />
           <span>Actualiser</span>
         </button>
@@ -172,7 +222,7 @@ export function MobileTopBar({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-colors md:hidden dark:border-slate-800 dark:bg-slate-900/95">
+    <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-slate-900/95">
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 ring-1 ring-sky-500/30 dark:text-sky-400">
@@ -193,7 +243,9 @@ export function MobileTopBar({
             className={`${mobileIconButton} border-slate-300 bg-white text-slate-700 dark:border-slate-700/80 dark:bg-slate-950/70 dark:text-slate-200`}
           >
             <RefreshCw
-              className={`h-4 w-4 ${isRefreshing ? "animate-spin text-sky-500 dark:text-sky-400" : ""}`}
+              className={`h-4 w-4 ${
+                isRefreshing ? "animate-spin text-sky-500 dark:text-sky-400" : ""
+              }`}
             />
           </button>
 
@@ -233,7 +285,77 @@ export function MobileTopBar({
   );
 }
 
-/** Barre d'onglets fixe en bas de l'écran (iPhone / mobile uniquement) */
+/** Sous-onglets segmentés affichés sur mobile pour les groupes Prépa (Plans/Course) et Suivi (Analyse/Volume) */
+export function MobileSubTabBar({
+  activeTab,
+  onTabChange,
+}: Pick<NavigationProps, "activeTab" | "onTabChange">) {
+  if (activeTab === "plans" || activeTab === "race") {
+    return (
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm print:hidden md:hidden dark:border-slate-800 dark:bg-slate-900/90">
+        <button
+          type="button"
+          onClick={() => onTabChange("plans")}
+          className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition ${
+            activeTab === "plans"
+              ? "bg-sky-500 text-white shadow-sm"
+              : "text-slate-600 dark:text-slate-300"
+          }`}
+        >
+          <Target className="h-3.5 w-3.5" />
+          Plans d&apos;entraînement
+        </button>
+        <button
+          type="button"
+          onClick={() => onTabChange("race")}
+          className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition ${
+            activeTab === "race"
+              ? "bg-sky-500 text-white shadow-sm"
+              : "text-slate-600 dark:text-slate-300"
+          }`}
+        >
+          <Flag className="h-3.5 w-3.5" />
+          Plan de course
+        </button>
+      </div>
+    );
+  }
+
+  if (activeTab === "analytics" || activeTab === "volume") {
+    return (
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white p-1 shadow-sm print:hidden md:hidden dark:border-slate-800 dark:bg-slate-900/90">
+        <button
+          type="button"
+          onClick={() => onTabChange("analytics")}
+          className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition ${
+            activeTab === "analytics"
+              ? "bg-sky-500 text-white shadow-sm"
+              : "text-slate-600 dark:text-slate-300"
+          }`}
+        >
+          <BrainCircuit className="h-3.5 w-3.5" />
+          Analyse &amp; Forme
+        </button>
+        <button
+          type="button"
+          onClick={() => onTabChange("volume")}
+          className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition ${
+            activeTab === "volume"
+              ? "bg-sky-500 text-white shadow-sm"
+              : "text-slate-600 dark:text-slate-300"
+          }`}
+        >
+          <BarChart3 className="h-3.5 w-3.5" />
+          Volume &amp; Historique
+        </button>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+/** Barre d'onglets fixe en bas sur mobile / iPhone : 5 onglets confortables */
 export function MobileBottomNav({
   activeTab,
   onTabChange,
@@ -241,26 +363,28 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Navigation principale"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors md:hidden dark:border-slate-800 dark:bg-slate-900/95"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-slate-900/95"
     >
-      <div className="grid grid-cols-7 gap-0.5 px-1 py-1.5">
-        {TABS.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
+      <div className="grid grid-cols-5 gap-1 px-2 py-1.5">
+        {MOBILE_GROUPS.map((group) => {
+          const Icon = group.icon;
+          const isActive = group.matches.includes(activeTab);
           return (
             <button
-              key={tab.id}
+              key={group.id}
               type="button"
-              onClick={() => onTabChange(tab.id)}
+              onClick={() => {
+                if (!isActive) onTabChange(group.defaultTab);
+              }}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 text-[9px] font-medium transition active:scale-95 ${
+              className={`flex min-h-[50px] touch-manipulation flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 text-[10px] font-medium transition active:scale-95 ${
                 isActive
                   ? "bg-sky-500/15 font-semibold text-sky-600 dark:bg-sky-500/20 dark:text-sky-300"
                   : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
               }`}
             >
               <Icon className={`h-4 w-4 ${isActive ? "text-sky-600 dark:text-sky-300" : ""}`} />
-              <span className="truncate">{tab.shortLabel}</span>
+              <span className="truncate">{group.label}</span>
             </button>
           );
         })}

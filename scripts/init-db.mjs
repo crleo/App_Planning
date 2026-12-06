@@ -34,7 +34,8 @@ db.exec(`
     resting_hr_bpm INTEGER DEFAULT 48 NOT NULL,
     threshold_pace_sec_per_km INTEGER DEFAULT 255 NOT NULL,
     swim_css_sec_per_100m INTEGER DEFAULT 105 NOT NULL,
-    weight_kg REAL DEFAULT 70 NOT NULL
+    weight_kg REAL DEFAULT 70 NOT NULL,
+    zones_json TEXT
   );
 
   CREATE TABLE IF NOT EXISTS training_plans (
@@ -87,9 +88,23 @@ db.exec(`
     FOREIGN KEY (workout_id) REFERENCES workouts(id) ON UPDATE NO ACTION ON DELETE CASCADE
   );
 
+  CREATE TABLE IF NOT EXISTS plan_blocks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    plan_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    focus TEXT DEFAULT 'custom' NOT NULL,
+    start_date TEXT NOT NULL,
+    weeks_count INTEGER DEFAULT 4 NOT NULL,
+    color TEXT DEFAULT '#0ea5e9' NOT NULL,
+    notes TEXT,
+    sort_order INTEGER DEFAULT 0 NOT NULL,
+    FOREIGN KEY (plan_id) REFERENCES training_plans(id) ON UPDATE NO ACTION ON DELETE CASCADE
+  );
+
   CREATE TABLE IF NOT EXISTS plan_workouts (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     plan_id INTEGER NOT NULL,
+    block_id INTEGER,
     scheduled_date TEXT NOT NULL,
     sport TEXT NOT NULL,
     title TEXT NOT NULL,
@@ -111,6 +126,7 @@ db.exec(`
     pacing_strategy TEXT DEFAULT 'even_effort' NOT NULL,
     course_json TEXT NOT NULL,
     nutrition_json TEXT NOT NULL,
+    training_plan_id INTEGER,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
   );
 
@@ -127,14 +143,103 @@ db.exec(`
     notes TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS ai_settings (
+    id INTEGER PRIMARY KEY NOT NULL,
+    provider TEXT DEFAULT 'manual' NOT NULL,
+    api_key TEXT,
+    base_url TEXT,
+    model TEXT,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ai_conversations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    title TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ai_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    conversation_id INTEGER NOT NULL,
+    role TEXT NOT NULL,
+    text TEXT NOT NULL,
+    provider_used TEXT,
+    model_used TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id) ON UPDATE NO ACTION ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS daily_wellness (
+    date TEXT PRIMARY KEY NOT NULL,
+    resting_hr INTEGER,
+    hrv_ms REAL,
+    sleep_hours REAL,
+    sleep_quality INTEGER,
+    energy_score INTEGER,
+    soreness_score INTEGER,
+    weight_kg REAL,
+    notes TEXT,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS workout_templates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    title TEXT NOT NULL,
+    sport TEXT NOT NULL,
+    description TEXT,
+    planned_duration_sec INTEGER,
+    planned_distance_m REAL,
+    planned_tss REAL,
+    structure_json TEXT,
+    strength_json TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS threshold_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    recorded_at TEXT NOT NULL,
+    ftp_watts INTEGER NOT NULL,
+    lthr_bpm INTEGER NOT NULL,
+    max_hr_bpm INTEGER NOT NULL,
+    resting_hr_bpm INTEGER NOT NULL,
+    threshold_pace_sec_per_km INTEGER NOT NULL,
+    swim_css_sec_per_100m INTEGER NOT NULL,
+    weight_kg REAL NOT NULL,
+    source TEXT DEFAULT 'manual' NOT NULL,
+    notes TEXT
+  );
 `);
 
-// Compatibilité ascendante si une ancienne base SQLite est montée sans la colonne source_plan_id
+// Compatibilité ascendante si une ancienne base SQLite est montée sans les nouvelles colonnes
 const workoutColumns = db.prepare("PRAGMA table_info(workouts)").all();
 const hasSourcePlanId = workoutColumns.some((col) => col.name === "source_plan_id");
 if (!hasSourcePlanId) {
   db.exec("ALTER TABLE workouts ADD COLUMN source_plan_id INTEGER;");
 }
+
+const racePlanColumns = db.prepare("PRAGMA table_info(race_plans)").all();
+const hasTrainingPlanId = racePlanColumns.some((col) => col.name === "training_plan_id");
+if (!hasTrainingPlanId) {
+  db.exec("ALTER TABLE race_plans ADD COLUMN training_plan_id INTEGER;");
+}
+
+const settingsColumns = db.prepare("PRAGMA table_info(user_settings)").all();
+if (settingsColumns.length > 0 && !settingsColumns.some((col) => col.name === "zones_json")) {
+  db.exec("ALTER TABLE user_settings ADD COLUMN zones_json TEXT;");
+}
+
+const planWorkoutColumns = db.prepare("PRAGMA table_info(plan_workouts)").all();
+if (planWorkoutColumns.length > 0 && !planWorkoutColumns.some((col) => col.name === "block_id")) {
+  db.exec("ALTER TABLE plan_workouts ADD COLUMN block_id INTEGER;");
+}
+
+// Seed idempotent : config Coach IA par défaut (id = 1)
+db.prepare(`
+  INSERT OR IGNORE INTO ai_settings (id, provider, api_key, base_url, model)
+  VALUES (1, 'manual', NULL, NULL, NULL)
+`).run();
 
 // Seed idempotent : profil physiologique par défaut (id = 1)
 db.prepare(`
