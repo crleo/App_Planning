@@ -40,6 +40,8 @@ export async function getUserSettings(): Promise<UserSettingsData> {
     thresholdPaceSecPerKm: 255,
     swimCssSecPer100m: 105,
     weightKg: 70,
+    recentRaceDistanceM: null,
+    recentRaceTimeSec: null,
     zonesJson: null,
   };
   await db.insert(userSettings).values(fallback).onConflictDoNothing();
@@ -54,6 +56,8 @@ export async function updateUserSettingsAction(input: {
   thresholdPaceSecPerKm: number;
   swimCssSecPer100m: number;
   weightKg: number;
+  recentRaceDistanceM?: number | null;
+  recentRaceTimeSec?: number | null;
   zonesJson?: AthleteZonesConfig | null;
   notes?: string | null;
 }): Promise<{ success: boolean }> {
@@ -70,10 +74,25 @@ export async function updateUserSettingsAction(input: {
     weightKg: Math.max(35, Number(input.weightKg)),
   };
 
+  const racePatch =
+    input.recentRaceDistanceM !== undefined || input.recentRaceTimeSec !== undefined
+      ? {
+          recentRaceDistanceM:
+            input.recentRaceDistanceM && input.recentRaceDistanceM >= 800
+              ? Math.round(input.recentRaceDistanceM)
+              : null,
+          recentRaceTimeSec:
+            input.recentRaceTimeSec && input.recentRaceTimeSec >= 110
+              ? Math.round(input.recentRaceTimeSec)
+              : null,
+        }
+      : {};
+
   await db
     .update(userSettings)
     .set({
       ...next,
+      ...racePatch,
       ...(input.zonesJson !== undefined ? { zonesJson: input.zonesJson } : {}),
     })
     .where(eq(userSettings.id, 1));

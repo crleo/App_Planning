@@ -100,6 +100,12 @@ export function ensureExtendedTables(): void {
   if (settingsCols.length > 0 && !settingsCols.some((c) => c.name === "zones_json")) {
     sqlite.exec("ALTER TABLE user_settings ADD COLUMN zones_json TEXT;");
   }
+  if (settingsCols.length > 0 && !settingsCols.some((c) => c.name === "recent_race_distance_m")) {
+    sqlite.exec("ALTER TABLE user_settings ADD COLUMN recent_race_distance_m INTEGER;");
+  }
+  if (settingsCols.length > 0 && !settingsCols.some((c) => c.name === "recent_race_time_sec")) {
+    sqlite.exec("ALTER TABLE user_settings ADD COLUMN recent_race_time_sec INTEGER;");
+  }
 
   const planWorkoutCols = sqlite.prepare("PRAGMA table_info(plan_workouts)").all() as Array<{
     name: string;

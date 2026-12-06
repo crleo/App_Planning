@@ -79,47 +79,47 @@ const BLOCK_PRESETS = [
     label: "Spé Allure 10 km",
     defaultName: "Bloc Spé Allure 10 km",
     defaultWeeks: 4,
-    color: "#f59e0b",
-    desc: "1000m Z4/Z5 + Seuil Z4 + EF Z2 + décharge S4",
+    color: "#1b365d",
+    desc: "1000m Z3 (> LT2) + Seuil Z2 + EF Z1 + décharge S4",
   },
   {
     focus: "base",
     label: "Base Aérobie",
     defaultName: "Bloc Base Aérobie",
     defaultWeeks: 4,
-    color: "#0ea5e9",
-    desc: "Volume Z2 + rappels Tempo Z3",
+    color: "#64748b",
+    desc: "Volume Z1 (< LT1) + rappels Tempo Z2 (LT1–LT2)",
   },
   {
     focus: "race_half_marathon",
     label: "Spé Semi / Marathon",
     defaultName: "Bloc Spé Semi / Marathon",
     defaultWeeks: 4,
-    color: "#10b981",
-    desc: "Blocs allure spécifique Z3 + sorties longues progressives",
+    color: "#4a6f96",
+    desc: "Blocs allure spécifique Z2 (LT1–LT2) + sorties longues",
   },
   {
     focus: "bike_threshold",
     label: "Seuil / Sweet Spot Vélo",
     defaultName: "Bloc Seuil Vélo",
     defaultWeeks: 4,
-    color: "#8b5cf6",
-    desc: "Sweet Spot / Seuil Z4 + endurance Z2",
+    color: "#334f6e",
+    desc: "Seuil Z2/Z3 autour de LT2/FTP + endurance Z1",
   },
   {
     focus: "taper",
     label: "Affûtage Pré-Course",
     defaultName: "Bloc Affûtage",
     defaultWeeks: 2,
-    color: "#f43f5e",
-    desc: "Volume réduit (-50%), rappels courts Z4",
+    color: "#475569",
+    desc: "Volume réduit (-50%), rappels courts Z3 (> LT2)",
   },
   {
     focus: "custom",
     label: "Bloc personnalisé (vide)",
     defaultName: "Bloc Spécifique",
     defaultWeeks: 4,
-    color: "#64748b",
+    color: "#94a3b8",
     desc: "Bloc libre à remplir avec vos séances",
   },
 ] as const;
@@ -137,25 +137,25 @@ interface StagedWorkoutTemplate {
 }
 
 const SPORT_LABELS: Record<SportType, { label: string; badge: string }> = {
-  bike: {
-    label: "Cyclisme",
-    badge: "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
-  },
   run: {
     label: "Course à pied",
-    badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+    badge: "bg-[#1e3a5f]/12 text-[#1e3a5f] dark:bg-[#2a4d75]/35 dark:text-[#d5e5f5]",
+  },
+  bike: {
+    label: "Cyclisme",
+    badge: "bg-[#4a6f96]/15 text-[#234160] dark:bg-[#4a6f96]/30 dark:text-[#bdd3e8]",
   },
   swim: {
     label: "Natation",
-    badge: "bg-cyan-100 text-cyan-800 dark:bg-cyan-950 dark:text-cyan-300",
+    badge: "bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
   },
   strength: {
     label: "Musculation",
-    badge: "bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300",
+    badge: "bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
   },
   mobility: {
     label: "Mobilité",
-    badge: "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
+    badge: "bg-slate-100 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300",
   },
 };
 
@@ -174,11 +174,16 @@ function LongTermProjectionChart({
   trajectory,
   todayDate,
   targetRaceDate,
+  isDark = false,
 }: {
   trajectory: ProjectedDayPoint[];
   todayDate: string;
   targetRaceDate: string;
+  isDark?: boolean;
 }) {
+  const ctlStroke = isDark ? "#86aad0" : "#1e3a5f";
+  const atlStroke = isDark ? "#b8c0cd" : "#64748b";
+  const tsbStroke = isDark ? "#5a86b3" : "#4a6f96";
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   if (trajectory.length < 2) {
@@ -275,7 +280,7 @@ function LongTermProjectionChart({
             y={Math.min(taperTopY, taperBottomY)}
             width={plotW}
             height={Math.abs(taperBottomY - taperTopY)}
-            fill="#10b981"
+            fill="#4a6f96"
             fillOpacity={0.1}
           />
 
@@ -312,8 +317,8 @@ function LongTermProjectionChart({
                 y={height - padBottom - barH}
                 width={3}
                 height={barH}
-                fill={p.isProjection ? "#60a5fa" : "#94a3b8"}
-                fillOpacity={p.isProjection ? 0.45 : 0.35}
+                fill={p.isProjection ? "#4a6f96" : "#94a3b8"}
+                fillOpacity={p.isProjection ? 0.38 : 0.3}
               />
             );
           })}
@@ -345,14 +350,14 @@ function LongTermProjectionChart({
               y1={padTop}
               x2={getX(trajectory.length - 1)}
               y2={height - padBottom}
-              stroke="#f59e0b"
+              stroke={ctlStroke}
               strokeWidth={2}
             />
             <text
               x={getX(trajectory.length - 1) - 6}
               y={padTop + 10}
               textAnchor="end"
-              className="fill-amber-600 dark:fill-amber-400 text-[10px] font-bold"
+              className="fill-[#1e3a5f] dark:fill-[#a8c3df] text-[10px] font-bold"
             >
               Course ({formatDateFR(targetRaceDate)})
             </text>
@@ -362,19 +367,19 @@ function LongTermProjectionChart({
             <>
               <polyline
                 fill="none"
-                stroke="#3b82f6"
+                stroke={ctlStroke}
                 strokeWidth={2.5}
                 points={buildPolyline(pastSlice, 0, (p) => p.ctl)}
               />
               <polyline
                 fill="none"
-                stroke="#f43f5e"
+                stroke={atlStroke}
                 strokeWidth={2}
                 points={buildPolyline(pastSlice, 0, (p) => p.atl)}
               />
               <polyline
                 fill="none"
-                stroke="#10b981"
+                stroke={tsbStroke}
                 strokeWidth={2}
                 points={buildPolyline(pastSlice, 0, (p) => p.tsb)}
               />
@@ -385,21 +390,21 @@ function LongTermProjectionChart({
             <>
               <polyline
                 fill="none"
-                stroke="#3b82f6"
+                stroke={ctlStroke}
                 strokeWidth={2.5}
                 strokeDasharray="6 4"
                 points={buildPolyline(futureSlice, splitIdx, (p) => p.ctl)}
               />
               <polyline
                 fill="none"
-                stroke="#f43f5e"
+                stroke={atlStroke}
                 strokeWidth={2}
                 strokeDasharray="6 4"
                 points={buildPolyline(futureSlice, splitIdx, (p) => p.atl)}
               />
               <polyline
                 fill="none"
-                stroke="#10b981"
+                stroke={tsbStroke}
                 strokeWidth={2}
                 strokeDasharray="6 4"
                 points={buildPolyline(futureSlice, splitIdx, (p) => p.tsb)}
@@ -488,7 +493,7 @@ export default function PlansPreparationView({
   const [blockName, setBlockName] = useState("Bloc Spé Allure 10 km");
   const [blockStartDate, setBlockStartDate] = useState(getMondayISO(getTodayISO()));
   const [blockWeeks, setBlockWeeks] = useState(4);
-  const [blockColor, setBlockColor] = useState("#f59e0b");
+  const [blockColor, setBlockColor] = useState("#1b365d");
   const [blockNotes, setBlockNotes] = useState("");
   const [blockAutoFill, setBlockAutoFill] = useState(true);
   const [summaryBlockFilter, setSummaryBlockFilter] = useState<number | "all">("all");
@@ -708,7 +713,7 @@ export default function PlansPreparationView({
     [planBlocks]
   );
 
-  // Résumé du plan : calcul de la répartition par zones Z1..Z5 (sur tout le plan ou sur un bloc)
+  // Résumé du plan : calcul de la répartition par 3 zones (< LT1, LT1–LT2, > LT2)
   const planZoneSummary = useMemo(() => {
     const filtered =
       summaryBlockFilter === "all"
@@ -721,7 +726,7 @@ export default function PlansPreparationView({
             return s.scheduledDate >= blk.startDate && s.scheduledDate <= endIso;
           });
 
-    const buckets: Record<ZoneId, number> = { Z1: 0, Z2: 0, Z3: 0, Z4: 0, Z5: 0 };
+    const buckets: Record<ZoneId, number> = { Z1: 0, Z2: 0, Z3: 0 };
     let totalSessions = 0;
     let totalTss = 0;
 
@@ -746,16 +751,7 @@ export default function PlansPreparationView({
       } else if (s.plannedDurationSec > 0 && (sp === "run" || sp === "bike" || sp === "swim")) {
         // Fallback pour séance endurance sans blocs détaillés : estimation par densité TSS/h
         const tssPerHour = s.estimatedTss / Math.max(0.25, s.plannedDurationSec / 3600);
-        const zone: ZoneId =
-          tssPerHour < 40
-            ? "Z1"
-            : tssPerHour < 62
-            ? "Z2"
-            : tssPerHour < 82
-            ? "Z3"
-            : tssPerHour < 102
-            ? "Z4"
-            : "Z5";
+        const zone: ZoneId = tssPerHour < 62 ? "Z1" : tssPerHour < 90 ? "Z2" : "Z3";
         buckets[zone] += s.plannedDurationSec;
       }
     }
@@ -1175,6 +1171,7 @@ export default function PlansPreparationView({
               trajectory={trajectory}
               todayDate={todayDate}
               targetRaceDate={selectedPlan.targetRaceDate}
+              isDark={isDark}
             />
           </div>
 
@@ -1289,7 +1286,7 @@ export default function PlansPreparationView({
                       />
                       <Sparkles className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
                       <span>
-                        Générer automatiquement les séances du bloc calibrées sur mes zones Z1–Z5
+                        Générer automatiquement les séances du bloc calibrées sur mes 3 zones (&lt; LT1 / LT1–LT2 / &gt; LT2)
                       </span>
                     </label>
                   )}
@@ -1415,7 +1412,7 @@ export default function PlansPreparationView({
               {planZoneSummary.distribution.totalSeconds === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500 dark:border-slate-700">
                   Ajoutez des séances structurées ou un bloc pré-rempli pour visualiser le diagramme
-                  du temps passé dans chaque zone (Z1 à Z5).
+                  du temps passé dans chaque zone (Z1 &lt; LT1, Z2 LT1–LT2, Z3 &gt; LT2).
                 </div>
               ) : (
                 <>
@@ -1428,23 +1425,23 @@ export default function PlansPreparationView({
                         >
                           <CartesianGrid
                             strokeDasharray="3 3"
-                            stroke={isDark ? "#494f5c" : "#e2e8f0"}
+                            stroke={isDark ? "#313642" : "#e2e6ec"}
                           />
                           <XAxis
                             dataKey="shortLabel"
-                            tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                            tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 11 }}
                           />
                           <YAxis
                             unit="%"
                             domain={[0, 100]}
-                            tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                            tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
                           />
                           <Tooltip
                             contentStyle={{
-                              backgroundColor: isDark ? "#353942" : "#ffffff",
-                              borderColor: isDark ? "#5f6675" : "#cbd5e1",
-                              color: isDark ? "#f6f8fb" : "#0f172a",
-                              borderRadius: "0.75rem",
+                              backgroundColor: isDark ? "#22262e" : "#ffffff",
+                              borderColor: isDark ? "#424959" : "#dce0e6",
+                              color: isDark ? "#f2f4f8" : "#171a21",
+                              borderRadius: "0.5rem",
                               fontSize: "11px",
                             }}
                             formatter={(value, _name, item) => {
@@ -1457,9 +1454,9 @@ export default function PlansPreparationView({
                               ];
                             }}
                           />
-                          <Bar dataKey="percent" radius={[6, 6, 0, 0]} maxBarSize={44}>
+                          <Bar dataKey="percent" radius={[6, 6, 0, 0]} maxBarSize={64}>
                             {planZoneSummary.distribution.zones.map((z) => (
-                              <Cell key={z.zone} fill={z.color} />
+                              <Cell key={z.zone} fill={isDark ? z.darkColor : z.color} />
                             ))}
                           </Bar>
                         </BarChart>
@@ -1467,38 +1464,38 @@ export default function PlansPreparationView({
                     )}
                   </div>
 
-                  {/* Détail chiffré temps exact par zone */}
-                  <div className="grid grid-cols-5 gap-1.5 text-center text-[10px]">
+                  {/* Détail chiffré temps exact par zone (modèle 3 zones) */}
+                  <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
                     {planZoneSummary.distribution.zones.map((z) => (
                       <div
                         key={z.zone}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1.5 dark:border-slate-800 dark:bg-slate-950/70"
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 dark:border-slate-800 dark:bg-slate-950/70"
                       >
-                        <div className="flex items-center justify-center gap-1 font-bold text-slate-900 dark:text-white">
+                        <div className="flex items-center justify-center gap-1.5 font-bold text-slate-900 dark:text-white">
                           <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ backgroundColor: z.color }}
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: isDark ? z.darkColor : z.color }}
                           />
-                          {z.zone}
+                          {z.shortLabel}
                         </div>
-                        <div className="mt-0.5 font-mono text-[11px] font-extrabold text-slate-800 dark:text-slate-100">
+                        <div className="mt-0.5 font-mono text-xs font-extrabold text-slate-800 dark:text-slate-100">
                           {formatDuration(z.seconds)}
                         </div>
-                        <div className="text-slate-500 dark:text-slate-400">{z.percent}%</div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">{z.percent}%</div>
                       </div>
                     ))}
                   </div>
 
-                  {/* Barre 3 zones Seiler */}
-                  <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 text-[11px] dark:bg-slate-950/60">
-                    <span className="text-sky-600 dark:text-sky-400">
-                      Basse (Z1–Z2) : <strong>{planZoneSummary.distribution.lowPct}%</strong>
+                  {/* Repère polarisation 80/20 */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-[11px] dark:bg-slate-950/60">
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Z1 (&lt; LT1) : <strong className="font-mono">{planZoneSummary.distribution.lowPct}%</strong>
                     </span>
-                    <span className="text-emerald-600 dark:text-emerald-400">
-                      Modérée (Z3) : <strong>{planZoneSummary.distribution.moderatePct}%</strong>
+                    <span className="text-[#2c4f73] dark:text-[#9ec0e0]">
+                      Z2 (LT1–LT2) : <strong className="font-mono">{planZoneSummary.distribution.moderatePct}%</strong>
                     </span>
-                    <span className="text-rose-600 dark:text-rose-400">
-                      Haute (Z4–Z5) : <strong>{planZoneSummary.distribution.highPct}%</strong>
+                    <span className="text-[#1b365d] dark:text-[#d5e5f5]">
+                      Z3 (&gt; LT2) : <strong className="font-mono">{planZoneSummary.distribution.highPct}%</strong>
                     </span>
                   </div>
                 </>

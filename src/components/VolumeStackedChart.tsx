@@ -23,12 +23,12 @@ type VolumeMetricMode = "hours" | "km" | "elevation" | "tss";
 
 const DAY_LABELS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
-const SPORTS: Array<{ key: SportType; label: string; color: string }> = [
-  { key: "run", label: "Course", color: "#0ea5e9" },
-  { key: "bike", label: "Vélo", color: "#f59e0b" },
-  { key: "swim", label: "Natation", color: "#06b6d4" },
-  { key: "strength", label: "Muscu", color: "#a855f7" },
-  { key: "mobility", label: "Mobilité", color: "#10b981" },
+const SPORTS: Array<{ key: SportType; label: string; color: string; darkColor: string }> = [
+  { key: "run", label: "Course", color: "#1b365d", darkColor: "#7fa3c9" },
+  { key: "bike", label: "Vélo", color: "#4a6f96", darkColor: "#4f78a2" },
+  { key: "swim", label: "Natation", color: "#64748b", darkColor: "#7b8494" },
+  { key: "strength", label: "Muscu", color: "#94a3b8", darkColor: "#9da5b4" },
+  { key: "mobility", label: "Mobilité", color: "#cbd5e1", darkColor: "#505868" },
 ];
 
 export function VolumeStackedChart({ weekDates, workouts }: VolumeStackedChartProps) {
@@ -154,7 +154,7 @@ export function VolumeStackedChart({ weekDates, workouts }: VolumeStackedChartPr
                 onClick={() => setMetric(btn.id)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                   metric === btn.id
-                    ? "bg-sky-500 text-white dark:text-slate-950"
+                    ? "bg-[#1e3a5f] text-white dark:bg-[#2a4d75]"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
                 }`}
               >
@@ -168,15 +168,15 @@ export function VolumeStackedChart({ weekDates, workouts }: VolumeStackedChartPr
           {mounted && (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dailyData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
-                <XAxis dataKey="day" tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 12 }} />
-                <YAxis tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 12 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#313642" : "#e2e6ec"} />
+                <XAxis dataKey="day" tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 12 }} />
+                <YAxis tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 12 }} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: isDark ? "#353942" : "#ffffff",
-                    borderColor: isDark ? "#5f6675" : "#cbd5e1",
-                    color: isDark ? "#f6f8fb" : "#0f172a",
-                    borderRadius: "0.75rem",
+                    backgroundColor: isDark ? "#22262e" : "#ffffff",
+                    borderColor: isDark ? "#424959" : "#dce0e6",
+                    color: isDark ? "#f2f4f8" : "#171a21",
+                    borderRadius: "0.5rem",
                     fontSize: "12px",
                   }}
                 />
@@ -187,7 +187,7 @@ export function VolumeStackedChart({ weekDates, workouts }: VolumeStackedChartPr
                     dataKey={sp.key}
                     name={sp.label}
                     stackId="volume"
-                    fill={sp.color}
+                    fill={isDark ? sp.darkColor : sp.color}
                     radius={[2, 2, 0, 0]}
                   />
                 ))}
@@ -218,7 +218,7 @@ export function VolumeStackedChart({ weekDates, workouts }: VolumeStackedChartPr
                     <span className="inline-flex items-center gap-2">
                       <span
                         className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: row.color }}
+                        style={{ backgroundColor: isDark ? row.darkColor : row.color }}
                       />
                       {row.label}
                     </span>

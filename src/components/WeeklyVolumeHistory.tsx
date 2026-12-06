@@ -12,11 +12,11 @@ const SPORT_META: Record<
   SportType,
   { label: string; colorClass: string }
 > = {
-  bike: { label: "Cyclisme", colorClass: "bg-blue-500" },
-  run: { label: "Course à pied", colorClass: "bg-emerald-500" },
-  swim: { label: "Natation", colorClass: "bg-cyan-500" },
-  strength: { label: "Musculation", colorClass: "bg-purple-500" },
-  mobility: { label: "Mobilité", colorClass: "bg-teal-500" },
+  run: { label: "Course à pied", colorClass: "bg-[#1b365d] dark:bg-[#7fa3c9]" },
+  bike: { label: "Cyclisme", colorClass: "bg-[#4a6f96] dark:bg-[#4f78a2]" },
+  swim: { label: "Natation", colorClass: "bg-slate-500 dark:bg-slate-500" },
+  strength: { label: "Musculation", colorClass: "bg-slate-400 dark:bg-slate-600" },
+  mobility: { label: "Mobilité", colorClass: "bg-slate-300 dark:bg-slate-700" },
 };
 
 const SPORTS_ORDER: SportType[] = ["bike", "run", "swim", "strength", "mobility"];

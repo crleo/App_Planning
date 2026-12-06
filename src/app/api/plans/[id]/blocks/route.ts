@@ -48,13 +48,10 @@ function buildBlockSessionsForWeek(
   const z1Run = buildStepTargetFromZone({ zone: "Z1", basis: "pace", sport: "run", zones });
   const z2Run = buildStepTargetFromZone({ zone: "Z2", basis: "pace", sport: "run", zones });
   const z3Run = buildStepTargetFromZone({ zone: "Z3", basis: "pace", sport: "run", zones });
-  const z4Run = buildStepTargetFromZone({ zone: "Z4", basis: "pace", sport: "run", zones });
-  const z5Run = buildStepTargetFromZone({ zone: "Z5", basis: "pace", sport: "run", zones });
 
   const z1Bike = buildStepTargetFromZone({ zone: "Z1", basis: "power", sport: "bike", zones });
   const z2Bike = buildStepTargetFromZone({ zone: "Z2", basis: "power", sport: "bike", zones });
   const z3Bike = buildStepTargetFromZone({ zone: "Z3", basis: "power", sport: "bike", zones });
-  const z4Bike = buildStepTargetFromZone({ zone: "Z4", basis: "power", sport: "bike", zones });
 
   if (focus === "race_10k") {
     const reps10k = isDeload ? 4 : Math.min(8, 5 + weekIdx);
@@ -62,14 +59,14 @@ function buildBlockSessionsForWeek(
     const longMin = Math.round(65 * volFactor);
     return [
       {
-        dayOffset: 1, // Mardi : Spé 10 km Z4/Z5
+        dayOffset: 1, // Mardi : Spé 10 km Z3 (> LT2)
         sport: "run",
-        title: `Spé 10 km : ${reps10k} × 1000m Z4/Z5`,
+        title: `Spé 10 km : ${reps10k} × 1000m Z3 (> LT2)`,
         description: isDeload
           ? "Semaine d'assimilation — relâchement à allure 10 km."
-          : "Allure spécifique 10 km, récupération active 1'30 en Z1.",
+          : "Allure spécifique 10 km (> LT2), récupération active 1'30 en Z1 (< LT1).",
         steps: [
-          { id: uid("wu"), type: "warmup", label: "Échauffement Z2", durationType: "time", durationValue: 900, ...z2Run },
+          { id: uid("wu"), type: "warmup", label: "Échauffement Z1 (< LT1)", durationType: "time", durationValue: 900, ...z1Run },
           {
             id: uid("rep"),
             type: "repeat",
@@ -79,65 +76,68 @@ function buildBlockSessionsForWeek(
             durationValue: 0,
             targetType: "open",
             steps: [
-              { id: uid("w"), type: "active", label: "Allure 10 km", durationType: "distance", durationValue: 1000, ...z4Run },
-              { id: uid("r"), type: "recovery", label: "Récup trot", durationType: "time", durationValue: 90, ...z1Run },
+              { id: uid("w"), type: "active", label: "Allure 10 km (Z3)", durationType: "distance", durationValue: 1000, ...z3Run },
+              { id: uid("r"), type: "recovery", label: "Récup trot (Z1)", durationType: "time", durationValue: 90, ...z1Run },
             ],
           },
-          { id: uid("cd"), type: "cooldown", label: "Retour au calme", durationType: "time", durationValue: 600, ...z1Run },
+          { id: uid("cd"), type: "cooldown", label: "Retour au calme (Z1)", durationType: "time", durationValue: 600, ...z1Run },
         ],
       },
       {
-        dayOffset: 3, // Jeudi : EF Z2
+        dayOffset: 3, // Jeudi : EF Z1 (< LT1)
         sport: "run",
-        title: `Endurance Fondamentale ${Math.round(45 * volFactor)}min (Z2)`,
-        description: "Footing souple en aisance respiratoire stricte.",
+        title: `Endurance Fondamentale ${Math.round(45 * volFactor)}min (Z1 < LT1)`,
+        description: "Footing souple en aisance respiratoire stricte sous LT1.",
         steps: [
           {
             id: uid("ef"),
             type: "active",
-            label: "Endurance Z2",
+            label: "Endurance Z1 (< LT1)",
             durationType: "time",
             durationValue: Math.round(45 * volFactor) * 60,
-            ...z2Run,
+            ...z1Run,
           },
         ],
       },
       {
-        dayOffset: 5, // Samedi : Seuil / VMA courte
+        dayOffset: 5, // Samedi : Tempo haut LT2 / VO2max Z3
         sport: "run",
-        title: weekIdx % 2 === 0 ? `Seuil : ${thresholdReps} × 8min Z4` : `VMA : 10 × (1min Z5 / 1min Z1)`,
-        description: "Développement du seuil lactique et de la VO2max.",
+        title:
+          weekIdx % 2 === 0
+            ? `Seuil LT2 : ${thresholdReps} × 8min Z2 (haut)`
+            : `VO2max : ${isDeload ? 6 : 10} × (1min Z3 / 1min Z1)`,
+        description: "Développement du seuil lactique (LT2) et de la VO2max (> LT2).",
         steps:
           weekIdx % 2 === 0
             ? [
-                { id: uid("wu"), type: "warmup", label: "Échauffement Z2", durationType: "time", durationValue: 900, ...z2Run },
+                { id: uid("wu"), type: "warmup", label: "Échauffement Z1", durationType: "time", durationValue: 900, ...z1Run },
                 {
                   id: uid("rep"),
                   type: "repeat",
-                  label: "Seuil Z4",
+                  label: "Tempo / LT2 (Z2)",
                   repeatCount: thresholdReps,
                   durationType: "open",
                   durationValue: 0,
                   targetType: "open",
                   steps: [
-                    { id: uid("w"), type: "active", label: "Seuil Z4", durationType: "time", durationValue: 480, ...z4Run },
+                    { id: uid("w"), type: "active", label: "Seuil LT2 (Z2)", durationType: "time", durationValue: 480, ...z2Run },
                     { id: uid("r"), type: "recovery", label: "Récup Z1", durationType: "time", durationValue: 120, ...z1Run },
                   ],
                 },
                 { id: uid("cd"), type: "cooldown", label: "Retour au calme", durationType: "time", durationValue: 600, ...z1Run },
               ]
             : [
-                { id: uid("wu"), type: "warmup", label: "Échauffement Z2", durationType: "time", durationValue: 900, ...z2Run },
+                { id: uid("wu"), type: "warmup", label: "Échauffement Z1", durationType: "time", durationValue: 900, ...z1Run },
                 {
                   id: uid("rep"),
                   type: "repeat",
-                  label: "VO2max Z5",
+                  label: "VO2max Z3 (> LT2)",
                   repeatCount: isDeload ? 6 : 10,
                   durationType: "open",
                   durationValue: 0,
                   targetType: "open",
                   steps: [
-                    { id: uid("w"), type: "active", label: "VO2max Z5", durationType: "time", durationValue: 60, ...z5Run },
+                    { id: uid("w"), type: "active", label: "VO2max Z3", durationType: "time", durationValue: 60, ...z3Run },
                     { id: uid("r"), type: "recovery", label: "Récup Z1", durationType: "time", durationValue: 60, ...z1Run },
                   ],
                 },
@@ -145,12 +145,12 @@ function buildBlockSessionsForWeek(
               ],
       },
       {
-        dayOffset: 6, // Dimanche : Sortie longue Z2
+        dayOffset: 6, // Dimanche : Sortie longue Z1
         sport: "run",
-        title: `Sortie Longue ${longMin}min (Z2)`,
-        description: "Base aérobie souple en Z2 sans dérive.",
+        title: `Sortie Longue ${longMin}min (Z1 < LT1)`,
+        description: "Base aérobie souple sous LT1 sans dérive cardiaque.",
         steps: [
-          { id: uid("sl"), type: "active", label: "Endurance Z2", durationType: "time", durationValue: longMin * 60, ...z2Run },
+          { id: uid("sl"), type: "active", label: "Endurance Z1", durationType: "time", durationValue: longMin * 60, ...z1Run },
         ],
       },
     ];
@@ -163,20 +163,20 @@ function buildBlockSessionsForWeek(
       {
         dayOffset: 1,
         sport: "run",
-        title: `Allure Spécifique : 2 × ${Math.round(tempoMin / 2)}min Z3`,
-        description: "Travail tempo / allure spécifique semi ou marathon.",
+        title: `Allure Spécifique : 2 × ${Math.round(tempoMin / 2)}min Z2 (LT1–LT2)`,
+        description: "Travail tempo / allure spécifique semi ou marathon entre LT1 et LT2.",
         steps: [
-          { id: uid("wu"), type: "warmup", label: "Échauffement Z2", durationType: "time", durationValue: 900, ...z2Run },
+          { id: uid("wu"), type: "warmup", label: "Échauffement Z1", durationType: "time", durationValue: 900, ...z1Run },
           {
             id: uid("rep"),
             type: "repeat",
-            label: "Tempo Z3",
+            label: "Tempo Z2 (LT1–LT2)",
             repeatCount: 2,
             durationType: "open",
             durationValue: 0,
             targetType: "open",
             steps: [
-              { id: uid("w"), type: "active", label: "Tempo Z3", durationType: "time", durationValue: Math.round(tempoMin / 2) * 60, ...z3Run },
+              { id: uid("w"), type: "active", label: "Tempo Z2", durationType: "time", durationValue: Math.round(tempoMin / 2) * 60, ...z2Run },
               { id: uid("r"), type: "recovery", label: "Récup Z1", durationType: "time", durationValue: 180, ...z1Run },
             ],
           },
@@ -186,20 +186,20 @@ function buildBlockSessionsForWeek(
       {
         dayOffset: 3,
         sport: "run",
-        title: `Endurance Fondamentale ${Math.round(50 * volFactor)}min (Z2)`,
-        description: "Endurance fondamentale souple.",
+        title: `Endurance Fondamentale ${Math.round(50 * volFactor)}min (Z1 < LT1)`,
+        description: "Endurance fondamentale souple sous LT1.",
         steps: [
-          { id: uid("ef"), type: "active", label: "Endurance Z2", durationType: "time", durationValue: Math.round(50 * volFactor) * 60, ...z2Run },
+          { id: uid("ef"), type: "active", label: "Endurance Z1", durationType: "time", durationValue: Math.round(50 * volFactor) * 60, ...z1Run },
         ],
       },
       {
         dayOffset: 6,
         sport: "run",
-        title: `Sortie Longue ${longMin}min (Z2 + fin Z3)`,
-        description: "Majorité en Z2 avec final progressif à allure spécifique Z3.",
+        title: `Sortie Longue ${longMin}min (Z1 + fin Z2)`,
+        description: "Majorité sous LT1 (Z1) avec final progressif entre LT1 et LT2 (Z2).",
         steps: [
-          { id: uid("sl1"), type: "active", label: "Base Z2", durationType: "time", durationValue: Math.round(longMin * 0.75) * 60, ...z2Run },
-          { id: uid("sl2"), type: "active", label: "Final Z3", durationType: "time", durationValue: Math.round(longMin * 0.25) * 60, ...z3Run },
+          { id: uid("sl1"), type: "active", label: "Base Z1 (< LT1)", durationType: "time", durationValue: Math.round(longMin * 0.75) * 60, ...z1Run },
+          { id: uid("sl2"), type: "active", label: "Final Z2 (LT1–LT2)", durationType: "time", durationValue: Math.round(longMin * 0.25) * 60, ...z2Run },
         ],
       },
     ];
@@ -211,10 +211,10 @@ function buildBlockSessionsForWeek(
       {
         dayOffset: 1,
         sport: "bike",
-        title: `Sweet Spot / Seuil : ${reps} × 15min Z3/Z4`,
-        description: "Cadence 85–95 rpm, effort régulier au seuil.",
+        title: `Seuil Vélo : ${reps} × 15min Z2/Z3 (LT2)`,
+        description: "Cadence 85–95 rpm, effort régulier autour de LT2 / FTP.",
         steps: [
-          { id: uid("wu"), type: "warmup", label: "Échauffement Z2", durationType: "time", durationValue: 900, ...z2Bike },
+          { id: uid("wu"), type: "warmup", label: "Échauffement Z1", durationType: "time", durationValue: 900, ...z1Bike },
           {
             id: uid("rep"),
             type: "repeat",
@@ -224,7 +224,7 @@ function buildBlockSessionsForWeek(
             durationValue: 0,
             targetType: "open",
             steps: [
-              { id: uid("w"), type: "active", label: "Seuil Z4", durationType: "time", durationValue: 900, ...z4Bike },
+              { id: uid("w"), type: "active", label: "Seuil Z3 (> LT2)", durationType: "time", durationValue: 900, ...z3Bike },
               { id: uid("r"), type: "recovery", label: "Récup Z1", durationType: "time", durationValue: 240, ...z1Bike },
             ],
           },
@@ -234,21 +234,21 @@ function buildBlockSessionsForWeek(
       {
         dayOffset: 3,
         sport: "bike",
-        title: `Tempo Vélo ${Math.round(65 * volFactor)}min (Z2/Z3)`,
-        description: "Endurance active avec un bloc tempo Z3.",
+        title: `Tempo Vélo ${Math.round(65 * volFactor)}min (Z1/Z2)`,
+        description: "Endurance active avec un bloc tempo entre LT1 et LT2 (Z2).",
         steps: [
-          { id: uid("b1"), type: "warmup", label: "Échauffement Z2", durationType: "time", durationValue: 900, ...z2Bike },
-          { id: uid("b2"), type: "active", label: "Tempo Z3", durationType: "time", durationValue: 1800, ...z3Bike },
-          { id: uid("b3"), type: "cooldown", label: "Retour Z2", durationType: "time", durationValue: 900, ...z2Bike },
+          { id: uid("b1"), type: "warmup", label: "Échauffement Z1", durationType: "time", durationValue: 900, ...z1Bike },
+          { id: uid("b2"), type: "active", label: "Tempo Z2 (LT1–LT2)", durationType: "time", durationValue: 1800, ...z2Bike },
+          { id: uid("b3"), type: "cooldown", label: "Retour Z1", durationType: "time", durationValue: 900, ...z1Bike },
         ],
       },
       {
         dayOffset: 6,
         sport: "bike",
-        title: `Sortie Longue Vélo ${Math.round(120 * volFactor)}min (Z2)`,
-        description: "Volume aérobie constant en Z2.",
+        title: `Sortie Longue Vélo ${Math.round(120 * volFactor)}min (Z1 < LT1)`,
+        description: "Volume aérobie constant sous LT1.",
         steps: [
-          { id: uid("bl"), type: "active", label: "Endurance Z2", durationType: "time", durationValue: Math.round(120 * volFactor) * 60, ...z2Bike },
+          { id: uid("bl"), type: "active", label: "Endurance Z1", durationType: "time", durationValue: Math.round(120 * volFactor) * 60, ...z1Bike },
         ],
       },
     ];
@@ -259,20 +259,20 @@ function buildBlockSessionsForWeek(
       {
         dayOffset: 1,
         sport: "run",
-        title: "Rappel d'allure : 4 × 3min Z4",
+        title: "Rappel d'allure : 4 × 3min Z3 (> LT2)",
         description: "Maintien de l'intensité avec volume très réduit (Bosquet).",
         steps: [
-          { id: uid("wu"), type: "warmup", label: "Échauffement Z2", durationType: "time", durationValue: 900, ...z2Run },
+          { id: uid("wu"), type: "warmup", label: "Échauffement Z1", durationType: "time", durationValue: 900, ...z1Run },
           {
             id: uid("rep"),
             type: "repeat",
-            label: "Rappel Z4",
+            label: "Rappel Z3",
             repeatCount: 4,
             durationType: "open",
             durationValue: 0,
             targetType: "open",
             steps: [
-              { id: uid("w"), type: "active", label: "Allure cible Z4", durationType: "time", durationValue: 180, ...z4Run },
+              { id: uid("w"), type: "active", label: "Allure cible Z3", durationType: "time", durationValue: 180, ...z3Run },
               { id: uid("r"), type: "recovery", label: "Récup Z1", durationType: "time", durationValue: 120, ...z1Run },
             ],
           },
@@ -282,10 +282,10 @@ function buildBlockSessionsForWeek(
       {
         dayOffset: 4,
         sport: "run",
-        title: "Footing fraîcheur 30min (Z1/Z2)",
-        description: "Dégourdissement souple + 4 lignes droites.",
+        title: "Footing fraîcheur 30min (Z1 < LT1)",
+        description: "Dégourdissement souple sous LT1 + 4 lignes droites.",
         steps: [
-          { id: uid("f1"), type: "active", label: "Souple Z2", durationType: "time", durationValue: 1800, ...z2Run },
+          { id: uid("f1"), type: "active", label: "Souple Z1", durationType: "time", durationValue: 1800, ...z1Run },
         ],
       },
     ];
@@ -298,29 +298,29 @@ function buildBlockSessionsForWeek(
     {
       dayOffset: 1,
       sport: "run",
-      title: `Endurance Fondamentale ${efMin}min (Z2)`,
-      description: "Socle aérobie strict en Z2.",
+      title: `Endurance Fondamentale ${efMin}min (Z1 < LT1)`,
+      description: "Socle aérobie strict sous LT1.",
       steps: [
-        { id: uid("ef1"), type: "active", label: "Endurance Z2", durationType: "time", durationValue: efMin * 60, ...z2Run },
+        { id: uid("ef1"), type: "active", label: "Endurance Z1", durationType: "time", durationValue: efMin * 60, ...z1Run },
       ],
     },
     {
       dayOffset: 3,
       sport: "run",
-      title: `Tempo contrôlé : 2 × 10min Z3`,
-      description: "Rappel de rythme sans fatigue excessive.",
+      title: `Tempo contrôlé : 2 × 10min Z2 (LT1–LT2)`,
+      description: "Rappel de rythme entre LT1 et LT2 sans fatigue excessive.",
       steps: [
-        { id: uid("wu"), type: "warmup", label: "Échauffement Z2", durationType: "time", durationValue: 900, ...z2Run },
+        { id: uid("wu"), type: "warmup", label: "Échauffement Z1", durationType: "time", durationValue: 900, ...z1Run },
         {
           id: uid("rep"),
           type: "repeat",
-          label: "Tempo Z3",
+          label: "Tempo Z2",
           repeatCount: 2,
           durationType: "open",
           durationValue: 0,
           targetType: "open",
           steps: [
-            { id: uid("w"), type: "active", label: "Tempo Z3", durationType: "time", durationValue: 600, ...z3Run },
+            { id: uid("w"), type: "active", label: "Tempo Z2", durationType: "time", durationValue: 600, ...z2Run },
             { id: uid("r"), type: "recovery", label: "Récup Z1", durationType: "time", durationValue: 150, ...z1Run },
           ],
         },
@@ -330,10 +330,10 @@ function buildBlockSessionsForWeek(
     {
       dayOffset: 6,
       sport: "run",
-      title: `Sortie Longue ${longMin}min (Z2)`,
-      description: "Développement capillaire et mitochondrial en Z2.",
+      title: `Sortie Longue ${longMin}min (Z1 < LT1)`,
+      description: "Développement capillaire et mitochondrial sous LT1.",
       steps: [
-        { id: uid("sl"), type: "active", label: "Endurance Z2", durationType: "time", durationValue: longMin * 60, ...z2Run },
+        { id: uid("sl"), type: "active", label: "Endurance Z1", durationType: "time", durationValue: longMin * 60, ...z1Run },
       ],
     },
   ];
@@ -411,7 +411,7 @@ export async function POST(
         focus,
         startDate: startMonday,
         weeksCount,
-        color: body.color || "#0ea5e9",
+        color: body.color || "#1e3a5f",
         notes: body.notes?.trim() || null,
         sortOrder: existingBlocks.length,
       })

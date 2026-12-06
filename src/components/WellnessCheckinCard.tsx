@@ -323,7 +323,7 @@ export function WellnessCheckinCard({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-400 disabled:opacity-50 dark:text-slate-950"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#1e3a5f] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#162c49] disabled:opacity-50 dark:bg-[#2a4d75] dark:hover:bg-[#345d8c]"
             >
               <Check className="h-3.5 w-3.5" />
               {savedFeedback ? "Enregistré !" : saving ? "..." : "Valider"}

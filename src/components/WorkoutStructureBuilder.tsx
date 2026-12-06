@@ -257,7 +257,7 @@ export function WorkoutStructureBuilder({
     zonesJson: settings?.zonesJson ?? thresholds?.zonesJson ?? null,
   };
 
-  const zones = resolveAthleteZones(effectiveThresholds);
+  const zones = resolveAthleteZones(settings ?? effectiveThresholds);
 
   const defaultBasisForSport = (): "pace" | "power" | "hr" => {
     if (sport === "bike") return "power";
@@ -274,24 +274,16 @@ export function WorkoutStructureBuilder({
     targetMax?: number;
     targetUnit?: StepTargetUnit;
   } => {
-    if (stepType === "recovery") {
+    if (stepType === "recovery" || stepType === "warmup" || stepType === "cooldown") {
       return buildStepTargetFromZone({
         zone: "Z1",
-        basis: sport === "bike" ? "hr" : "pace",
-        sport,
-        zones,
-      });
-    }
-    if (stepType === "warmup" || stepType === "cooldown") {
-      return buildStepTargetFromZone({
-        zone: "Z2",
         basis: defaultBasisForSport(),
         sport,
         zones,
       });
     }
     return buildStepTargetFromZone({
-      zone: "Z4",
+      zone: "Z2",
       basis: defaultBasisForSport(),
       sport,
       zones,
@@ -356,48 +348,46 @@ export function WorkoutStructureBuilder({
 
   const applyPreset = (
     preset:
-      | "run_ef_z2"
-      | "run_3x10_z4"
-      | "run_6x1000_z5"
-      | "run_10x3030_z5"
-      | "bike_ef_z2"
-      | "bike_3x10_z4"
+      | "run_ef_z1"
+      | "run_3x10_z2"
+      | "run_6x1000_z3"
+      | "run_10x3030_z3"
+      | "bike_ef_z1"
+      | "bike_3x10_z3"
   ) => {
     const z1Run = buildStepTargetFromZone({ zone: "Z1", basis: "pace", sport: "run", zones });
     const z2Run = buildStepTargetFromZone({ zone: "Z2", basis: "pace", sport: "run", zones });
-    const z4Run = buildStepTargetFromZone({ zone: "Z4", basis: "pace", sport: "run", zones });
-    const z5Run = buildStepTargetFromZone({ zone: "Z5", basis: "pace", sport: "run", zones });
+    const z3Run = buildStepTargetFromZone({ zone: "Z3", basis: "pace", sport: "run", zones });
     const z1Bike = buildStepTargetFromZone({ zone: "Z1", basis: "power", sport: "bike", zones });
-    const z2Bike = buildStepTargetFromZone({ zone: "Z2", basis: "power", sport: "bike", zones });
-    const z4Bike = buildStepTargetFromZone({ zone: "Z4", basis: "power", sport: "bike", zones });
+    const z3Bike = buildStepTargetFromZone({ zone: "Z3", basis: "power", sport: "bike", zones });
 
-    if (preset === "run_ef_z2") {
-      onSuggestTitle?.(`Endurance Fondamentale 45min (Z2)`);
+    if (preset === "run_ef_z1") {
+      onSuggestTitle?.(`Endurance Fondamentale 45min (Z1 < LT1)`);
       onChange([
         {
           id: uid("ef"),
           type: "active",
-          label: "Endurance Z2",
+          label: "Endurance Z1 (< LT1)",
           durationType: "time",
           durationValue: 2700,
-          ...z2Run,
+          ...z1Run,
         },
       ]);
-    } else if (preset === "run_3x10_z4") {
-      onSuggestTitle?.(`3 × 10min Seuil Z4 (${formatZoneRangeLabel("Z4", "pace", "run", zones)})`);
+    } else if (preset === "run_3x10_z2") {
+      onSuggestTitle?.(`3 × 10min Tempo Z2 (${formatZoneRangeLabel("Z2", "pace", "run", zones)})`);
       onChange([
         {
           id: uid("wu"),
           type: "warmup",
-          label: "Échauffement Z2",
+          label: "Échauffement Z1 (< LT1)",
           durationType: "time",
           durationValue: 900,
-          ...z2Run,
+          ...z1Run,
         },
         {
           id: uid("rep"),
           type: "repeat",
-          label: "Bloc Seuil Z4",
+          label: "Bloc Tempo Z2 (LT1–LT2)",
           repeatCount: 3,
           durationType: "open",
           durationValue: 0,
@@ -406,10 +396,10 @@ export function WorkoutStructureBuilder({
             {
               id: uid("w1"),
               type: "active",
-              label: "Seuil Z4",
+              label: "Tempo / LT2 (Z2)",
               durationType: "time",
               durationValue: 600,
-              ...z4Run,
+              ...z2Run,
             },
             {
               id: uid("r1"),
@@ -430,21 +420,21 @@ export function WorkoutStructureBuilder({
           ...z1Run,
         },
       ]);
-    } else if (preset === "run_6x1000_z5") {
-      onSuggestTitle?.(`6 × 1000m Z5 (${formatZoneRangeLabel("Z5", "pace", "run", zones)})`);
+    } else if (preset === "run_6x1000_z3") {
+      onSuggestTitle?.(`6 × 1000m Z3 (${formatZoneRangeLabel("Z3", "pace", "run", zones)})`);
       onChange([
         {
           id: uid("wu"),
           type: "warmup",
-          label: "Échauffement Z2",
+          label: "Échauffement Z1 (< LT1)",
           durationType: "time",
           durationValue: 1200,
-          ...z2Run,
+          ...z1Run,
         },
         {
           id: uid("rep"),
           type: "repeat",
-          label: "Bloc 1000m Z5",
+          label: "Bloc 1000m Z3 (> LT2)",
           repeatCount: 6,
           durationType: "open",
           durationValue: 0,
@@ -453,10 +443,10 @@ export function WorkoutStructureBuilder({
             {
               id: uid("w1"),
               type: "active",
-              label: "1000m Z5",
+              label: "1000m Z3 (> LT2)",
               durationType: "distance",
               durationValue: 1000,
-              ...z5Run,
+              ...z3Run,
             },
             {
               id: uid("r1"),
@@ -477,21 +467,21 @@ export function WorkoutStructureBuilder({
           ...z1Run,
         },
       ]);
-    } else if (preset === "run_10x3030_z5") {
-      onSuggestTitle?.(`10 × (30s Z5 / 30s Z1)`);
+    } else if (preset === "run_10x3030_z3") {
+      onSuggestTitle?.(`10 × (30s Z3 / 30s Z1)`);
       onChange([
         {
           id: uid("wu"),
           type: "warmup",
-          label: "Échauffement Z2",
+          label: "Échauffement Z1 (< LT1)",
           durationType: "time",
           durationValue: 1200,
-          ...z2Run,
+          ...z1Run,
         },
         {
           id: uid("rep"),
           type: "repeat",
-          label: "VMA 30/30",
+          label: "VO2max 30/30",
           repeatCount: 10,
           durationType: "open",
           durationValue: 0,
@@ -500,10 +490,10 @@ export function WorkoutStructureBuilder({
             {
               id: uid("w1"),
               type: "active",
-              label: "VMA Z5",
+              label: "VO2max Z3 (> LT2)",
               durationType: "time",
               durationValue: 30,
-              ...z5Run,
+              ...z3Run,
             },
             {
               id: uid("r1"),
@@ -524,33 +514,33 @@ export function WorkoutStructureBuilder({
           ...z1Run,
         },
       ]);
-    } else if (preset === "bike_ef_z2") {
-      onSuggestTitle?.(`Sortie Endurance Vélo 1h30 (Z2)`);
+    } else if (preset === "bike_ef_z1") {
+      onSuggestTitle?.(`Sortie Endurance Vélo 1h30 (Z1 < LT1)`);
       onChange([
         {
           id: uid("b-ef"),
           type: "active",
-          label: "Endurance Z2",
+          label: "Endurance Z1 (< LT1)",
           durationType: "time",
           durationValue: 5400,
-          ...z2Bike,
+          ...z1Bike,
         },
       ]);
-    } else if (preset === "bike_3x10_z4") {
-      onSuggestTitle?.(`3 × 10min Seuil Vélo Z4 (${formatZoneRangeLabel("Z4", "power", "bike", zones)})`);
+    } else if (preset === "bike_3x10_z3") {
+      onSuggestTitle?.(`3 × 10min Seuil+ Vélo Z3 (${formatZoneRangeLabel("Z3", "power", "bike", zones)})`);
       onChange([
         {
           id: uid("wu"),
           type: "warmup",
-          label: "Échauffement Z2",
+          label: "Échauffement Z1",
           durationType: "time",
           durationValue: 900,
-          ...z2Bike,
+          ...z1Bike,
         },
         {
           id: uid("rep"),
           type: "repeat",
-          label: "Seuil Z4",
+          label: "Seuil+ Z3 (> LT2)",
           repeatCount: 3,
           durationType: "open",
           durationValue: 0,
@@ -559,10 +549,10 @@ export function WorkoutStructureBuilder({
             {
               id: uid("w1"),
               type: "active",
-              label: "Seuil Z4",
+              label: "Seuil+ Z3 (> LT2)",
               durationType: "time",
               durationValue: 600,
-              ...z4Bike,
+              ...z3Bike,
             },
             {
               id: uid("r1"),
@@ -786,10 +776,10 @@ export function WorkoutStructureBuilder({
           </div>
         </div>
 
-        {/* Ligne 2 : Sélecteur rapide par ZONES Z1..Z5 (profil athlète) + réglage fin */}
+        {/* Ligne 2 : Sélecteur rapide par 3 ZONES (< LT1 / LT1–LT2 / > LT2) + réglage fin */}
         <div className="space-y-2 rounded-lg bg-slate-100/80 px-2.5 py-2 dark:bg-slate-950/60">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Gauge className="h-3.5 w-3.5 shrink-0 text-sky-500" />
+            <Gauge className="h-3.5 w-3.5 shrink-0 text-[#1e3a5f] dark:text-[#86aad0]" />
             <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
               Zone :
             </span>
@@ -815,10 +805,10 @@ export function WorkoutStructureBuilder({
                   className={`rounded-md border px-2 py-0.5 text-[11px] font-bold transition active:scale-95 ${
                     isSelected
                       ? st.solidClass
-                      : `${st.badgeClass} opacity-80 hover:opacity-100`
+                      : `${st.badgeClass} opacity-85 hover:opacity-100`
                   }`}
                 >
-                  {z}
+                  {st.shortLabel}
                 </button>
               );
             })}
@@ -1034,7 +1024,7 @@ export function WorkoutStructureBuilder({
           <button
             type="button"
             onClick={addRepeatBlock}
-            className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-sm hover:bg-amber-600 dark:text-slate-950"
+            className="inline-flex items-center gap-1 rounded-lg bg-[#1e3a5f] px-3 py-1.5 text-[11px] font-semibold text-white shadow-xs hover:bg-[#162c49] dark:bg-[#2a4d75] dark:hover:bg-[#345d8c]"
           >
             <Repeat className="h-3.5 w-3.5" />
             + Bloc répétition (N×)
@@ -1049,59 +1039,59 @@ export function WorkoutStructureBuilder({
         </div>
       </div>
 
-      {/* Modèles rapides calibrés sur les zones du profil */}
+      {/* Modèles rapides calibrés sur les 3 zones du profil */}
       {(sport === "run" || sport === "bike") && (
         <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200/80 pb-2.5 dark:border-slate-800">
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            <Sparkles className="h-3 w-3 text-amber-500" />
-            Modèles (vos zones) :
+            <Sparkles className="h-3 w-3 text-[#1e3a5f] dark:text-[#86aad0]" />
+            Modèles (3 zones) :
           </span>
           {sport === "run" ? (
             <>
               <button
                 type="button"
-                onClick={() => applyPreset("run_ef_z2")}
-                className="rounded-full border border-sky-400/50 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
+                onClick={() => applyPreset("run_ef_z1")}
+                className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
-                EF 45min Z2
+                EF 45min Z1 (&lt; LT1)
               </button>
               <button
                 type="button"
-                onClick={() => applyPreset("run_3x10_z4")}
-                className="rounded-full border border-amber-400/60 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+                onClick={() => applyPreset("run_3x10_z2")}
+                className="rounded-full border border-[#4a6f96]/45 bg-[#4a6f96]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#234160] hover:bg-[#4a6f96]/20 dark:border-[#557fa8]/45 dark:bg-[#557fa8]/20 dark:text-[#b7cfe6]"
               >
-                3 × 10min Seuil Z4
+                3 × 10min Z2 (LT1–LT2)
               </button>
               <button
                 type="button"
-                onClick={() => applyPreset("run_6x1000_z5")}
-                className="rounded-full border border-rose-400/50 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-500/20 dark:text-rose-300"
+                onClick={() => applyPreset("run_6x1000_z3")}
+                className="rounded-full border border-[#1b365d]/45 bg-[#1b365d]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#142947] hover:bg-[#1b365d]/20 dark:border-[#6290bf]/45 dark:bg-[#2d5b8f]/30 dark:text-[#d5e5f5]"
               >
-                6 × 1000m Z5
+                6 × 1000m Z3 (&gt; LT2)
               </button>
               <button
                 type="button"
-                onClick={() => applyPreset("run_10x3030_z5")}
-                className="rounded-full border border-rose-400/50 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-500/20 dark:text-rose-300"
+                onClick={() => applyPreset("run_10x3030_z3")}
+                className="rounded-full border border-[#1b365d]/45 bg-[#1b365d]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#142947] hover:bg-[#1b365d]/20 dark:border-[#6290bf]/45 dark:bg-[#2d5b8f]/30 dark:text-[#d5e5f5]"
               >
-                10 × 30s/30s Z5
+                10 × 30s/30s Z3
               </button>
             </>
           ) : (
             <>
               <button
                 type="button"
-                onClick={() => applyPreset("bike_ef_z2")}
-                className="rounded-full border border-sky-400/50 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
+                onClick={() => applyPreset("bike_ef_z1")}
+                className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
-                Endurance 1h30 Z2
+                Endurance 1h30 Z1 (&lt; LT1)
               </button>
               <button
                 type="button"
-                onClick={() => applyPreset("bike_3x10_z4")}
-                className="rounded-full border border-amber-400/60 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-500/20 dark:text-amber-300"
+                onClick={() => applyPreset("bike_3x10_z3")}
+                className="rounded-full border border-[#1b365d]/45 bg-[#1b365d]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#142947] hover:bg-[#1b365d]/20 dark:border-[#6290bf]/45 dark:bg-[#2d5b8f]/30 dark:text-[#d5e5f5]"
               >
-                3 × 10min Seuil Z4
+                3 × 10min Seuil+ Z3 (&gt; LT2)
               </button>
             </>
           )}
@@ -1112,8 +1102,8 @@ export function WorkoutStructureBuilder({
       {steps.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 py-6 text-center text-xs text-slate-500 dark:border-slate-700">
           Aucun bloc ajouté. Cliquez sur{" "}
-          <strong className="text-amber-600 dark:text-amber-400">+ Bloc répétition (N×)</strong> ou
-          choisissez un modèle calibré sur vos zones ci-dessus.
+          <strong className="text-[#1e3a5f] dark:text-[#a8c3df]">+ Bloc répétition (N×)</strong> ou
+          choisissez un modèle calibré sur vos 3 zones ci-dessus.
         </div>
       ) : (
         <div className="space-y-3">
@@ -1126,20 +1116,20 @@ export function WorkoutStructureBuilder({
                 key={step.id}
                 className={`rounded-xl border p-3 shadow-xs ${
                   step.type === "repeat"
-                    ? "border-amber-400/70 bg-amber-50/30 dark:border-amber-700/60 dark:bg-amber-950/15"
-                    : `border-l-4 ${zoneStyle?.borderLeftClass ?? "border-l-sky-500"} border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900`
+                    ? "border-[#1e3a5f]/35 bg-[#1e3a5f]/[0.03] dark:border-[#6290bf]/40 dark:bg-[#2a4d75]/12"
+                    : `border-l-4 ${zoneStyle?.borderLeftClass ?? "border-l-[#1e3a5f]"} border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900`
                 }`}
               >
                 {step.type === "repeat" ? (
                   <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300/50 pb-2.5 dark:border-amber-800/50">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 dark:border-slate-800">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2 py-1 text-xs font-bold text-white dark:text-slate-950">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#1e3a5f] px-2 py-1 text-xs font-bold text-white dark:bg-[#2a4d75]">
                           <Repeat className="h-3.5 w-3.5" />
                           Répéter
                         </span>
 
-                        <div className="flex items-center rounded-lg border border-amber-400 bg-white dark:border-amber-700 dark:bg-slate-900">
+                        <div className="flex items-center rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900">
                           <button
                             type="button"
                             onClick={() =>
@@ -1161,7 +1151,7 @@ export function WorkoutStructureBuilder({
                                 repeatCount: Math.max(2, Number(e.target.value) || 2),
                               })
                             }
-                            className="w-11 bg-transparent text-center text-xs font-extrabold text-amber-700 focus:outline-none dark:text-amber-300"
+                            className="w-11 bg-transparent text-center font-mono text-xs font-extrabold text-[#1e3a5f] focus:outline-none dark:text-[#a8c3df]"
                           />
                           <button
                             type="button"
@@ -1180,7 +1170,7 @@ export function WorkoutStructureBuilder({
                           fois
                         </span>
 
-                        <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-amber-800 ring-1 ring-amber-300 dark:bg-slate-900 dark:text-amber-300 dark:ring-amber-800">
+                        <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-[#1e3a5f] ring-1 ring-slate-200 dark:bg-slate-900 dark:text-[#a8c3df] dark:ring-slate-700">
                           {formatRepeatFormula(step)}
                         </span>
                       </div>
@@ -1215,7 +1205,7 @@ export function WorkoutStructureBuilder({
                       </div>
                     </div>
 
-                    <div className="ml-3 space-y-2.5 border-l-2 border-amber-400 pl-3 sm:ml-5 sm:pl-4 dark:border-amber-600">
+                    <div className="ml-3 space-y-2.5 border-l-2 border-[#1e3a5f]/40 pl-3 sm:ml-5 sm:pl-4 dark:border-[#6290bf]/50">
                       {(step.steps ?? []).map((sub, subIdx) => {
                         const subZone = inferStepZone(sub, sport, zones);
                         const subStyle = ZONE_STYLES[subZone];
@@ -1229,7 +1219,7 @@ export function WorkoutStructureBuilder({
                                 <span
                                   className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${subStyle.badgeClass}`}
                                 >
-                                  {subZone}
+                                  {subStyle.shortLabel}
                                 </span>
                                 <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
                                   Étape {subIdx + 1} • {formatStepInlineSummary(sub)}
@@ -1376,7 +1366,7 @@ export function WorkoutStructureBuilder({
                         className="h-2 w-2 rounded-full"
                         style={{ backgroundColor: z.color }}
                       />
-                      {z.zone} : {Math.round(z.minutes)} min ({z.percent}%)
+                      {z.shortLabel} : {Math.round(z.minutes)} min ({z.percent}%)
                     </span>
                   ))}
               </div>

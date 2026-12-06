@@ -15,7 +15,7 @@ import type {
 } from "@/lib/types";
 import type { AnalyticsSummary } from "@/lib/analytics";
 import type { PersonalRecordsSummary } from "@/lib/records";
-import { addDaysISO, getMondayOfWeek } from "@/lib/date-utils";
+import { addDaysISO, formatPace, getMondayOfWeek } from "@/lib/date-utils";
 import {
   DesktopSidebar,
   MobileBottomNav,
@@ -27,9 +27,8 @@ import { ImportDropzone } from "./ImportDropzone";
 import { WeeklyCalendar } from "./WeeklyCalendar";
 import { VolumeStackedChart } from "./VolumeStackedChart";
 import { DataAnalysisView } from "./DataAnalysisView";
-import { GeminiChatView } from "./GeminiChatView";
+import { AiBriefingExportView } from "./AiBriefingExportView";
 import { RacePlanView } from "./RacePlanView";
-import { GearView } from "./GearView";
 import { WorkoutDetailModal } from "./WorkoutDetailModal";
 import { WorkoutFormModal, type ExerciseLibraryItem } from "./WorkoutFormModal";
 import { SettingsModal } from "./SettingsModal";
@@ -156,7 +155,7 @@ export function DashboardClient({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 transition-colors md:flex dark:bg-[#2b2e35]">
+    <div className="min-h-screen bg-[#f2f3f5] transition-colors md:flex dark:bg-[#181a1f]">
       <DesktopSidebar {...navProps} />
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
@@ -167,34 +166,34 @@ export function DashboardClient({
           showImport={showImport}
         />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] print:p-0 sm:px-5 md:px-6 md:py-6 md:pb-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] print:p-0 sm:px-5 md:px-6 md:py-5 md:pb-8">
           {showImport && <ImportDropzone onClose={() => setShowImport(false)} />}
 
           {/* Sous-onglets mobile pour Prépa (Plans/Course) et Suivi (Analyse/Volume) */}
           <MobileSubTabBar activeTab={activeTab} onTabChange={handleTabChange} />
 
-          {/* Barre de navigation hebdomadaire (affichée sur Planning et Volume) */}
+          {/* Barre de navigation hebdomadaire (façon Nolio) */}
           {(activeTab === "calendar" || activeTab === "volume") && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm transition-colors print:hidden sm:px-4 sm:py-3 dark:border-slate-800 dark:bg-slate-900/90">
-              <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-start">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-xs transition-colors print:hidden sm:px-4 sm:py-2.5 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex w-full items-center justify-between gap-1.5 sm:w-auto sm:justify-start">
                 <Link
                   href={buildWeekHref(prevMonday)}
                   onClick={(e) => handleLinkClick(e, prevMonday)}
-                  className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation select-none items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-700 transition active:scale-95 hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-200 dark:hover:text-white"
+                  className="inline-flex min-h-[38px] min-w-[38px] touch-manipulation select-none items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-slate-600 transition active:scale-95 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-300 dark:hover:text-white"
                   aria-label="Semaine précédente"
                 >
-                  <ChevronLeft className="h-5 w-5" />
+                  <ChevronLeft className="h-4 w-4" />
                 </Link>
 
                 <Link
                   href={buildWeekHref(currentMonday)}
                   onClick={(e) => handleLinkClick(e, currentMonday)}
-                  className="inline-flex min-h-[44px] flex-1 touch-manipulation select-none items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-medium text-slate-700 transition active:scale-95 hover:border-sky-500/50 hover:text-sky-600 sm:flex-initial dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-200 dark:hover:text-sky-300"
+                  className="inline-flex min-h-[38px] flex-1 touch-manipulation select-none items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 transition active:scale-95 hover:border-[#1e3a5f]/40 hover:text-[#1e3a5f] sm:flex-initial dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-200 dark:hover:text-[#a8c3df]"
                 >
                   {isPending ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-sky-500 dark:text-sky-400" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#1e3a5f] dark:text-[#86aad0]" />
                   ) : (
-                    <CalendarCheck className="h-4 w-4 text-sky-500 dark:text-sky-400" />
+                    <CalendarCheck className="h-3.5 w-3.5 text-[#1e3a5f] dark:text-[#86aad0]" />
                   )}
                   <span>Aujourd&apos;hui</span>
                 </Link>
@@ -202,30 +201,42 @@ export function DashboardClient({
                 <Link
                   href={buildWeekHref(nextMonday)}
                   onClick={(e) => handleLinkClick(e, nextMonday)}
-                  className="inline-flex min-h-[44px] min-w-[44px] touch-manipulation select-none items-center justify-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-slate-700 transition active:scale-95 hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-200 dark:hover:text-white"
+                  className="inline-flex min-h-[38px] min-w-[38px] touch-manipulation select-none items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-slate-600 transition active:scale-95 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-300 dark:hover:text-white"
                   aria-label="Semaine suivante"
                 >
-                  <ChevronRight className="h-5 w-5" />
+                  <ChevronRight className="h-4 w-4" />
                 </Link>
               </div>
 
               <div className="flex w-full items-center justify-between text-xs sm:w-auto sm:gap-4 sm:text-sm">
-                <span className="font-semibold text-slate-900 dark:text-white">
+                <span className="font-semibold text-slate-800 dark:text-slate-100">
                   Sem. du{" "}
-                  <span className="text-sky-600 dark:text-sky-400">{formatShortFr(mondayStr)}</span>{" "}
+                  <span className="text-[#1e3a5f] dark:text-[#a8c3df]">{formatShortFr(mondayStr)}</span>{" "}
                   au{" "}
-                  <span className="text-sky-600 dark:text-sky-400">{formatShortFr(sundayStr)}</span>
-                  <span className="ml-1 text-xs font-normal text-slate-500 dark:text-slate-400">
+                  <span className="text-[#1e3a5f] dark:text-[#a8c3df]">{formatShortFr(sundayStr)}</span>
+                  <span className="ml-1 text-xs font-normal text-slate-400 dark:text-slate-500">
                     ({mondayStr.slice(0, 4)})
                   </span>
                 </span>
 
-                <span className="text-[11px] text-slate-500 sm:text-xs dark:text-slate-400">
-                  FTP{" "}
-                  <strong className="text-slate-800 dark:text-slate-200">{settings.ftpWatts}W</strong>{" "}
-                  • LTHR{" "}
-                  <strong className="text-slate-800 dark:text-slate-200">{settings.lthrBpm}</strong>
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowSettings(true)}
+                  title="Modifier mes seuils LT1/LT2 & 3 zones"
+                  className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-500 transition hover:border-[#1e3a5f]/40 hover:text-slate-800 sm:inline-flex dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400 dark:hover:text-slate-200"
+                >
+                  <span>
+                    LT2 <strong className="font-mono text-slate-800 dark:text-slate-200">{formatPace(settings.thresholdPaceSecPerKm)}</strong>
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-700">•</span>
+                  <span>
+                    FCmax <strong className="font-mono text-slate-800 dark:text-slate-200">{settings.maxHrBpm}</strong>
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-700">•</span>
+                  <span>
+                    FTP <strong className="font-mono text-slate-800 dark:text-slate-200">{settings.ftpWatts}W</strong>
+                  </span>
+                </button>
               </div>
             </div>
           )}
@@ -280,9 +291,7 @@ export function DashboardClient({
               />
             )}
 
-            {activeTab === "gear" && <GearView />}
-
-            {activeTab === "coach" && <GeminiChatView analytics={analytics} settings={settings} />}
+            {activeTab === "coach" && <AiBriefingExportView mondayStr={mondayStr} />}
           </div>
         </main>
       </div>

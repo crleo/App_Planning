@@ -21,7 +21,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   BookOpen,
-  Bot,
+  FileText,
   ArrowRight,
   Layers,
   Trophy,
@@ -125,27 +125,27 @@ export function DataAnalysisView({
 
   return (
     <div className="space-y-5">
-      {/* 1. Accès rapide au Coach IA (onglet dédié) */}
+      {/* 1. Accès rapide à l'Export Markdown pour IA externe */}
       {onOpenCoach && (
         <button
           type="button"
           onClick={onOpenCoach}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/5 px-4 py-3 text-left transition hover:border-sky-500/60 hover:bg-sky-500/10"
+          className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left shadow-xs transition hover:border-[#1e3a5f]/50 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-[#86aad0]/40"
         >
           <span className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400">
-              <Bot className="h-5 w-5" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1e3a5f]/10 text-[#1e3a5f] dark:bg-[#2a4d75]/35 dark:text-[#a8c3df]">
+              <FileText className="h-4 w-4" />
             </span>
             <span>
               <span className="block text-sm font-semibold text-slate-900 dark:text-white">
-                Une question sur ces données ?
+                Exporter la semaine en Markdown (IA externe)
               </span>
               <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                Discutez avec le coach IA Gemini et choisissez le modèle dans l&apos;onglet Coach IA
+                Générez un résumé complet (.md) de vos séances, 3 zones et PMC à coller dans ChatGPT, Claude ou Gemini
               </span>
             </span>
           </span>
-          <ArrowRight className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+          <ArrowRight className="h-4 w-4 shrink-0 text-[#1e3a5f] dark:text-[#86aad0]" />
         </button>
       )}
 
@@ -224,52 +224,53 @@ export function DataAnalysisView({
                 data={analytics.pmcSeries}
                 margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#313642" : "#e2e6ec"} />
                 <XAxis
                   dataKey="shortDate"
-                  tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                  tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
                   minTickGap={22}
                 />
-                <YAxis tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }} />
+                <YAxis tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: isDark ? "#353942" : "#ffffff",
-                    borderColor: isDark ? "#5f6675" : "#cbd5e1",
-                    color: isDark ? "#f6f8fb" : "#0f172a",
-                    borderRadius: "0.75rem",
+                    backgroundColor: isDark ? "#22262e" : "#ffffff",
+                    borderColor: isDark ? "#424959" : "#dce0e6",
+                    color: isDark ? "#f2f4f8" : "#171a21",
+                    borderRadius: "0.5rem",
                     fontSize: "11px",
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: "11px" }} />
-                <ReferenceLine y={0} stroke={isDark ? "#7c8496" : "#94a3b8"} strokeDasharray="3 3" />
+                <ReferenceLine y={0} stroke={isDark ? "#5f687a" : "#94a3b8"} strokeDasharray="3 3" />
                 <Bar
                   dataKey="tss"
                   name="Charge jour"
-                  fill={isDark ? "#5f6675" : "#cbd5e1"}
+                  fill={isDark ? "#3a404d" : "#d3d8e0"}
                   radius={[2, 2, 0, 0]}
                 />
                 <Line
                   type="monotone"
                   dataKey="ctl"
                   name="Condition (CTL)"
-                  stroke="#0ea5e9"
-                  strokeWidth={2}
+                  stroke={isDark ? "#86aad0" : "#1e3a5f"}
+                  strokeWidth={2.2}
                   dot={false}
                 />
                 <Line
                   type="monotone"
                   dataKey="atl"
                   name="Fatigue (ATL)"
-                  stroke="#f43f5e"
-                  strokeWidth={2}
+                  stroke={isDark ? "#b8c0cd" : "#64748b"}
+                  strokeWidth={1.9}
                   dot={false}
                 />
                 <Line
                   type="monotone"
                   dataKey="tsb"
                   name="Fraîcheur (TSB)"
-                  stroke="#10b981"
-                  strokeWidth={2}
+                  stroke={isDark ? "#5a86b3" : "#4a6f96"}
+                  strokeWidth={1.8}
+                  strokeDasharray="4 3"
                   dot={false}
                 />
               </ComposedChart>
@@ -344,7 +345,7 @@ export function DataAnalysisView({
         </div>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Diagramme en barres Z1 -> Z5 */}
+          {/* Diagramme en barres 3 zones (< LT1, LT1–LT2, > LT2) */}
           <div className="h-56 w-full min-w-0 lg:col-span-7">
             {mounted && (
               <ResponsiveContainer width="100%" height="100%">
@@ -352,22 +353,22 @@ export function DataAnalysisView({
                   data={activeZones.zones}
                   margin={{ top: 8, right: 12, left: -18, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#313642" : "#e2e6ec"} />
                   <XAxis
                     dataKey="shortLabel"
-                    tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                    tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 11 }}
                   />
                   <YAxis
                     unit="%"
                     domain={[0, 100]}
-                    tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                    tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: isDark ? "#353942" : "#ffffff",
-                      borderColor: isDark ? "#5f6675" : "#cbd5e1",
-                      color: isDark ? "#f6f8fb" : "#0f172a",
-                      borderRadius: "0.75rem",
+                      backgroundColor: isDark ? "#22262e" : "#ffffff",
+                      borderColor: isDark ? "#424959" : "#dce0e6",
+                      color: isDark ? "#f2f4f8" : "#171a21",
+                      borderRadius: "0.5rem",
                       fontSize: "11px",
                     }}
                     formatter={(value, _name, item) => {
@@ -390,10 +391,10 @@ export function DataAnalysisView({
                   <Bar
                     dataKey={zoneMetric === "load" ? "loadPercent" : "timePercent"}
                     radius={[6, 6, 0, 0]}
-                    maxBarSize={48}
+                    maxBarSize={72}
                   >
                     {activeZones.zones.map((z) => (
-                      <Cell key={z.zone} fill={z.color} />
+                      <Cell key={z.zone} fill={isDark ? z.darkColor : z.color} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -423,7 +424,7 @@ export function DataAnalysisView({
             {/* Barre 3 zones physiologiques (Seiler) */}
             <div className="space-y-2 border-t border-slate-200/80 pt-3 dark:border-slate-800">
               <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                <span>Répartition 3 zones ({zoneMetric === "load" ? "Charge" : "Temps"})</span>
+                <span>Modèle 3 zones ({zoneMetric === "load" ? "Charge" : "Temps"})</span>
                 {activeZones.polarizationIndex !== null && (
                   <span className="font-mono text-[10px]">
                     Indice PI :{" "}
@@ -438,44 +439,47 @@ export function DataAnalysisView({
                 <div
                   style={{
                     width: `${zoneMetric === "load" ? activeZones.lowLoadPct : activeZones.lowPct}%`,
+                    backgroundColor: isDark ? ZONE_STYLES.Z1.darkHex : ZONE_STYLES.Z1.hex,
                   }}
-                  className="bg-sky-500 transition-all"
-                  title="Basse intensité (Z1–Z2)"
+                  className="transition-all"
+                  title="Z1 (< LT1) — Endurance"
                 />
                 <div
                   style={{
                     width: `${zoneMetric === "load" ? activeZones.moderateLoadPct : activeZones.moderatePct}%`,
+                    backgroundColor: isDark ? ZONE_STYLES.Z2.darkHex : ZONE_STYLES.Z2.hex,
                   }}
-                  className="bg-emerald-500 transition-all"
-                  title="Modérée / Tempo (Z3)"
+                  className="transition-all"
+                  title="Z2 (LT1–LT2) — Modérée / Tempo"
                 />
                 <div
                   style={{
                     width: `${zoneMetric === "load" ? activeZones.highLoadPct : activeZones.highPct}%`,
+                    backgroundColor: isDark ? ZONE_STYLES.Z3.darkHex : ZONE_STYLES.Z3.hex,
                   }}
-                  className="bg-rose-500 transition-all"
-                  title="Haute intensité (Z4–Z5)"
+                  className="transition-all"
+                  title="Z3 (> LT2) — Haute intensité"
                 />
               </div>
 
               <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
                 <div className="rounded-lg bg-white/80 px-2 py-1.5 dark:bg-slate-900/70">
-                  <div className="font-bold text-sky-600 dark:text-sky-400">
+                  <div className="font-mono font-bold text-slate-700 dark:text-slate-200">
                     {zoneMetric === "load" ? activeZones.lowLoadPct : activeZones.lowPct}%
                   </div>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Basse (Z1–Z2)</div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Z1 (&lt; LT1)</div>
                 </div>
                 <div className="rounded-lg bg-white/80 px-2 py-1.5 dark:bg-slate-900/70">
-                  <div className="font-bold text-emerald-600 dark:text-emerald-400">
+                  <div className="font-mono font-bold text-[#2c4f73] dark:text-[#9ec0e0]">
                     {zoneMetric === "load" ? activeZones.moderateLoadPct : activeZones.moderatePct}%
                   </div>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Modérée (Z3)</div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Z2 (LT1–LT2)</div>
                 </div>
                 <div className="rounded-lg bg-white/80 px-2 py-1.5 dark:bg-slate-900/70">
-                  <div className="font-bold text-rose-600 dark:text-rose-400">
+                  <div className="font-mono font-bold text-[#1b365d] dark:text-[#d5e5f5]">
                     {zoneMetric === "load" ? activeZones.highLoadPct : activeZones.highPct}%
                   </div>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Haute (Z4–Z5)</div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400">Z3 (&gt; LT2)</div>
                 </div>
               </div>
             </div>
@@ -483,17 +487,17 @@ export function DataAnalysisView({
         </div>
       </section>
 
-      {/* 3c. Distribution des zones d'entraînement sur les 4 dernières semaines (semaine par semaine) */}
+      {/* 3c. Distribution des 3 zones sur les 4 dernières semaines (semaine par semaine) */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-2.5">
-            <Layers className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+            <Layers className="mt-0.5 h-4 w-4 shrink-0 text-[#1e3a5f] dark:text-[#86aad0]" />
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Distribution des zones sur les 4 dernières semaines
+                Distribution des 3 zones sur les 4 dernières semaines
               </h3>
               <p className="text-[10px] text-slate-400">
-                Évolution hebdomadaire Z1 → Z5 basée sur les zones personnalisées de votre profil
+                Évolution hebdomadaire Z1 (&lt; LT1) / Z2 (LT1–LT2) / Z3 (&gt; LT2) calibrée sur vos seuils
               </p>
             </div>
           </div>
@@ -512,7 +516,7 @@ export function DataAnalysisView({
                 onClick={() => setWeekly4wMode(opt.id)}
                 className={`rounded-lg px-2.5 py-1 font-medium transition ${
                   weekly4wMode === opt.id
-                    ? "bg-sky-500 text-white shadow-sm"
+                    ? "bg-[#1e3a5f] text-white shadow-xs dark:bg-[#2a4d75]"
                     : "text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
                 }`}
               >
@@ -529,22 +533,22 @@ export function DataAnalysisView({
                 data={weeklyZoneHistory4w}
                 margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#313642" : "#e2e6ec"} />
                 <XAxis
                   dataKey="weekLabel"
-                  tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                  tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
                 />
                 <YAxis
                   unit={weekly4wMode === "pct" ? "%" : ""}
                   domain={weekly4wMode === "pct" ? [0, 100] : undefined}
-                  tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                  tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: isDark ? "#353942" : "#ffffff",
-                    borderColor: isDark ? "#5f6675" : "#cbd5e1",
-                    color: isDark ? "#f6f8fb" : "#0f172a",
-                    borderRadius: "0.75rem",
+                    backgroundColor: isDark ? "#22262e" : "#ffffff",
+                    borderColor: isDark ? "#424959" : "#dce0e6",
+                    color: isDark ? "#f2f4f8" : "#171a21",
+                    borderRadius: "0.5rem",
                     fontSize: "11px",
                   }}
                   formatter={(val, name) => [
@@ -559,33 +563,21 @@ export function DataAnalysisView({
                 <Legend wrapperStyle={{ fontSize: "11px" }} />
                 <Bar
                   dataKey={weekly4wMode === "pct" ? "z1Pct" : weekly4wMode === "min" ? "z1Min" : "z1Tss"}
-                  name="Z1 Récup"
+                  name="Z1 (< LT1)"
                   stackId="z4w"
-                  fill={ZONE_STYLES.Z1.hex}
+                  fill={isDark ? ZONE_STYLES.Z1.darkHex : ZONE_STYLES.Z1.hex}
                 />
                 <Bar
                   dataKey={weekly4wMode === "pct" ? "z2Pct" : weekly4wMode === "min" ? "z2Min" : "z2Tss"}
-                  name="Z2 Endur."
+                  name="Z2 (LT1–LT2)"
                   stackId="z4w"
-                  fill={ZONE_STYLES.Z2.hex}
+                  fill={isDark ? ZONE_STYLES.Z2.darkHex : ZONE_STYLES.Z2.hex}
                 />
                 <Bar
                   dataKey={weekly4wMode === "pct" ? "z3Pct" : weekly4wMode === "min" ? "z3Min" : "z3Tss"}
-                  name="Z3 Tempo"
+                  name="Z3 (> LT2)"
                   stackId="z4w"
-                  fill={ZONE_STYLES.Z3.hex}
-                />
-                <Bar
-                  dataKey={weekly4wMode === "pct" ? "z4Pct" : weekly4wMode === "min" ? "z4Min" : "z4Tss"}
-                  name="Z4 Seuil"
-                  stackId="z4w"
-                  fill={ZONE_STYLES.Z4.hex}
-                />
-                <Bar
-                  dataKey={weekly4wMode === "pct" ? "z5Pct" : weekly4wMode === "min" ? "z5Min" : "z5Tss"}
-                  name="Z5 VO2max"
-                  stackId="z4w"
-                  fill={ZONE_STYLES.Z5.hex}
+                  fill={isDark ? ZONE_STYLES.Z3.darkHex : ZONE_STYLES.Z3.hex}
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>
@@ -593,18 +585,16 @@ export function DataAnalysisView({
           )}
         </div>
 
-        {/* Tableau synthétique 4 semaines */}
+        {/* Tableau synthétique 4 semaines (3 zones) */}
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-[11px]">
             <thead className="border-b border-slate-200 text-[10px] text-slate-400 dark:border-slate-800">
               <tr>
                 <th className="py-1.5 pr-2">Semaine</th>
                 <th className="py-1.5 px-2">Total</th>
-                <th className="py-1.5 px-2 text-slate-500">Z1</th>
-                <th className="py-1.5 px-2 text-sky-500">Z2</th>
-                <th className="py-1.5 px-2 text-emerald-500">Z3</th>
-                <th className="py-1.5 px-2 text-amber-500">Z4</th>
-                <th className="py-1.5 pl-2 text-rose-500">Z5</th>
+                <th className="py-1.5 px-2 text-slate-500">Z1 (&lt; LT1)</th>
+                <th className="py-1.5 px-2 text-[#2c4f73] dark:text-[#9ec0e0]">Z2 (LT1–LT2)</th>
+                <th className="py-1.5 pl-2 text-[#1b365d] dark:text-[#d5e5f5]">Z3 (&gt; LT2)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
@@ -616,18 +606,14 @@ export function DataAnalysisView({
                   <td className="py-1.5 px-2 text-slate-600 dark:text-slate-300">
                     {formatMinutesCompact(wk.totalMinutes)} • {wk.totalTss} TSS
                   </td>
-                  <td className="py-1.5 px-2 font-mono">{wk.z1Min}m ({wk.z1Pct}%)</td>
-                  <td className="py-1.5 px-2 font-mono font-semibold text-sky-600 dark:text-sky-400">
+                  <td className="py-1.5 px-2 font-mono text-slate-700 dark:text-slate-300">
+                    {wk.z1Min}m ({wk.z1Pct}%)
+                  </td>
+                  <td className="py-1.5 px-2 font-mono font-semibold text-[#2c4f73] dark:text-[#9ec0e0]">
                     {wk.z2Min}m ({wk.z2Pct}%)
                   </td>
-                  <td className="py-1.5 px-2 font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                  <td className="py-1.5 pl-2 font-mono font-semibold text-[#1b365d] dark:text-[#d5e5f5]">
                     {wk.z3Min}m ({wk.z3Pct}%)
-                  </td>
-                  <td className="py-1.5 px-2 font-mono font-semibold text-amber-600 dark:text-amber-400">
-                    {wk.z4Min}m ({wk.z4Pct}%)
-                  </td>
-                  <td className="py-1.5 pl-2 font-mono font-semibold text-rose-600 dark:text-rose-400">
-                    {wk.z5Min}m ({wk.z5Pct}%)
                   </td>
                 </tr>
               ))}
@@ -921,8 +907,8 @@ export function DataAnalysisView({
         {recentWellnessAsc.length === 0 ? (
           <p className="rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-slate-700">
             Aucun check-in de récupération enregistré pour l&apos;instant. Remplissez la barre « Check-in
-            récupération » en haut de l&apos;onglet Planning (10 secondes par matin) pour suivre vos
-            tendances et nourrir le Coach IA.
+            récupération » en haut du Calendrier (10 secondes par matin) pour suivre vos tendances et
+            enrichir l&apos;export Markdown IA.
           </p>
         ) : (
           <div className="space-y-4">
@@ -933,27 +919,27 @@ export function DataAnalysisView({
                     data={recentWellnessAsc}
                     margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#313642" : "#e2e6ec"} />
                     <XAxis
                       dataKey="shortDate"
-                      tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                      tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
                     />
                     <YAxis
                       yAxisId="left"
-                      tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                      tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
                     />
                     <YAxis
                       yAxisId="right"
                       orientation="right"
                       domain={[0, 12]}
-                      tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                      tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: isDark ? "#353942" : "#ffffff",
-                        borderColor: isDark ? "#5f6675" : "#cbd5e1",
-                        color: isDark ? "#f6f8fb" : "#0f172a",
-                        borderRadius: "0.75rem",
+                        backgroundColor: isDark ? "#22262e" : "#ffffff",
+                        borderColor: isDark ? "#424959" : "#dce0e6",
+                        color: isDark ? "#f2f4f8" : "#171a21",
+                        borderRadius: "0.5rem",
                         fontSize: "11px",
                       }}
                     />
@@ -962,7 +948,7 @@ export function DataAnalysisView({
                       yAxisId="right"
                       dataKey="sleepHours"
                       name="Sommeil (h)"
-                      fill="#6366f1"
+                      fill={isDark ? "#3e4756" : "#cbd5e1"}
                       radius={[4, 4, 0, 0]}
                       maxBarSize={24}
                     />
@@ -971,7 +957,7 @@ export function DataAnalysisView({
                       type="monotone"
                       dataKey="restingHr"
                       name="FC repos (bpm)"
-                      stroke="#f43f5e"
+                      stroke={isDark ? "#86aad0" : "#1e3a5f"}
                       strokeWidth={2}
                       connectNulls
                     />
@@ -980,7 +966,7 @@ export function DataAnalysisView({
                       type="monotone"
                       dataKey="hrvMs"
                       name="HRV (ms)"
-                      stroke="#10b981"
+                      stroke={isDark ? "#b8c7d9" : "#4a6f96"}
                       strokeWidth={2}
                       connectNulls
                     />

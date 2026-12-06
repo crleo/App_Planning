@@ -46,6 +46,8 @@ export const userSettings = sqliteTable("user_settings", {
     .notNull(),
   swimCssSecPer100m: integer("swim_css_sec_per_100m").default(105).notNull(),
   weightKg: real("weight_kg").default(70).notNull(),
+  recentRaceDistanceM: integer("recent_race_distance_m"),
+  recentRaceTimeSec: integer("recent_race_time_sec"),
   zonesJson: text("zones_json", { mode: "json" }).$type<AthleteZonesConfig>(),
 });
 
@@ -164,23 +166,6 @@ export const racePlans = sqliteTable("race_plans", {
   createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
 });
 
-export type GearCategory = "running_shoes" | "bike" | "wetsuit" | "other";
-export type GearStatus = "active" | "retired";
-
-export const gear = sqliteTable("gear", {
-  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
-  name: text("name").notNull(),
-  category: text("category").$type<GearCategory>().default("running_shoes").notNull(),
-  brand: text("brand"),
-  distanceKm: real("distance_km").default(0).notNull(),
-  maxDistanceKm: real("max_distance_km"),
-  status: text("status").$type<GearStatus>().default("active").notNull(),
-  purchaseDate: text("purchase_date"),
-  retiredAt: text("retired_at"),
-  notes: text("notes"),
-  createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
-});
-
 export type AiProviderId =
   | "groq"
   | "openrouter"
@@ -268,7 +253,6 @@ export type UserSettingsRow = typeof userSettings.$inferSelect;
 export type TrainingPlanRow = typeof trainingPlans.$inferSelect;
 export type PlanWorkoutRow = typeof planWorkouts.$inferSelect;
 export type RacePlanRow = typeof racePlans.$inferSelect;
-export type GearRow = typeof gear.$inferSelect;
 export type AiSettingsRow = typeof aiSettings.$inferSelect;
 export type AiConversationRow = typeof aiConversations.$inferSelect;
 export type AiMessageRow = typeof aiMessages.$inferSelect;

@@ -4,11 +4,11 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "PlanSport — Entraînement & Planification Endurance",
     short_name: "PlanSport",
-    description: "Suivi physiologique, planification structurée et synchronisation Coros locale.",
+    description: "Suivi physiologique 3 zones, planification structurée et export IA local.",
     start_url: "/",
     display: "standalone",
-    background_color: "#2b2e35",
-    theme_color: "#2b2e35",
+    background_color: "#181a1f",
+    theme_color: "#1e3a5f",
     orientation: "any",
     icons: [
       {

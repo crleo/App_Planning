@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "PlanSport | Suivi & Planification Endurance",
-  description: "Plateforme locale de planification structurée et d'analyse physiologique Coros",
+  description: "Plateforme locale de planification structurée et d'analyse physiologique",
   icons: {
     icon: [
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -20,8 +20,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#2b2e35" },
+    { media: "(prefers-color-scheme: light)", color: "#f2f3f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#181a1f" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -32,7 +32,7 @@ const themeInitScript = `
 (function() {
   try {
     var saved = localStorage.getItem('plansport-theme') || localStorage.getItem('veloxlog-theme');
-    var isDark = saved ? saved === 'dark' : true;
+    var isDark = saved ? saved === 'dark' : false;
     var root = document.documentElement;
     if (isDark) {
       root.classList.add('dark');
@@ -51,11 +51,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className="dark" suppressHydrationWarning>
+    <html lang="fr" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased transition-colors duration-200 selection:bg-sky-500/30 dark:bg-[#2b2e35] dark:text-slate-100">
+      <body className="min-h-screen bg-[#f2f3f5] text-slate-900 antialiased transition-colors duration-200 selection:bg-[#1e3a5f]/20 dark:bg-[#181a1f] dark:text-slate-100 dark:selection:bg-[#86aad0]/25">
         {children}
       </body>
     </html>

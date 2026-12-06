@@ -698,23 +698,23 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
                       >
                         <defs>
                           <linearGradient id="raceEleGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#0ea5e9" stopOpacity={0.35} />
-                            <stop offset="95%" stopColor="#0ea5e9" stopOpacity={0.03} />
+                            <stop offset="5%" stopColor={isDark ? "#7fa3c9" : "#1e3a5f"} stopOpacity={0.32} />
+                            <stop offset="95%" stopColor={isDark ? "#7fa3c9" : "#1e3a5f"} stopOpacity={0.03} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid
                           strokeDasharray="3 3"
-                          stroke={isDark ? "#494f5c" : "#e2e8f0"}
+                          stroke={isDark ? "#313642" : "#e2e6ec"}
                         />
                         <XAxis
                           dataKey="km"
                           tickFormatter={(v) => `${v}km`}
-                          tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                          tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
                           minTickGap={24}
                         />
                         <YAxis
                           domain={["dataMin - 15", "dataMax + 15"]}
-                          tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 10 }}
+                          tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
                         />
                         <Tooltip
                           formatter={(val, name) =>
@@ -722,17 +722,17 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
                           }
                           labelFormatter={(km) => `Km ${km}`}
                           contentStyle={{
-                            backgroundColor: isDark ? "#353942" : "#ffffff",
-                            borderColor: isDark ? "#5f6675" : "#cbd5e1",
-                            color: isDark ? "#f6f8fb" : "#0f172a",
-                            borderRadius: "0.75rem",
+                            backgroundColor: isDark ? "#22262e" : "#ffffff",
+                            borderColor: isDark ? "#424959" : "#dce0e6",
+                            color: isDark ? "#f2f4f8" : "#171a21",
+                            borderRadius: "0.5rem",
                             fontSize: "11px",
                           }}
                         />
                         <Area
                           type="monotone"
                           dataKey="elevationM"
-                          stroke="#0ea5e9"
+                          stroke={isDark ? "#86aad0" : "#1e3a5f"}
                           strokeWidth={2}
                           fill="url(#raceEleGrad)"
                         />

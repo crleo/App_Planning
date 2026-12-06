@@ -42,6 +42,8 @@ export async function GET() {
           lthrBpm: settingsRows[0].lthrBpm,
           maxHrBpm: settingsRows[0].maxHrBpm,
           restingHrBpm: settingsRows[0].restingHrBpm,
+          recentRaceDistanceM: settingsRows[0].recentRaceDistanceM ?? null,
+          recentRaceTimeSec: settingsRows[0].recentRaceTimeSec ?? null,
           zonesJson: settingsRows[0].zonesJson ?? null,
         }
       : {
@@ -50,6 +52,8 @@ export async function GET() {
           lthrBpm: 172,
           maxHrBpm: 192,
           restingHrBpm: 48,
+          recentRaceDistanceM: null,
+          recentRaceTimeSec: null,
           zonesJson: null,
         };
 

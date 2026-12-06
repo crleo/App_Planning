@@ -27,7 +27,6 @@ const VALID_TABS: AppTab[] = [
   "race",
   "volume",
   "analytics",
-  "gear",
   "coach",
 ];
 

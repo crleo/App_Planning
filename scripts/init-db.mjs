@@ -35,6 +35,8 @@ db.exec(`
     threshold_pace_sec_per_km INTEGER DEFAULT 255 NOT NULL,
     swim_css_sec_per_100m INTEGER DEFAULT 105 NOT NULL,
     weight_kg REAL DEFAULT 70 NOT NULL,
+    recent_race_distance_m INTEGER,
+    recent_race_time_sec INTEGER,
     zones_json TEXT
   );
 
@@ -228,6 +230,12 @@ if (!hasTrainingPlanId) {
 const settingsColumns = db.prepare("PRAGMA table_info(user_settings)").all();
 if (settingsColumns.length > 0 && !settingsColumns.some((col) => col.name === "zones_json")) {
   db.exec("ALTER TABLE user_settings ADD COLUMN zones_json TEXT;");
+}
+if (settingsColumns.length > 0 && !settingsColumns.some((col) => col.name === "recent_race_distance_m")) {
+  db.exec("ALTER TABLE user_settings ADD COLUMN recent_race_distance_m INTEGER;");
+}
+if (settingsColumns.length > 0 && !settingsColumns.some((col) => col.name === "recent_race_time_sec")) {
+  db.exec("ALTER TABLE user_settings ADD COLUMN recent_race_time_sec INTEGER;");
 }
 
 const planWorkoutColumns = db.prepare("PRAGMA table_info(plan_workouts)").all();

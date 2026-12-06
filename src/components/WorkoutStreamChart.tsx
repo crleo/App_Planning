@@ -51,34 +51,34 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
           Télémétrie & Séries Temporelles
         </h4>
         <div className="flex flex-wrap items-center gap-3 text-[11px]">
-          {hasHr && <span className="text-rose-500 dark:text-rose-400">● FC (bpm)</span>}
-          {hasPower && <span className="text-amber-500 dark:text-amber-400">● Puissance (W)</span>}
-          {hasSpeed && <span className="text-sky-500 dark:text-sky-400">● Vitesse (km/h)</span>}
-          {hasElevation && <span className="text-slate-500 dark:text-slate-400">▮ Altitude (m)</span>}
+          {hasHr && <span className="text-[#1e3a5f] dark:text-[#86aad0]">● FC (bpm)</span>}
+          {hasPower && <span className="text-[#4a6f96] dark:text-[#b8cfe6]">● Puissance (W)</span>}
+          {hasSpeed && <span className="text-slate-600 dark:text-slate-300">● Vitesse (km/h)</span>}
+          {hasElevation && <span className="text-slate-400">▮ Altitude (m)</span>}
         </div>
       </div>
 
       <div className="h-64 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#494f5c" : "#e2e8f0"} />
+            <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#313642" : "#e2e6ec"} />
             <XAxis
               dataKey="timeLabel"
-              tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 11 }}
+              tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 11 }}
               minTickGap={35}
             />
-            <YAxis yAxisId="left" tick={{ fill: isDark ? "#c7cdd8" : "#475569", fontSize: 11 }} />
+            <YAxis yAxisId="left" tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 11 }} />
             <YAxis
               yAxisId="right"
               orientation="right"
-              tick={{ fill: isDark ? "#a2aab9" : "#64748b", fontSize: 11 }}
+              tick={{ fill: isDark ? "#858fa1" : "#636b78", fontSize: 11 }}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: isDark ? "#353942" : "#ffffff",
-                borderColor: isDark ? "#5f6675" : "#cbd5e1",
-                color: isDark ? "#f6f8fb" : "#0f172a",
-                borderRadius: "0.75rem",
+                backgroundColor: isDark ? "#22262e" : "#ffffff",
+                borderColor: isDark ? "#424959" : "#dce0e6",
+                color: isDark ? "#f2f4f8" : "#171a21",
+                borderRadius: "0.5rem",
                 fontSize: "12px",
               }}
             />
@@ -88,9 +88,9 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
                 type="monotone"
                 dataKey="elevation"
                 name="Altitude (m)"
-                fill={isDark ? "#5f6675" : "#cbd5e1"}
-                stroke={isDark ? "#a2aab9" : "#94a3b8"}
-                fillOpacity={0.35}
+                fill={isDark ? "#3e4554" : "#cbd5e1"}
+                stroke={isDark ? "#6b7485" : "#94a3b8"}
+                fillOpacity={0.4}
                 dot={false}
               />
             )}
@@ -100,7 +100,7 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
                 type="monotone"
                 dataKey="hr"
                 name="FC (bpm)"
-                stroke="#f43f5e"
+                stroke={isDark ? "#86aad0" : "#1e3a5f"}
                 strokeWidth={1.8}
                 dot={false}
               />
@@ -111,7 +111,7 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
                 type="monotone"
                 dataKey="power"
                 name="Puissance (W)"
-                stroke="#f59e0b"
+                stroke={isDark ? "#b8cfe6" : "#4a6f96"}
                 strokeWidth={1.6}
                 dot={false}
               />
@@ -122,8 +122,8 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
                 type="monotone"
                 dataKey="speedKmh"
                 name="Vitesse (km/h)"
-                stroke="#0ea5e9"
-                strokeWidth={1.6}
+                stroke={isDark ? "#9da5b4" : "#636b78"}
+                strokeWidth={1.5}
                 dot={false}
               />
             )}

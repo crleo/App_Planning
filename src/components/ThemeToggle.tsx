@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Sun, Moon } from "lucide-react";
 
 export function useIsDarkTheme(): boolean {
-  const [isDark, setIsDark] = useState(true);
+  const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
     const checkTheme = () => {
@@ -54,7 +54,7 @@ export function ThemeToggle({ showLabel = false, className = "" }: ThemeTogglePr
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", nextIsDark ? "#2b2e35" : "#f8fafc");
+      metaTheme.setAttribute("content", nextIsDark ? "#181a1f" : "#f2f3f5");
     }
   };
 
@@ -64,17 +64,17 @@ export function ThemeToggle({ showLabel = false, className = "" }: ThemeTogglePr
       onClick={toggleTheme}
       title={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
       aria-label={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
-      className={`inline-flex min-h-[40px] min-w-[40px] touch-manipulation items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-200 dark:hover:text-amber-300 ${className}`}
+      className={`inline-flex min-h-[38px] min-w-[38px] touch-manipulation items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white ${className}`}
     >
       {!mounted ? (
-        <Moon className="h-4 w-4 shrink-0" />
+        <Moon className="h-3.5 w-3.5 shrink-0" />
       ) : isDark ? (
-        <Sun className="h-4 w-4 shrink-0 text-amber-400" />
+        <Sun className="h-3.5 w-3.5 shrink-0 text-slate-300" />
       ) : (
-        <Moon className="h-4 w-4 shrink-0 text-slate-700" />
+        <Moon className="h-3.5 w-3.5 shrink-0 text-slate-600" />
       )}
       {showLabel && (
-        <span>{!mounted ? "Thème" : isDark ? "Mode clair" : "Mode sombre"}</span>
+        <span className="truncate">{!mounted ? "Thème" : isDark ? "Clair" : "Sombre"}</span>
       )}
     </button>
   );

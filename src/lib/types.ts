@@ -10,7 +10,7 @@ export type StepTargetType = "pace" | "power" | "hr" | "open";
 
 export type StepTargetUnit = "sec_per_km" | "watts" | "percent_ftp" | "bpm";
 
-export type ZoneId = "Z1" | "Z2" | "Z3" | "Z4" | "Z5";
+export type ZoneId = "Z1" | "Z2" | "Z3";
 
 export interface WorkoutStep {
   id: string;
@@ -55,9 +55,11 @@ export interface UserSettingsData {
   lthrBpm: number;
   maxHrBpm: number;
   restingHrBpm: number;
-  thresholdPaceSecPerKm: number; // ex. 255 = 4:15/km
+  thresholdPaceSecPerKm: number; // ex. 255 = 4:15/km (LT2)
   swimCssSecPer100m: number; // ex. 105 = 1:45/100m
   weightKg: number;
+  recentRaceDistanceM?: number | null; // ex. 10000 (10 km)
+  recentRaceTimeSec?: number | null; // ex. 2400 (40:00)
   zonesJson?: import("./zones").AthleteZonesConfig | null;
 }
 
