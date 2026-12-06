@@ -779,7 +779,7 @@ export function WorkoutStructureBuilder({
         {/* Ligne 2 : Sélecteur rapide par 3 ZONES (< LT1 / LT1–LT2 / > LT2) + réglage fin */}
         <div className="space-y-2 rounded-lg bg-slate-100/80 px-2.5 py-2 dark:bg-slate-950/60">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Gauge className="h-3.5 w-3.5 shrink-0 text-[#1e3a5f] dark:text-[#86aad0]" />
+            <Gauge className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
             <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
               Zone :
             </span>
@@ -1024,7 +1024,7 @@ export function WorkoutStructureBuilder({
           <button
             type="button"
             onClick={addRepeatBlock}
-            className="inline-flex items-center gap-1 rounded-lg bg-[#1e3a5f] px-3 py-1.5 text-[11px] font-semibold text-white shadow-xs hover:bg-[#162c49] dark:bg-[#2a4d75] dark:hover:bg-[#345d8c]"
+            className="inline-flex items-center gap-1 rounded-lg bg-orange-500 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-orange-600"
           >
             <Repeat className="h-3.5 w-3.5" />
             + Bloc répétition (N×)
@@ -1043,7 +1043,7 @@ export function WorkoutStructureBuilder({
       {(sport === "run" || sport === "bike") && (
         <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200/80 pb-2.5 dark:border-slate-800">
           <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            <Sparkles className="h-3 w-3 text-[#1e3a5f] dark:text-[#86aad0]" />
+            <Sparkles className="h-3 w-3 text-orange-500 dark:text-orange-400" />
             Modèles (3 zones) :
           </span>
           {sport === "run" ? (
@@ -1051,28 +1051,28 @@ export function WorkoutStructureBuilder({
               <button
                 type="button"
                 onClick={() => applyPreset("run_ef_z1")}
-                className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
               >
                 EF 45min Z1 (&lt; LT1)
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset("run_3x10_z2")}
-                className="rounded-full border border-[#4a6f96]/45 bg-[#4a6f96]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#234160] hover:bg-[#4a6f96]/20 dark:border-[#557fa8]/45 dark:bg-[#557fa8]/20 dark:text-[#b7cfe6]"
+                className="rounded-full border border-sky-500/40 bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
               >
                 3 × 10min Z2 (LT1–LT2)
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset("run_6x1000_z3")}
-                className="rounded-full border border-[#1b365d]/45 bg-[#1b365d]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#142947] hover:bg-[#1b365d]/20 dark:border-[#6290bf]/45 dark:bg-[#2d5b8f]/30 dark:text-[#d5e5f5]"
+                className="rounded-full border border-orange-500/45 bg-orange-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-orange-700 hover:bg-orange-500/22 dark:text-orange-300"
               >
                 6 × 1000m Z3 (&gt; LT2)
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset("run_10x3030_z3")}
-                className="rounded-full border border-[#1b365d]/45 bg-[#1b365d]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#142947] hover:bg-[#1b365d]/20 dark:border-[#6290bf]/45 dark:bg-[#2d5b8f]/30 dark:text-[#d5e5f5]"
+                className="rounded-full border border-orange-500/45 bg-orange-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-orange-700 hover:bg-orange-500/22 dark:text-orange-300"
               >
                 10 × 30s/30s Z3
               </button>
@@ -1082,14 +1082,14 @@ export function WorkoutStructureBuilder({
               <button
                 type="button"
                 onClick={() => applyPreset("bike_ef_z1")}
-                className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="rounded-full border border-emerald-500/40 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
               >
                 Endurance 1h30 Z1 (&lt; LT1)
               </button>
               <button
                 type="button"
                 onClick={() => applyPreset("bike_3x10_z3")}
-                className="rounded-full border border-[#1b365d]/45 bg-[#1b365d]/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#142947] hover:bg-[#1b365d]/20 dark:border-[#6290bf]/45 dark:bg-[#2d5b8f]/30 dark:text-[#d5e5f5]"
+                className="rounded-full border border-orange-500/45 bg-orange-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-orange-700 hover:bg-orange-500/22 dark:text-orange-300"
               >
                 3 × 10min Seuil+ Z3 (&gt; LT2)
               </button>
@@ -1102,7 +1102,7 @@ export function WorkoutStructureBuilder({
       {steps.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 py-6 text-center text-xs text-slate-500 dark:border-slate-700">
           Aucun bloc ajouté. Cliquez sur{" "}
-          <strong className="text-[#1e3a5f] dark:text-[#a8c3df]">+ Bloc répétition (N×)</strong> ou
+          <strong className="text-orange-600 dark:text-orange-400">+ Bloc répétition (N×)</strong> ou
           choisissez un modèle calibré sur vos 3 zones ci-dessus.
         </div>
       ) : (
@@ -1116,20 +1116,20 @@ export function WorkoutStructureBuilder({
                 key={step.id}
                 className={`rounded-xl border p-3 shadow-xs ${
                   step.type === "repeat"
-                    ? "border-[#1e3a5f]/35 bg-[#1e3a5f]/[0.03] dark:border-[#6290bf]/40 dark:bg-[#2a4d75]/12"
-                    : `border-l-4 ${zoneStyle?.borderLeftClass ?? "border-l-[#1e3a5f]"} border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900`
+                    ? "border-orange-500/40 bg-orange-500/[0.04] dark:border-orange-400/40 dark:bg-orange-500/10"
+                    : `border-l-4 ${zoneStyle?.borderLeftClass ?? "border-l-sky-500"} border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900`
                 }`}
               >
                 {step.type === "repeat" ? (
                   <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-orange-500/25 pb-2.5 dark:border-orange-400/25">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#1e3a5f] px-2 py-1 text-xs font-bold text-white dark:bg-[#2a4d75]">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-orange-500 px-2 py-1 text-xs font-bold text-white">
                           <Repeat className="h-3.5 w-3.5" />
                           Répéter
                         </span>
 
-                        <div className="flex items-center rounded-lg border border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900">
+                        <div className="flex items-center rounded-lg border border-orange-500/40 bg-white dark:border-orange-400/40 dark:bg-slate-900">
                           <button
                             type="button"
                             onClick={() =>
@@ -1151,7 +1151,7 @@ export function WorkoutStructureBuilder({
                                 repeatCount: Math.max(2, Number(e.target.value) || 2),
                               })
                             }
-                            className="w-11 bg-transparent text-center font-mono text-xs font-extrabold text-[#1e3a5f] focus:outline-none dark:text-[#a8c3df]"
+                            className="w-11 bg-transparent text-center font-mono text-xs font-extrabold text-orange-600 focus:outline-none dark:text-orange-400"
                           />
                           <button
                             type="button"
@@ -1170,7 +1170,7 @@ export function WorkoutStructureBuilder({
                           fois
                         </span>
 
-                        <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-[#1e3a5f] ring-1 ring-slate-200 dark:bg-slate-900 dark:text-[#a8c3df] dark:ring-slate-700">
+                        <span className="rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-orange-700 ring-1 ring-orange-500/35 dark:bg-slate-900 dark:text-orange-300 dark:ring-orange-400/35">
                           {formatRepeatFormula(step)}
                         </span>
                       </div>
@@ -1205,7 +1205,7 @@ export function WorkoutStructureBuilder({
                       </div>
                     </div>
 
-                    <div className="ml-3 space-y-2.5 border-l-2 border-[#1e3a5f]/40 pl-3 sm:ml-5 sm:pl-4 dark:border-[#6290bf]/50">
+                    <div className="ml-3 space-y-2.5 border-l-2 border-orange-500/50 pl-3 sm:ml-5 sm:pl-4 dark:border-orange-400/50">
                       {(step.steps ?? []).map((sub, subIdx) => {
                         const subZone = inferStepZone(sub, sport, zones);
                         const subStyle = ZONE_STYLES[subZone];

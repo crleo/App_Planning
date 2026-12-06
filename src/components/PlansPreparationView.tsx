@@ -79,7 +79,7 @@ const BLOCK_PRESETS = [
     label: "Spé Allure 10 km",
     defaultName: "Bloc Spé Allure 10 km",
     defaultWeeks: 4,
-    color: "#1b365d",
+    color: "#f25c2a",
     desc: "1000m Z3 (> LT2) + Seuil Z2 + EF Z1 + décharge S4",
   },
   {
@@ -87,7 +87,7 @@ const BLOCK_PRESETS = [
     label: "Base Aérobie",
     defaultName: "Bloc Base Aérobie",
     defaultWeeks: 4,
-    color: "#64748b",
+    color: "#0d9468",
     desc: "Volume Z1 (< LT1) + rappels Tempo Z2 (LT1–LT2)",
   },
   {
@@ -95,7 +95,7 @@ const BLOCK_PRESETS = [
     label: "Spé Semi / Marathon",
     defaultName: "Bloc Spé Semi / Marathon",
     defaultWeeks: 4,
-    color: "#4a6f96",
+    color: "#0e5fa8",
     desc: "Blocs allure spécifique Z2 (LT1–LT2) + sorties longues",
   },
   {
@@ -103,7 +103,7 @@ const BLOCK_PRESETS = [
     label: "Seuil / Sweet Spot Vélo",
     defaultName: "Bloc Seuil Vélo",
     defaultWeeks: 4,
-    color: "#334f6e",
+    color: "#0284a8",
     desc: "Seuil Z2/Z3 autour de LT2/FTP + endurance Z1",
   },
   {
@@ -111,7 +111,7 @@ const BLOCK_PRESETS = [
     label: "Affûtage Pré-Course",
     defaultName: "Bloc Affûtage",
     defaultWeeks: 2,
-    color: "#475569",
+    color: "#e85d22",
     desc: "Volume réduit (-50%), rappels courts Z3 (> LT2)",
   },
   {
@@ -119,7 +119,7 @@ const BLOCK_PRESETS = [
     label: "Bloc personnalisé (vide)",
     defaultName: "Bloc Spécifique",
     defaultWeeks: 4,
-    color: "#94a3b8",
+    color: "#52657a",
     desc: "Bloc libre à remplir avec vos séances",
   },
 ] as const;
@@ -139,23 +139,23 @@ interface StagedWorkoutTemplate {
 const SPORT_LABELS: Record<SportType, { label: string; badge: string }> = {
   run: {
     label: "Course à pied",
-    badge: "bg-[#1e3a5f]/12 text-[#1e3a5f] dark:bg-[#2a4d75]/35 dark:text-[#d5e5f5]",
+    badge: "bg-sky-500/12 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300",
   },
   bike: {
     label: "Cyclisme",
-    badge: "bg-[#4a6f96]/15 text-[#234160] dark:bg-[#4a6f96]/30 dark:text-[#bdd3e8]",
+    badge: "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
   },
   swim: {
     label: "Natation",
-    badge: "bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
+    badge: "bg-cyan-500/12 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300",
   },
   strength: {
     label: "Musculation",
-    badge: "bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+    badge: "bg-orange-500/14 text-orange-700 dark:bg-orange-500/22 dark:text-orange-300",
   },
   mobility: {
     label: "Mobilité",
-    badge: "bg-slate-100 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300",
+    badge: "bg-teal-500/12 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300",
   },
 };
 
@@ -181,9 +181,9 @@ function LongTermProjectionChart({
   targetRaceDate: string;
   isDark?: boolean;
 }) {
-  const ctlStroke = isDark ? "#86aad0" : "#1e3a5f";
-  const atlStroke = isDark ? "#b8c0cd" : "#64748b";
-  const tsbStroke = isDark ? "#5a86b3" : "#4a6f96";
+  const ctlStroke = isDark ? "#3b82f6" : "#0e5fa8";
+  const atlStroke = isDark ? "#ff7849" : "#f25c2a";
+  const tsbStroke = isDark ? "#10b981" : "#0d9468";
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   if (trajectory.length < 2) {
@@ -280,8 +280,8 @@ function LongTermProjectionChart({
             y={Math.min(taperTopY, taperBottomY)}
             width={plotW}
             height={Math.abs(taperBottomY - taperTopY)}
-            fill="#4a6f96"
-            fillOpacity={0.1}
+            fill="#10b981"
+            fillOpacity={0.12}
           />
 
           <line
@@ -317,7 +317,7 @@ function LongTermProjectionChart({
                 y={height - padBottom - barH}
                 width={3}
                 height={barH}
-                fill={p.isProjection ? "#4a6f96" : "#94a3b8"}
+                fill={p.isProjection ? "#2b82d4" : "#8ba3ba"}
                 fillOpacity={p.isProjection ? 0.38 : 0.3}
               />
             );
@@ -350,14 +350,14 @@ function LongTermProjectionChart({
               y1={padTop}
               x2={getX(trajectory.length - 1)}
               y2={height - padBottom}
-              stroke={ctlStroke}
+              stroke="#f25c2a"
               strokeWidth={2}
             />
             <text
               x={getX(trajectory.length - 1) - 6}
               y={padTop + 10}
               textAnchor="end"
-              className="fill-[#1e3a5f] dark:fill-[#a8c3df] text-[10px] font-bold"
+              className="fill-orange-600 dark:fill-orange-400 text-[10px] font-bold"
             >
               Course ({formatDateFR(targetRaceDate)})
             </text>
@@ -493,7 +493,7 @@ export default function PlansPreparationView({
   const [blockName, setBlockName] = useState("Bloc Spé Allure 10 km");
   const [blockStartDate, setBlockStartDate] = useState(getMondayISO(getTodayISO()));
   const [blockWeeks, setBlockWeeks] = useState(4);
-  const [blockColor, setBlockColor] = useState("#1b365d");
+  const [blockColor, setBlockColor] = useState("#f25c2a");
   const [blockNotes, setBlockNotes] = useState("");
   const [blockAutoFill, setBlockAutoFill] = useState(true);
   const [summaryBlockFilter, setSummaryBlockFilter] = useState<number | "all">("all");
@@ -1425,22 +1425,22 @@ export default function PlansPreparationView({
                         >
                           <CartesianGrid
                             strokeDasharray="3 3"
-                            stroke={isDark ? "#313642" : "#e2e6ec"}
+                            stroke={isDark ? "#213447" : "#dce5ee"}
                           />
                           <XAxis
                             dataKey="shortLabel"
-                            tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 11 }}
+                            tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 11 }}
                           />
                           <YAxis
                             unit="%"
                             domain={[0, 100]}
-                            tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 10 }}
+                            tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
                           />
                           <Tooltip
                             contentStyle={{
-                              backgroundColor: isDark ? "#22262e" : "#ffffff",
-                              borderColor: isDark ? "#424959" : "#dce0e6",
-                              color: isDark ? "#f2f4f8" : "#171a21",
+                              backgroundColor: isDark ? "#14212f" : "#ffffff",
+                              borderColor: isDark ? "#31485f" : "#d5dfe9",
+                              color: isDark ? "#ffffff" : "#0c1722",
                               borderRadius: "0.5rem",
                               fontSize: "11px",
                             }}
@@ -1488,13 +1488,13 @@ export default function PlansPreparationView({
 
                   {/* Repère polarisation 80/20 */}
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-1.5 text-[11px] dark:bg-slate-950/60">
-                    <span className="text-slate-600 dark:text-slate-300">
+                    <span className="text-emerald-600 dark:text-emerald-400">
                       Z1 (&lt; LT1) : <strong className="font-mono">{planZoneSummary.distribution.lowPct}%</strong>
                     </span>
-                    <span className="text-[#2c4f73] dark:text-[#9ec0e0]">
+                    <span className="text-sky-600 dark:text-sky-300">
                       Z2 (LT1–LT2) : <strong className="font-mono">{planZoneSummary.distribution.moderatePct}%</strong>
                     </span>
-                    <span className="text-[#1b365d] dark:text-[#d5e5f5]">
+                    <span className="text-orange-600 dark:text-orange-400">
                       Z3 (&gt; LT2) : <strong className="font-mono">{planZoneSummary.distribution.highPct}%</strong>
                     </span>
                   </div>

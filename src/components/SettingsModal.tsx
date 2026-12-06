@@ -300,7 +300,7 @@ export function SettingsModal({
             onClick={() => setActiveTab("profile")}
             className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 font-semibold transition ${
               activeTab === "profile"
-                ? "bg-white text-[#1e3a5f] shadow-xs dark:bg-slate-800 dark:text-white"
+                ? "bg-white text-sky-600 shadow-xs dark:bg-slate-800 dark:text-white"
                 : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             }`}
           >
@@ -312,7 +312,7 @@ export function SettingsModal({
             onClick={() => setActiveTab("zones")}
             className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 font-semibold transition ${
               activeTab === "zones"
-                ? "bg-white text-[#1e3a5f] shadow-xs dark:bg-slate-800 dark:text-white"
+                ? "bg-white text-sky-600 shadow-xs dark:bg-slate-800 dark:text-white"
                 : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             }`}
           >
@@ -322,8 +322,8 @@ export function SettingsModal({
         </div>
 
         {recalcBanner && (
-          <div className="mt-3 flex items-center gap-2 rounded-lg border border-[#1e3a5f]/30 bg-[#1e3a5f]/10 px-3 py-2 text-[11px] font-medium text-[#1e3a5f] dark:border-[#86aad0]/40 dark:bg-[#2a4d75]/30 dark:text-[#d5e5f5]">
-            <Check className="h-3.5 w-3.5 shrink-0" />
+          <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-3 py-2 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-500/20 dark:text-emerald-200">
+            <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
             <span>{recalcBanner}</span>
           </div>
         )}
@@ -335,7 +335,7 @@ export function SettingsModal({
               <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                    <Timer className="h-3.5 w-3.5 text-[#1e3a5f] dark:text-[#86aad0]" />
+                    <Timer className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                     Paramètres pilotes du modèle 3 zones
                   </h3>
                   <span className="text-[10px] text-slate-400">
@@ -426,8 +426,8 @@ export function SettingsModal({
                           onClick={() => setRaceDistM(String(preset.meters))}
                           className={`rounded-md border px-2.5 py-1 text-[11px] font-medium transition ${
                             isActive
-                              ? "border-[#1e3a5f] bg-[#1e3a5f] text-white dark:border-[#2a4d75] dark:bg-[#2a4d75]"
-                              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                              ? "border-sky-500 bg-sky-500 text-white"
+                              : "border-slate-200 bg-white text-slate-600 hover:border-sky-500/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                           }`}
                         >
                           {preset.label}
@@ -497,15 +497,15 @@ export function SettingsModal({
               </div>
 
               {/* Aperçu mathématique en direct (Daniels & Gilbert + Riegel + Karvonen) */}
-              <div className="space-y-3 rounded-xl border border-[#1e3a5f]/25 bg-[#1e3a5f]/[0.04] p-3.5 dark:border-[#86aad0]/25 dark:bg-[#2a4d75]/15">
+              <div className="space-y-3 rounded-xl border border-sky-500/30 bg-sky-500/[0.05] p-3.5 dark:border-sky-400/30 dark:bg-sky-500/10">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
-                    <Calculator className="h-3.5 w-3.5 text-[#1e3a5f] dark:text-[#86aad0]" />
+                    <Calculator className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                     <span className="text-xs font-bold text-slate-900 dark:text-white">
                       Modélisation physiologique en direct
                     </span>
                   </div>
-                  <span className="rounded-md bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1e3a5f] ring-1 ring-slate-200 dark:bg-slate-900 dark:text-[#a8c3df] dark:ring-slate-700">
+                  <span className="rounded-md bg-white px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-700 ring-1 ring-sky-500/30 dark:bg-slate-900 dark:text-sky-300 dark:ring-sky-500/35">
                     Source : {estimation.source === "race_chrono" ? "Chrono course" : "Allure seuil"}
                   </span>
                 </div>
@@ -513,7 +513,7 @@ export function SettingsModal({
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900">
                     <p className="text-[10px] text-slate-500">VDOT / VMA</p>
-                    <p className="font-mono text-xs font-bold text-[#1e3a5f] dark:text-[#a8c3df]">
+                    <p className="font-mono text-xs font-bold text-sky-600 dark:text-sky-300">
                       {estimation.vdot} • {estimation.vmaKmh} km/h
                     </p>
                     <p className="text-[10px] text-slate-400">
@@ -522,7 +522,7 @@ export function SettingsModal({
                   </div>
                   <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900">
                     <p className="text-[10px] text-slate-500">Seuil LT1 estimé</p>
-                    <p className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
+                    <p className="font-mono text-xs font-bold text-emerald-600 dark:text-emerald-400">
                       {formatPace(estimation.lt1PaceSecPerKm)}
                     </p>
                     <p className="text-[10px] text-slate-400">
@@ -531,7 +531,7 @@ export function SettingsModal({
                   </div>
                   <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900">
                     <p className="text-[10px] text-slate-500">Seuil LT2 recommandé</p>
-                    <p className="font-mono text-xs font-bold text-[#1e3a5f] dark:text-[#a8c3df]">
+                    <p className="font-mono text-xs font-bold text-orange-600 dark:text-orange-400">
                       {formatPace(estimation.recommendedLt2PaceSecPerKm)}
                     </p>
                     <p className="text-[10px] text-slate-400">
@@ -543,7 +543,7 @@ export function SettingsModal({
                   </div>
                   <div className="rounded-lg border border-slate-200/80 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900">
                     <p className="text-[10px] text-slate-500">FC LT1 / LT2 (Karvonen)</p>
-                    <p className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
+                    <p className="font-mono text-xs font-bold text-slate-900 dark:text-white">
                       {estimation.lt1RunBpm} / {estimation.lt2RunBpm} bpm
                     </p>
                     <p className="text-[10px] text-slate-400">
@@ -553,7 +553,7 @@ export function SettingsModal({
                 </div>
 
                 {/* Équivalences de course VDOT */}
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/80 px-3 py-1.5 text-[11px] text-slate-600 dark:bg-slate-900/70 dark:text-slate-300">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/85 px-3 py-1.5 text-[11px] text-slate-600 dark:bg-slate-900/75 dark:text-slate-300">
                   <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
                     Équivalences VDOT :
                   </span>
@@ -578,7 +578,7 @@ export function SettingsModal({
                     <button
                       type="button"
                       onClick={() => handleAutoAdjustAll(true)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3a5f] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#162c49] dark:bg-[#2a4d75] dark:hover:bg-[#345d8c]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-orange-600"
                     >
                       <RefreshCw className="h-3 w-3" />
                       Ajuster automatiquement LT1, LT2 &amp; les 3 zones (chrono + FCmax)
@@ -587,7 +587,7 @@ export function SettingsModal({
                   <button
                     type="button"
                     onClick={() => handleAutoAdjustAll(false)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-[#1e3a5f]/50 hover:text-[#1e3a5f] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:text-[#a8c3df]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-white px-3 py-1.5 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-500 hover:text-white dark:bg-slate-900 dark:text-sky-300 dark:hover:text-white"
                   >
                     <RefreshCw className="h-3 w-3" />
                     Recalculer les 3 zones depuis mes seuils saisis
@@ -652,7 +652,7 @@ export function SettingsModal({
               {thresholdHistory.length > 0 && (
                 <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
                   <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
-                    <History className="h-3.5 w-3.5 text-[#1e3a5f] dark:text-[#86aad0]" />
+                    <History className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                     Historique des seuils ({thresholdHistory.length})
                   </h3>
                   <div className="overflow-x-auto">
@@ -676,7 +676,7 @@ export function SettingsModal({
                             <td className="py-1.5 px-2 font-mono font-semibold text-slate-900 dark:text-white">
                               {row.ftpWatts} W
                             </td>
-                            <td className="py-1.5 px-2 font-mono font-semibold text-[#1e3a5f] dark:text-[#a8c3df]">
+                            <td className="py-1.5 px-2 font-mono font-semibold text-sky-600 dark:text-sky-300">
                               {formatPace(row.thresholdPaceSecPerKm)}
                             </td>
                             <td className="py-1.5 px-2 font-mono text-slate-600 dark:text-slate-300">
@@ -701,7 +701,7 @@ export function SettingsModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                      <Database className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                      <Database className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       Sauvegarde des données (NAS SQLite)
                     </h3>
                     <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -712,7 +712,7 @@ export function SettingsModal({
                     <a
                       href="/api/backup?format=sqlite"
                       download
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#1e3a5f]/35 bg-[#1e3a5f]/10 px-3 py-1.5 text-xs font-semibold text-[#1e3a5f] transition hover:bg-[#1e3a5f]/20 dark:border-[#86aad0]/40 dark:bg-[#2a4d75]/25 dark:text-[#d5e5f5]"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500 hover:text-white dark:text-emerald-300 dark:hover:text-white"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Base SQLite (.db)
@@ -754,7 +754,7 @@ export function SettingsModal({
                     <button
                       type="button"
                       onClick={() => handleAutoAdjustAll(true)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#1e3a5f] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#162c49] dark:bg-[#2a4d75]"
+                      className="inline-flex items-center gap-1 rounded-lg bg-orange-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-orange-600"
                     >
                       <RefreshCw className="h-3 w-3" />
                       Recalculer (chrono)
@@ -763,7 +763,7 @@ export function SettingsModal({
                   <button
                     type="button"
                     onClick={() => handleAutoAdjustAll(false)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-[#1e3a5f]/40 hover:text-[#1e3a5f] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                    className="inline-flex items-center gap-1 rounded-lg border border-sky-500/40 bg-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 hover:bg-sky-500 hover:text-white dark:bg-slate-900 dark:text-sky-300 dark:hover:text-white"
                   >
                     <RefreshCw className="h-3 w-3" />
                     Recalculer (seuils)
@@ -775,7 +775,7 @@ export function SettingsModal({
                 {/* 1. Zones Allure Course à pied */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
                   <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                    <Footprints className="h-3.5 w-3.5 text-[#1e3a5f] dark:text-[#86aad0]" />
+                    <Footprints className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                     Allure Course à pied (min:sec/km)
                   </h3>
                   <div className="space-y-2">
@@ -834,7 +834,7 @@ export function SettingsModal({
                 {/* 2. Zones FC Course à pied */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
                   <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                    <HeartPulse className="h-3.5 w-3.5 text-[#1e3a5f] dark:text-[#86aad0]" />
+                    <HeartPulse className="h-3.5 w-3.5 text-orange-500 dark:text-orange-400" />
                     Fréquence cardiaque CAP (bpm)
                   </h3>
                   <div className="space-y-2">
@@ -900,7 +900,7 @@ export function SettingsModal({
                 {/* 3. Zones FC Vélo */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
                   <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                    <Bike className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                    <Bike className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     Fréquence cardiaque Vélo (bpm)
                   </h3>
                   <div className="space-y-2">
@@ -957,7 +957,7 @@ export function SettingsModal({
                 {/* 4. Zones Puissance Vélo */}
                 <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
                   <h3 className="mb-2.5 flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
-                    <Zap className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
+                    <Zap className="h-3.5 w-3.5 text-orange-500 dark:text-orange-400" />
                     Puissance Vélo (Watts • FTP)
                   </h3>
                   <div className="space-y-2">
@@ -1039,7 +1039,7 @@ export function SettingsModal({
             <button
               type="submit"
               disabled={isSaving}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3a5f] px-4 py-2 font-semibold text-white transition hover:bg-[#162c49] disabled:opacity-50 dark:bg-[#2a4d75] dark:hover:bg-[#345d8c]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
               {isSaving ? "Enregistrement..." : "Enregistrer le profil & zones"}

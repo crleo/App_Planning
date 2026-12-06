@@ -779,7 +779,7 @@ export function WorkoutDetailModal({
             type="button"
             disabled={isSaving}
             onClick={() => void handleSave()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1e3a5f] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#162c49] disabled:opacity-50 dark:bg-[#2a4d75] dark:hover:bg-[#345d8c]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
             {isSaving ? "Enregistrement..." : "Enregistrer"}

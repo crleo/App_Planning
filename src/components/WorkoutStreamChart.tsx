@@ -51,9 +51,9 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
           Télémétrie & Séries Temporelles
         </h4>
         <div className="flex flex-wrap items-center gap-3 text-[11px]">
-          {hasHr && <span className="text-[#1e3a5f] dark:text-[#86aad0]">● FC (bpm)</span>}
-          {hasPower && <span className="text-[#4a6f96] dark:text-[#b8cfe6]">● Puissance (W)</span>}
-          {hasSpeed && <span className="text-slate-600 dark:text-slate-300">● Vitesse (km/h)</span>}
+          {hasHr && <span className="font-medium text-orange-600 dark:text-orange-400">● FC (bpm)</span>}
+          {hasPower && <span className="font-medium text-sky-600 dark:text-sky-400">● Puissance (W)</span>}
+          {hasSpeed && <span className="font-medium text-emerald-600 dark:text-emerald-400">● Vitesse (km/h)</span>}
           {hasElevation && <span className="text-slate-400">▮ Altitude (m)</span>}
         </div>
       </div>
@@ -61,23 +61,23 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
       <div className="h-64 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#313642" : "#e2e6ec"} />
+            <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#213447" : "#dce5ee"} />
             <XAxis
               dataKey="timeLabel"
-              tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 11 }}
+              tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 11 }}
               minTickGap={35}
             />
-            <YAxis yAxisId="left" tick={{ fill: isDark ? "#a5aebe" : "#5c6470", fontSize: 11 }} />
+            <YAxis yAxisId="left" tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 11 }} />
             <YAxis
               yAxisId="right"
               orientation="right"
-              tick={{ fill: isDark ? "#858fa1" : "#636b78", fontSize: 11 }}
+              tick={{ fill: isDark ? "#7c95ad" : "#52657a", fontSize: 11 }}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: isDark ? "#22262e" : "#ffffff",
-                borderColor: isDark ? "#424959" : "#dce0e6",
-                color: isDark ? "#f2f4f8" : "#171a21",
+                backgroundColor: isDark ? "#14212f" : "#ffffff",
+                borderColor: isDark ? "#31485f" : "#d5dfe9",
+                color: isDark ? "#ffffff" : "#0c1722",
                 borderRadius: "0.5rem",
                 fontSize: "12px",
               }}
@@ -88,8 +88,8 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
                 type="monotone"
                 dataKey="elevation"
                 name="Altitude (m)"
-                fill={isDark ? "#3e4554" : "#cbd5e1"}
-                stroke={isDark ? "#6b7485" : "#94a3b8"}
+                fill={isDark ? "#263c52" : "#cbd9e6"}
+                stroke={isDark ? "#526c85" : "#8aa2b8"}
                 fillOpacity={0.4}
                 dot={false}
               />
@@ -100,8 +100,8 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
                 type="monotone"
                 dataKey="hr"
                 name="FC (bpm)"
-                stroke={isDark ? "#86aad0" : "#1e3a5f"}
-                strokeWidth={1.8}
+                stroke={isDark ? "#ff7849" : "#f25c2a"}
+                strokeWidth={1.9}
                 dot={false}
               />
             )}
@@ -111,8 +111,8 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
                 type="monotone"
                 dataKey="power"
                 name="Puissance (W)"
-                stroke={isDark ? "#b8cfe6" : "#4a6f96"}
-                strokeWidth={1.6}
+                stroke={isDark ? "#3b82f6" : "#0e5fa8"}
+                strokeWidth={1.7}
                 dot={false}
               />
             )}
@@ -122,8 +122,8 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
                 type="monotone"
                 dataKey="speedKmh"
                 name="Vitesse (km/h)"
-                stroke={isDark ? "#9da5b4" : "#636b78"}
-                strokeWidth={1.5}
+                stroke={isDark ? "#10b981" : "#0d9468"}
+                strokeWidth={1.7}
                 dot={false}
               />
             )}

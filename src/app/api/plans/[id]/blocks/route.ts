@@ -411,7 +411,7 @@ export async function POST(
         focus,
         startDate: startMonday,
         weeksCount,
-        color: body.color || "#1e3a5f",
+        color: body.color || "#0e5fa8",
         notes: body.notes?.trim() || null,
         sortOrder: existingBlocks.length,
       })

@@ -64,37 +64,37 @@ const SPORT_META: Record<
 > = {
   run: {
     label: "Course",
-    badgeClass: "bg-[#1e3a5f]/12 text-[#1e3a5f] dark:bg-[#2a4d75]/35 dark:text-[#d5e5f5]",
-    borderClass: "border-l-[#1e3a5f] dark:border-l-[#86aad0]",
-    dotClass: "bg-[#1e3a5f] dark:bg-[#86aad0]",
+    badgeClass: "bg-sky-500/12 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300",
+    borderClass: "border-l-sky-500 dark:border-l-sky-400",
+    dotClass: "bg-sky-500 dark:bg-sky-400",
     Icon: Footprints,
   },
   bike: {
     label: "Vélo",
-    badgeClass: "bg-[#4a6f96]/15 text-[#234160] dark:bg-[#4a6f96]/30 dark:text-[#bdd3e8]",
-    borderClass: "border-l-[#4a6f96] dark:border-l-[#5a85b0]",
-    dotClass: "bg-[#4a6f96] dark:bg-[#5a85b0]",
+    badgeClass: "bg-emerald-500/12 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+    borderClass: "border-l-emerald-500 dark:border-l-emerald-400",
+    dotClass: "bg-emerald-500 dark:bg-emerald-400",
     Icon: Bike,
   },
   swim: {
     label: "Natation",
-    badgeClass: "bg-slate-200/80 text-slate-700 dark:bg-slate-800 dark:text-slate-200",
-    borderClass: "border-l-slate-600 dark:border-l-slate-400",
-    dotClass: "bg-slate-600 dark:bg-slate-400",
+    badgeClass: "bg-cyan-500/12 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300",
+    borderClass: "border-l-cyan-500 dark:border-l-cyan-400",
+    dotClass: "bg-cyan-500 dark:bg-cyan-400",
     Icon: Waves,
   },
   strength: {
     label: "Muscu",
-    badgeClass: "bg-slate-200/70 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    borderClass: "border-l-slate-500 dark:border-l-slate-500",
-    dotClass: "bg-slate-500",
+    badgeClass: "bg-orange-500/14 text-orange-700 dark:bg-orange-500/22 dark:text-orange-300",
+    borderClass: "border-l-orange-500 dark:border-l-orange-400",
+    dotClass: "bg-orange-500 dark:bg-orange-400",
     Icon: Dumbbell,
   },
   mobility: {
     label: "Mobilité",
-    badgeClass: "bg-slate-100 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300",
-    borderClass: "border-l-slate-400 dark:border-l-slate-600",
-    dotClass: "bg-slate-400",
+    badgeClass: "bg-teal-500/12 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300",
+    borderClass: "border-l-teal-500 dark:border-l-teal-400",
+    dotClass: "bg-teal-500 dark:bg-teal-400",
     Icon: Sparkles,
   },
 };
@@ -227,14 +227,14 @@ export function WeeklyCalendar({
     <div className="space-y-4">
       {/* Bandeau compte à rebours J-XX prochain objectif */}
       {nextGoal && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 border-l-4 border-l-[#1e3a5f] bg-white px-4 py-2.5 shadow-xs dark:border-slate-800 dark:border-l-[#86aad0] dark:bg-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 border-l-4 border-l-orange-500 bg-white px-4 py-2.5 shadow-xs dark:border-slate-800 dark:border-l-orange-400 dark:bg-slate-900">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1e3a5f]/10 text-[#1e3a5f] dark:bg-[#2a4d75]/35 dark:text-[#a8c3df]">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-orange-500/12 text-orange-600 dark:bg-orange-500/20 dark:text-orange-400">
               <Flag className="h-4 w-4" />
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-[#1e3a5f] px-1.5 py-0.5 font-mono text-[11px] font-bold text-white dark:bg-[#2a4d75]">
+                <span className="rounded-md bg-orange-500 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
                   {nextGoal.daysLeft === 0 ? "JOUR J" : `J-${nextGoal.daysLeft}`}
                 </span>
                 <span className="text-xs font-bold text-slate-900 dark:text-white">
@@ -260,7 +260,7 @@ export function WeeklyCalendar({
                   nextGoal.source === "race_plan" || nextGoal.linkedRacePlanId ? "race" : "plans"
                 )
               }
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-[#1e3a5f]/40 hover:text-[#1e3a5f] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:text-[#a8c3df]"
+              className="inline-flex items-center gap-1 rounded-lg border border-orange-500/35 bg-orange-500/10 px-3 py-1.5 text-[11px] font-semibold text-orange-700 transition hover:bg-orange-500 hover:text-white dark:text-orange-300 dark:hover:text-white"
             >
               <span>
                 {nextGoal.source === "race_plan" || nextGoal.linkedRacePlanId

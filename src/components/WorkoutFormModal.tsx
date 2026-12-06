@@ -466,7 +466,7 @@ export function WorkoutFormModal({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="rounded-lg bg-[#1e3a5f] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#162c49] disabled:opacity-50 dark:bg-[#2a4d75] dark:hover:bg-[#345d8c]"
+                className="rounded-lg bg-orange-500 px-5 py-2 text-xs font-bold text-white transition hover:bg-orange-600 disabled:opacity-50"
               >
                 {isSubmitting
                   ? "Enregistrement..."

@@ -54,7 +54,7 @@ export function ThemeToggle({ showLabel = false, className = "" }: ThemeTogglePr
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", nextIsDark ? "#181a1f" : "#f2f3f5");
+      metaTheme.setAttribute("content", nextIsDark ? "#0d1721" : "#f3f7fa");
     }
   };
 
@@ -69,9 +69,9 @@ export function ThemeToggle({ showLabel = false, className = "" }: ThemeTogglePr
       {!mounted ? (
         <Moon className="h-3.5 w-3.5 shrink-0" />
       ) : isDark ? (
-        <Sun className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+        <Sun className="h-3.5 w-3.5 shrink-0 text-orange-400" />
       ) : (
-        <Moon className="h-3.5 w-3.5 shrink-0 text-slate-600" />
+        <Moon className="h-3.5 w-3.5 shrink-0 text-sky-600" />
       )}
       {showLabel && (
         <span className="truncate">{!mounted ? "Thème" : isDark ? "Clair" : "Sombre"}</span>
