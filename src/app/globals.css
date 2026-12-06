@@ -107,17 +107,17 @@
   --color-purple-700: #163459;
 }
 
-/* Thème sombre Endurance : bleu nuit profond + texte blanc pur + accents lumineux lisibles */
+/* Thème sombre OLED : fond noir pur (#000000) + texte blanc pur + accents bleu/vert/corail */
 .dark {
-  --color-slate-950: #0c151f;
-  --color-slate-900: #14212f;
-  --color-slate-800: #213447;
-  --color-slate-700: #31485f;
-  --color-slate-600: #526c85;
-  --color-slate-500: #7c95ad;
-  --color-slate-400: #a3b8cc;
-  --color-slate-300: #cbd9e6;
-  --color-slate-200: #e6eef5;
+  --color-slate-950: #07080a;
+  --color-slate-900: #0f1115;
+  --color-slate-800: #20242b;
+  --color-slate-700: #303640;
+  --color-slate-600: #525965;
+  --color-slate-500: #757d8a;
+  --color-slate-400: #9da4b0;
+  --color-slate-300: #cfd4dc;
+  --color-slate-200: #ededf0;
   --color-slate-100: #ffffff;
 
   --color-sky-300: #93c5fd;

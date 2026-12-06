@@ -704,7 +704,7 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
                         </defs>
                         <CartesianGrid
                           strokeDasharray="3 3"
-                          stroke={isDark ? "#213447" : "#dce5ee"}
+                          stroke={isDark ? "#20242b" : "#dce5ee"}
                         />
                         <XAxis
                           dataKey="km"
@@ -722,8 +722,8 @@ export function RacePlanView({ analytics, settings }: RacePlanViewProps) {
                           }
                           labelFormatter={(km) => `Km ${km}`}
                           contentStyle={{
-                            backgroundColor: isDark ? "#14212f" : "#ffffff",
-                            borderColor: isDark ? "#31485f" : "#d5dfe9",
+                            backgroundColor: isDark ? "#0f1115" : "#ffffff",
+                            borderColor: isDark ? "#303640" : "#d5dfe9",
                             color: isDark ? "#ffffff" : "#0c1722",
                             borderRadius: "0.5rem",
                             fontSize: "11px",

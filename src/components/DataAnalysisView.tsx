@@ -224,7 +224,7 @@ export function DataAnalysisView({
                 data={analytics.pmcSeries}
                 margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#213447" : "#dce5ee"} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
                 <XAxis
                   dataKey="shortDate"
                   tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
@@ -233,8 +233,8 @@ export function DataAnalysisView({
                 <YAxis tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: isDark ? "#14212f" : "#ffffff",
-                    borderColor: isDark ? "#31485f" : "#d5dfe9",
+                    backgroundColor: isDark ? "#0f1115" : "#ffffff",
+                    borderColor: isDark ? "#303640" : "#d5dfe9",
                     color: isDark ? "#ffffff" : "#0c1722",
                     borderRadius: "0.5rem",
                     fontSize: "11px",
@@ -352,7 +352,7 @@ export function DataAnalysisView({
                   data={activeZones.zones}
                   margin={{ top: 8, right: 12, left: -18, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#213447" : "#dce5ee"} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
                   <XAxis
                     dataKey="shortLabel"
                     tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 11 }}
@@ -364,8 +364,8 @@ export function DataAnalysisView({
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: isDark ? "#14212f" : "#ffffff",
-                      borderColor: isDark ? "#31485f" : "#d5dfe9",
+                      backgroundColor: isDark ? "#0f1115" : "#ffffff",
+                      borderColor: isDark ? "#303640" : "#d5dfe9",
                       color: isDark ? "#ffffff" : "#0c1722",
                       borderRadius: "0.5rem",
                       fontSize: "11px",
@@ -532,7 +532,7 @@ export function DataAnalysisView({
                 data={weeklyZoneHistory4w}
                 margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#213447" : "#dce5ee"} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
                 <XAxis
                   dataKey="weekLabel"
                   tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
@@ -544,8 +544,8 @@ export function DataAnalysisView({
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: isDark ? "#14212f" : "#ffffff",
-                    borderColor: isDark ? "#31485f" : "#d5dfe9",
+                    backgroundColor: isDark ? "#0f1115" : "#ffffff",
+                    borderColor: isDark ? "#303640" : "#d5dfe9",
                     color: isDark ? "#ffffff" : "#0c1722",
                     borderRadius: "0.5rem",
                     fontSize: "11px",
@@ -918,7 +918,7 @@ export function DataAnalysisView({
                     data={recentWellnessAsc}
                     margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#213447" : "#dce5ee"} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
                     <XAxis
                       dataKey="shortDate"
                       tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
@@ -935,8 +935,8 @@ export function DataAnalysisView({
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: isDark ? "#14212f" : "#ffffff",
-                        borderColor: isDark ? "#31485f" : "#d5dfe9",
+                        backgroundColor: isDark ? "#0f1115" : "#ffffff",
+                        borderColor: isDark ? "#303640" : "#d5dfe9",
                         color: isDark ? "#ffffff" : "#0c1722",
                         borderRadius: "0.5rem",
                         fontSize: "11px",

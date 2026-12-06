@@ -61,7 +61,7 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
       <div className="h-64 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#213447" : "#dce5ee"} />
+            <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
             <XAxis
               dataKey="timeLabel"
               tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 11 }}
@@ -75,8 +75,8 @@ export function WorkoutStreamChart({ streams }: WorkoutStreamChartProps) {
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: isDark ? "#14212f" : "#ffffff",
-                borderColor: isDark ? "#31485f" : "#d5dfe9",
+                backgroundColor: isDark ? "#0f1115" : "#ffffff",
+                borderColor: isDark ? "#303640" : "#d5dfe9",
                 color: isDark ? "#ffffff" : "#0c1722",
                 borderRadius: "0.5rem",
                 fontSize: "12px",

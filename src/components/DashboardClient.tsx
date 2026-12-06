@@ -155,7 +155,7 @@ export function DashboardClient({
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f7fa] transition-colors md:flex dark:bg-[#0d1721]">
+    <div className="min-h-screen bg-[#f3f7fa] transition-colors md:flex dark:bg-black">
       <DesktopSidebar {...navProps} />
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">

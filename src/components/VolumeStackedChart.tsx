@@ -168,13 +168,13 @@ export function VolumeStackedChart({ weekDates, workouts }: VolumeStackedChartPr
           {mounted && (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dailyData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#213447" : "#dce5ee"} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
                 <XAxis dataKey="day" tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 12 }} />
                 <YAxis tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 12 }} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: isDark ? "#14212f" : "#ffffff",
-                    borderColor: isDark ? "#31485f" : "#d5dfe9",
+                    backgroundColor: isDark ? "#0f1115" : "#ffffff",
+                    borderColor: isDark ? "#303640" : "#d5dfe9",
                     color: isDark ? "#ffffff" : "#0c1722",
                     borderRadius: "0.5rem",
                     fontSize: "12px",

@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Suivi physiologique 3 zones, planification structurée et export IA local.",
     start_url: "/",
     display: "standalone",
-    background_color: "#0d1721",
+    background_color: "#000000",
     theme_color: "#0e5fa8",
     orientation: "any",
     icons: [

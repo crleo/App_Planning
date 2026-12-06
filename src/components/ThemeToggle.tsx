@@ -54,7 +54,7 @@ export function ThemeToggle({ showLabel = false, className = "" }: ThemeTogglePr
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", nextIsDark ? "#0d1721" : "#f3f7fa");
+      metaTheme.setAttribute("content", nextIsDark ? "#000000" : "#f3f7fa");
     }
   };
 

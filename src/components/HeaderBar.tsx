@@ -106,7 +106,7 @@ export function DesktopSidebar({
   const analysisTabs = DESKTOP_TABS.filter((t) => t.section === "analysis");
 
   return (
-    <aside className="sticky top-0 z-30 hidden h-screen w-56 shrink-0 flex-col justify-between border-r border-slate-200 bg-white px-3 py-4 transition-colors print:hidden md:flex lg:w-60 dark:border-slate-800 dark:bg-[#101c28]">
+    <aside className="sticky top-0 z-30 hidden h-screen w-56 shrink-0 flex-col justify-between border-r border-slate-200 bg-white px-3 py-4 transition-colors print:hidden md:flex lg:w-60 dark:border-slate-800 dark:bg-[#050505]">
       <div className="space-y-5">
         {/* Identité Endurance */}
         <div className="flex items-center gap-2.5 px-1.5">
@@ -268,7 +268,7 @@ export function MobileTopBar({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-[#101c28]/95">
+    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-black/95">
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-emerald-500 text-white">
@@ -414,7 +414,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Navigation principale"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-[#101c28]/95"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-black/95"
     >
       <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
         {MOBILE_GROUPS.map((group) => {
