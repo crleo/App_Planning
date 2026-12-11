@@ -2,13 +2,18 @@ import { and, desc, gte, inArray, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import {
+  dailyNutrition,
   dailyWellness,
   racePlans,
   trainingPlans,
   workouts,
   workoutStreams,
 } from "@/db/schema";
-import { getUserSettings } from "@/actions/workout-actions";
+import { getNutritionSettings, getUserSettings } from "@/actions/workout-actions";
+import {
+  resolveDayNutrition,
+  summarizeMultiDayNutrition,
+} from "@/lib/nutrition/daily-resolver";
 import {
   addDaysISO,
   formatDistanceKm,
@@ -34,6 +39,7 @@ export type PromptPresetId =
   | "weekly_review"
   | "next_week_adjust"
   | "fatigue_recovery"
+  | "nutrition_reds"
   | "zones_polarization"
   | "race_taper"
   | "custom";
@@ -49,6 +55,7 @@ export interface MarkdownExportOptions {
   includeZones4w?: boolean;
   includeWorkoutStructures?: boolean;
   includeWellness?: boolean;
+  includeNutrition?: boolean;
   includeUpcoming?: boolean;
   includeObjectives?: boolean;
   includeJsonWorkoutInstruction?: boolean;
@@ -80,6 +87,13 @@ export const PROMPT_PRESETS: Array<{
     description: "Croise découplage aérobie, monotonie, interférences, sommeil et FC repos.",
     question:
       "Réalise un audit approfondi de mon état de fatigue : découplage aérobie, monotonie/contrainte de Foster, charge interne sRPE vs charge externe TSS, conflits d'interférence endurance/musculation et tendance de récupération matinale. Dois-je alléger les prochains jours ?",
+  },
+  {
+    id: "nutrition_reds",
+    label: "Audit Nutrition & Disponibilité Énergétique (RED-S)",
+    description: "Analyse DEJ nette, apports P/G/L, périodisation glucidique et risque LEA/RED-S.",
+    question:
+      "Analyse mon suivi nutritionnel et énergétique sur la période : cohérence entre mes dépenses nettes (DEJ par jour, pas NEAT, coût des séances) et mes apports réels (EI, Protéines, Glucides repas/effort en g/kg, Lipides). Détecte tout risque de basse disponibilité énergétique (LEA / RED-S) ou de sous-ravitaillement autour des séances clés, et propose un plan d'apports journalier adapté à mes prochaines séances.",
   },
   {
     id: "zones_polarization",
@@ -249,8 +263,17 @@ export async function generateWeeklyMarkdownReport(options: MarkdownExportOption
   const fourteenDaysAhead = addDaysISO(todayStr, 14);
   const wellnessStart = addDaysISO(range.startDate, -7);
 
-  const [settings, allWorkouts, wellnessRows, planRows, racePlanRows] = await Promise.all([
+  const [
+    settings,
+    nutriSettings,
+    allWorkouts,
+    wellnessRows,
+    dailyNutritionRows,
+    planRows,
+    racePlanRows,
+  ] = await Promise.all([
     getUserSettings(),
+    getNutritionSettings(),
     db
       .select()
       .from(workouts)
@@ -260,6 +283,16 @@ export async function generateWeeklyMarkdownReport(options: MarkdownExportOption
       .from(dailyWellness)
       .where(and(gte(dailyWellness.date, wellnessStart), lte(dailyWellness.date, todayStr)))
       .orderBy(desc(dailyWellness.date)),
+    db
+      .select()
+      .from(dailyNutrition)
+      .where(
+        and(
+          gte(dailyNutrition.date, range.startDate),
+          lte(dailyNutrition.date, range.endDate)
+        )
+      )
+      .orderBy(desc(dailyNutrition.date)),
     db.select().from(trainingPlans).orderBy(desc(trainingPlans.createdAt)),
     db.select().from(racePlans).orderBy(desc(racePlans.id)),
   ]);
@@ -337,6 +370,7 @@ export async function generateWeeklyMarkdownReport(options: MarkdownExportOption
   const includeZones4w = options.includeZones4w ?? true;
   const includeWorkoutStructures = options.includeWorkoutStructures ?? true;
   const includeWellness = options.includeWellness ?? true;
+  const includeNutrition = options.includeNutrition ?? true;
   const includeUpcoming = options.includeUpcoming ?? true;
   const includeObjectives = options.includeObjectives ?? true;
   const includeJsonWorkoutInstruction = options.includeJsonWorkoutInstruction ?? true;
@@ -599,13 +633,95 @@ export async function generateWeeklyMarkdownReport(options: MarkdownExportOption
     lines.push("");
   }
 
+  // Suivi Nutritionnel & Disponibilité Énergétique (DEJ v4)
+  if (includeNutrition) {
+    lines.push("## 8. Suivi Nutritionnel & Bilan Énergétique (Modèle DEJ v4 « Zéro Double-Comptage »)");
+    lines.push("");
+
+    const nutriMap = new Map(dailyNutritionRows.map((n) => [n.date, n]));
+    const workoutsByDay = new Map<string, typeof allWorkouts>();
+    for (const w of allWorkouts) {
+      const arr = workoutsByDay.get(w.date) ?? [];
+      arr.push(w);
+      workoutsByDay.set(w.date, arr);
+    }
+
+    const periodDays: string[] = [];
+    let cursor = range.startDate;
+    while (cursor <= range.endDate && periodDays.length < 35) {
+      periodDays.push(cursor);
+      cursor = addDaysISO(cursor, 1);
+    }
+
+    const resolvedNutriDays = periodDays.map((d) =>
+      resolveDayNutrition({
+        date: d,
+        todayStr,
+        workoutsOnDate: workoutsByDay.get(d) ?? [],
+        userSettings: settings,
+        nutritionSettings: nutriSettings,
+        dailyEntry: nutriMap.get(d) ?? null,
+        wellnessHistory: wellnessRows,
+      })
+    );
+
+    const elapsedNutriDays = resolvedNutriDays.filter((d) => d.date <= todayStr);
+    const nutriSummary = summarizeMultiDayNutrition(
+      elapsedNutriDays.length > 0 ? elapsedNutriDays : resolvedNutriDays
+    );
+
+    lines.push(
+      `- **Profil métabolique** : ${nutriSettings.sex}, ${nutriSettings.heightCm} cm, posture de base \`${nutriSettings.posturalProfile}\`, cible pas par défaut \`${nutriSettings.defaultDailySteps} pas/j\``
+    );
+    lines.push(
+      `- **DEJ moyenne sur la période** : **${Math.round(nutriSummary.avgDejKcal)} kcal/j** (cumul ${Math.round(nutriSummary.totalDejKcal)} kcal sur ${nutriSummary.daysCount} j, pas moyens ${nutriSummary.avgSteps}/j)`
+    );
+    if (nutriSummary.loggedIntakeDaysCount > 0) {
+      lines.push(
+        `- **Apports saisis (${nutriSummary.loggedIntakeDaysCount}/${nutriSummary.daysCount} j)** : **${Math.round(nutriSummary.avgLoggedEiKcal)} kcal/j** en moyenne (P: ${Math.round(nutriSummary.avgLoggedProteinG)}g • G: ${Math.round(nutriSummary.avgLoggedCarbsG)}g • L: ${Math.round(nutriSummary.avgLoggedFatG)}g) → **Bilan moyen ${nutriSummary.avgLoggedBalanceKcal >= 0 ? "+" : ""}${Math.round(nutriSummary.avgLoggedBalanceKcal)} kcal/j** (cumul ${nutriSummary.cumulativeBalanceLoggedKcal >= 0 ? "+" : ""}${Math.round(nutriSummary.cumulativeBalanceLoggedKcal)} kcal)`
+      );
+    } else {
+      lines.push(
+        "- _Aucun apport alimentaire (grammes P/G/L) saisi sur la période : les DEJ ci-dessous sont calculées en Mode A (Point fixe maintien)._"
+      );
+    }
+    lines.push("");
+
+    lines.push(
+      "| Date | Poids | Pas | Sport net | DEJ | Cible P / G / L | Apport réel (P / G_rep+G_eff / L) | Bilan Δ | Niveau Glucidique |"
+    );
+    lines.push(
+      "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |"
+    );
+    for (const d of resolvedNutriDays) {
+      const sportNet = Math.round(
+        d.dej.runDailyKcal +
+          d.dej.bikeDailyKcal +
+          d.dej.strengthDailyKcal +
+          d.dej.otherMetDailyKcal
+      );
+      const rec = d.dej.recommendation;
+      const intakeCell = d.hasLoggedIntake
+        ? `${Math.round(d.dej.actualIntakeAudit.energyIntakeKcal)} kcal (${Math.round(d.intake.proteinG)}/${Math.round(d.intake.carbsMealG)}+${Math.round(d.intake.carbsEffortG)}/${Math.round(d.intake.fatG)}g${d.intake.directKcal > 0 ? ` + ${Math.round(d.intake.directKcal)} kcal directes` : ""})`
+        : "—";
+      const deltaCell = d.hasLoggedIntake
+        ? `${d.dej.actualIntakeAudit.energyBalanceKcal >= 0 ? "+" : ""}${Math.round(d.dej.actualIntakeAudit.energyBalanceKcal)} kcal`
+        : "—";
+
+      lines.push(
+        `| ${formatDateFr(d.date)} | ${d.weightKg.toFixed(1)} kg | ${d.steps}${d.isEstimatedSteps ? "*" : ""} | +${sportNet} kcal | **${Math.round(d.dej.dejKcal)} kcal** | ${Math.round(rec.protein.grams)}/${Math.round(rec.carbs.grams)}/${Math.round(rec.fat.grams)}g | ${intakeCell} | ${deltaCell} | ${rec.headline} (${rec.carbs.gPerKg.toFixed(1)} g/kg) |`
+      );
+    }
+    lines.push("");
+  }
+
   // Semaine planifiée à venir
   if (includeUpcoming) {
     const upcoming = allWorkouts
       .filter((w) => w.status === "planned" && w.date >= todayStr)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(0, 14);
-    lines.push("## 8. Séances planifiées à venir");
+    lines.push("## 9. Séances planifiées à venir");
     lines.push("");
     if (upcoming.length === 0) {
       lines.push("_Aucune séance planifiée sur les 14 prochains jours._");
@@ -623,7 +739,7 @@ export async function generateWeeklyMarkdownReport(options: MarkdownExportOption
   if (includeObjectives) {
     const activePlans = planRows.filter((p) => p.status !== "archived" && p.targetRaceDate >= todayStr);
     const activeRaces = racePlanRows.filter((r) => !r.raceDate || r.raceDate >= todayStr);
-    lines.push("## 9. Objectifs & Courses à venir");
+    lines.push("## 10. Objectifs & Courses à venir");
     lines.push("");
     if (activePlans.length === 0 && activeRaces.length === 0) {
       lines.push("_Aucun objectif de course configuré._");

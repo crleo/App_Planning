@@ -1,0 +1,3103 @@
+{
+  "source": "Compendium 2011 (Ainsworth et al.) — Calculette DEJ v4",
+  "categories": [
+    "Course à pied",
+    "Cyclisme & vélo",
+    "Marche & randonnée",
+    "Salle, fitness & musculation",
+    "Natation & sports nautiques",
+    "Sports d'hiver & glace",
+    "Sports collectifs",
+    "Sports de raquette",
+    "Sports de combat, arts martiaux & tai-chi",
+    "Athlétisme, gym, trampoline & corde à sauter",
+    "Escalade, orientation & sports aériens",
+    "Équitation",
+    "Roller & skate",
+    "Danse",
+    "Golf, boules & jeux d'adresse",
+    "Autres (sports mécaniques, coaching…)",
+    "Pêche & chasse",
+    "Jardinage & travaux extérieurs"
+  ],
+  "activities": [
+    {
+      "code": "12010",
+      "category": "Course à pied",
+      "label": "Combinaison jogging/marche (composant jogging inférieur à 10 minutes) · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "12150",
+      "category": "Course à pied",
+      "label": "Courir · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "12060",
+      "category": "Course à pied",
+      "label": "Courir à 10.8 km/h (5,5 min/km) · 10,5 MET",
+      "met": 10.5
+    },
+    {
+      "code": "12070",
+      "category": "Course à pied",
+      "label": "Courir à 11,25 km/h (5,3 min/km) · 11 MET",
+      "met": 11
+    },
+    {
+      "code": "12080",
+      "category": "Course à pied",
+      "label": "Courir à 12 km/h (5 min/km) · 11,5 MET",
+      "met": 11.5
+    },
+    {
+      "code": "12090",
+      "category": "Course à pied",
+      "label": "Courir à 12,9 km/h (4,65 min/km) · 11,8 MET",
+      "met": 11.8
+    },
+    {
+      "code": "12100",
+      "category": "Course à pied",
+      "label": "Courir à 13,8 km/h (4,3 min/km) · 12,3 MET",
+      "met": 12.3
+    },
+    {
+      "code": "12110",
+      "category": "Course à pied",
+      "label": "Courir à 14,5 km/h (4,1 min/km) · 12,8 MET",
+      "met": 12.8
+    },
+    {
+      "code": "12120",
+      "category": "Course à pied",
+      "label": "Courir à 16 km/h (3,75 min/km) · 14,5 MET",
+      "met": 14.5
+    },
+    {
+      "code": "12130",
+      "category": "Course à pied",
+      "label": "Courir à 17,7 km/h (3,4 min/km) · 16 MET",
+      "met": 16
+    },
+    {
+      "code": "12132",
+      "category": "Course à pied",
+      "label": "Courir à 19,3 km/h (3,1 min/km) · 19 MET",
+      "met": 19
+    },
+    {
+      "code": "12134",
+      "category": "Course à pied",
+      "label": "Courir à 20,9 km/h (2,9 min/km) · 19,8 MET",
+      "met": 19.8
+    },
+    {
+      "code": "12135",
+      "category": "Course à pied",
+      "label": "Courir à 22,5 km/h (2,66 min/km) · 23 MET",
+      "met": 23
+    },
+    {
+      "code": "12029",
+      "category": "Course à pied",
+      "label": "Courir à 6,5 km/h (9 min/km) · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "12030",
+      "category": "Course à pied",
+      "label": "Courir à 8 km/h (7,5 min/km) · 8,3 MET",
+      "met": 8.3
+    },
+    {
+      "code": "12040",
+      "category": "Course à pied",
+      "label": "Courir à 8,4 km/h (7,3 min/km) · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "12050",
+      "category": "Course à pied",
+      "label": "Courir à 9,6 km/h (6,25 min/km) · 9,8 MET",
+      "met": 9.8
+    },
+    {
+      "code": "12140",
+      "category": "Course à pied",
+      "label": "Courir, cross · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "12190",
+      "category": "Course à pied",
+      "label": "Courir, entraînement, pousser un fauteuil roulant ou landau · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "12170",
+      "category": "Course à pied",
+      "label": "Courir, escaliers, montée · 15 MET",
+      "met": 15
+    },
+    {
+      "code": "12200",
+      "category": "Course à pied",
+      "label": "Courir, marathon · 13,3 MET",
+      "met": 13.3
+    },
+    {
+      "code": "12180",
+      "category": "Course à pied",
+      "label": "Courir, sur une piste, entraînement d’équipe · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "00000",
+      "category": "Course à pied",
+      "label": "Jogging (cross) · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "00000",
+      "category": "Course à pied",
+      "label": "Jogging / marche · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "00000",
+      "category": "Course à pied",
+      "label": "Jogging à 13 km/h (4,5 min/km) · 13,5 MET",
+      "met": 13.5
+    },
+    {
+      "code": "00000",
+      "category": "Course à pied",
+      "label": "Jogging à 8 km/h (7 min/km) · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "00000",
+      "category": "Course à pied",
+      "label": "Jogging à 9,5 km/h (6 min/km) · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "00000",
+      "category": "Course à pied",
+      "label": "Jogging sur tapis · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "12020",
+      "category": "Course à pied",
+      "label": "Jogging, général · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "12027",
+      "category": "Course à pied",
+      "label": "Jogging, sur un mini-trampoline · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "12025",
+      "category": "Course à pied",
+      "label": "Jogging, sur-place · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "01020",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, 16-19,2 km/h, loisirs, rythme lent, effort léger · 6,8 MET",
+      "met": 6.8
+    },
+    {
+      "code": "01065",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, 19,3 km/h, assis, mains sur les cocottes de frein ou en bas du guidon, 80 tr/min · 8,5 MET",
+      "met": 8.5
+    },
+    {
+      "code": "01066",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, 19,3 km/h, en danseuse, mains sur les cocottes de frein, 60 tr/min · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "01030",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, 19,3-22,4 km/h, loisirs, effort modéré · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "01040",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, 22,5-25,6 km/h, course ou loisirs, rythme rapide, effort vigoureux · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "01050",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, 25,7-30,6 km/h, course/sans aspiration ou > 30,6 km/h avec aspiration, rythme très rapide, course générale · 12 MET",
+      "met": 12
+    },
+    {
+      "code": "01010",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, <16 km/h, loisirs, pour aller au travail ou pour le plaisir · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "01060",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, > 32 km/h, course, sans aspiration · 15,8 MET",
+      "met": 15.8
+    },
+    {
+      "code": "01008",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, BMX · 8,5 MET",
+      "met": 8.5
+    },
+    {
+      "code": "01004",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, en montagne, en compétition, en course · 16 MET",
+      "met": 16
+    },
+    {
+      "code": "01003",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, en montagne, en montée, effort vigoureux · 14 MET",
+      "met": 14
+    },
+    {
+      "code": "01009",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, en montagne, général · 8,5 MET",
+      "met": 8.5
+    },
+    {
+      "code": "01015",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, général · 7,5 MET",
+      "met": 7.5
+    },
+    {
+      "code": "01019",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, loisir, 15 km/h · 5,8 MET",
+      "met": 5.8
+    },
+    {
+      "code": "01018",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, loisir, 9 km/h · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "01011",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, pour aller/revenir du travail, à son rythme · 6,8 MET",
+      "met": 6.8
+    },
+    {
+      "code": "01013",
+      "category": "Cyclisme & vélo",
+      "label": "Cyclisme, sur terre ou route de campagne, rythme modéré · 5,8 MET",
+      "met": 5.8
+    },
+    {
+      "code": "01070",
+      "category": "Cyclisme & vélo",
+      "label": "Monocyclisme · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "00000",
+      "category": "Cyclisme & vélo",
+      "label": "Vélo (+30 km/h) · 14 MET",
+      "met": 14
+    },
+    {
+      "code": "00000",
+      "category": "Cyclisme & vélo",
+      "label": "Vélo (19 à 22km/h) · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "00000",
+      "category": "Cyclisme & vélo",
+      "label": "Vélo (22 à 26 km/h) · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "00000",
+      "category": "Cyclisme & vélo",
+      "label": "Vélo (promenade) · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "17085",
+      "category": "Marche & randonnée",
+      "label": "Admirer les oiseaux, marche lente · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "17031",
+      "category": "Marche & randonnée",
+      "label": "Charger/décharger une voiture impliquant de la marche · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "17070",
+      "category": "Marche & randonnée",
+      "label": "Descendre des escaliers · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "00000",
+      "category": "Marche & randonnée",
+      "label": "Marche · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "00000",
+      "category": "Marche & randonnée",
+      "label": "Marche (+5,5 km/h) · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "00000",
+      "category": "Marche & randonnée",
+      "label": "Marche (compétition) · 6,5 MET",
+      "met": 6.5
+    },
+    {
+      "code": "17110",
+      "category": "Marche & randonnée",
+      "label": "Marche athlétique · 6,5 MET",
+      "met": 6.5
+    },
+    {
+      "code": "17090",
+      "category": "Marche & randonnée",
+      "label": "Marche militaire rapide, sans sac · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "17088",
+      "category": "Marche & randonnée",
+      "label": "Marche militaire, vitesse modérée, sans sac · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "17152",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 3 km/h, à plat, rythme lent, sol ferme · 2,8 MET",
+      "met": 2.8
+    },
+    {
+      "code": "17170",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 4 km/h, à plat, sol ferme · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "17180",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 4 km/h, en descente · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "17190",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 4,5-5 km/h, à plat, rythme modéré, sol ferme · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "17210",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 4,5-5,5 km/h, en montée de 1 à 5 % · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "17211",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 4,5-5,5 km/h, en montée de 6-15 % · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "17200",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 5,5 km/h, à plat, rythme rapide, sol ferme, marcher pour faire de l'exercice · 4,3 MET",
+      "met": 4.3
+    },
+    {
+      "code": "17220",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 6,5 km/h, à plat, sol ferme, rythme très rapide · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "17230",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 7 km/h, à plat, sol ferme, rythme extrêmement rapide · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "17231",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 8 km/h, à plat, sol ferme · 8,3 MET",
+      "met": 8.3
+    },
+    {
+      "code": "17235",
+      "category": "Marche & randonnée",
+      "label": "Marcher à 8 km/h, en montée de 3 % · 9,8 MET",
+      "met": 9.8
+    },
+    {
+      "code": "17150",
+      "category": "Marche & randonnée",
+      "label": "Marcher à la maison · 2 MET",
+      "met": 2
+    },
+    {
+      "code": "17151",
+      "category": "Marche & randonnée",
+      "label": "Marcher à moins de 3 km/h, à plat, flâner, rythme très lent · 2 MET",
+      "met": 2
+    },
+    {
+      "code": "17262",
+      "category": "Marche & randonnée",
+      "label": "Marcher à un rythme normal, dans un champ labouré ou dans du sable · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "17260",
+      "category": "Marche & randonnée",
+      "label": "Marcher dans l'herbe · 4,8 MET",
+      "met": 4.8
+    },
+    {
+      "code": "17161",
+      "category": "Marche & randonnée",
+      "label": "Marcher de la maison à la voiture ou au bus, de la voiture ou du bus vers d'autres endroits, de la voiture ou du bus vers et depuis le lieu de travail · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "17270",
+      "category": "Marche & randonnée",
+      "label": "Marcher pour aller au travail ou à l'école · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "17160",
+      "category": "Marche & randonnée",
+      "label": "Marcher pour le plaisir · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "17250",
+      "category": "Marche & randonnée",
+      "label": "Marcher pour le plaisir, pause de travail · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "17302",
+      "category": "Marche & randonnée",
+      "label": "Marcher pour l’exercice à 5,5-6,5 km/h avec des bâtons de ski, marche nordique, à plat, rythme modéré · 4,8 MET",
+      "met": 4.8
+    },
+    {
+      "code": "17305",
+      "category": "Marche & randonnée",
+      "label": "Marcher pour l’exercice à 8 km/h avec des bâtons de ski, marche nordique, à plat, rythme rapide · 9,5 MET",
+      "met": 9.5
+    },
+    {
+      "code": "17310",
+      "category": "Marche & randonnée",
+      "label": "Marcher pour l’exercice avec des bâtons de ski, marche nordique, en montée · 6,8 MET",
+      "met": 6.8
+    },
+    {
+      "code": "17280",
+      "category": "Marche & randonnée",
+      "label": "Marcher vers et depuis une dépendance · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "17162",
+      "category": "Marche & randonnée",
+      "label": "Marcher vers la maison du voisin ou la maison familiale dans un but social · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "17325",
+      "category": "Marche & randonnée",
+      "label": "Marcher, en arrière à 5,5 km/h, en montée de 5% · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "17320",
+      "category": "Marche & randonnée",
+      "label": "Marcher, en arrière, 5,5 km/h, à plat · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "17133",
+      "category": "Marche & randonnée",
+      "label": "Monter des escaliers, rythme lent · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "17134",
+      "category": "Marche & randonnée",
+      "label": "Monter des escaliers, rythme rapide · 8,8 MET",
+      "met": 8.8
+    },
+    {
+      "code": "17130",
+      "category": "Marche & randonnée",
+      "label": "Monter des escaliers, utiliser ou monter sur une échelle · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "17021",
+      "category": "Marche & randonnée",
+      "label": "Porter un enfant de 7 kg, marche lente · 2,3 MET",
+      "met": 2.3
+    },
+    {
+      "code": "17030",
+      "category": "Marche & randonnée",
+      "label": "Porter une charge > 34 kg en montant des escaliers · 12 MET",
+      "met": 12
+    },
+    {
+      "code": "17026",
+      "category": "Marche & randonnée",
+      "label": "Porter une charge de 0,5-7 kg en montant des escaliers · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "17028",
+      "category": "Marche & randonnée",
+      "label": "Porter une charge de 11-22 kg en montant des escaliers · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "17029",
+      "category": "Marche & randonnée",
+      "label": "Porter une charge de 22-33 kg en montant des escaliers · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "17020",
+      "category": "Marche & randonnée",
+      "label": "Porter une charge de 7 kg (par ex. valise), à plat ou en descendant des escaliers · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "17027",
+      "category": "Marche & randonnée",
+      "label": "Porter une charge de 7-11 kg en montant des escaliers · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "17025",
+      "category": "Marche & randonnée",
+      "label": "Porter une charge en montant des escaliers, général · 8,3 MET",
+      "met": 8.3
+    },
+    {
+      "code": "17100",
+      "category": "Marche & randonnée",
+      "label": "Pousser ou tirer une poussette avec un enfant ou marcher avec des enfants, 4 à 5 km/h · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "17105",
+      "category": "Marche & randonnée",
+      "label": "Pousser un fauteuil roulant, cadre privé · 3,8 MET",
+      "met": 3.8
+    },
+    {
+      "code": "17165",
+      "category": "Marche & randonnée",
+      "label": "Promener le chien · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "17010",
+      "category": "Marche & randonnée",
+      "label": "Randonnée · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "17012",
+      "category": "Marche & randonnée",
+      "label": "Randonnée ou marche organisée avec un sac à dos · 7,8 MET",
+      "met": 7.8
+    },
+    {
+      "code": "17080",
+      "category": "Marche & randonnée",
+      "label": "Randonnée, à travers champs · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "17035",
+      "category": "Marche & randonnée",
+      "label": "Randonner en collines en portant une charge de 0 à 4 kg · 6,5 MET",
+      "met": 6.5
+    },
+    {
+      "code": "17040",
+      "category": "Marche & randonnée",
+      "label": "Randonner en collines en portant une charge de 4,5 à 9 kg · 7,3 MET",
+      "met": 7.3
+    },
+    {
+      "code": "17050",
+      "category": "Marche & randonnée",
+      "label": "Randonner en collines en portant une charge de 9,5 à 19 kg · 8,3 MET",
+      "met": 8.3
+    },
+    {
+      "code": "17060",
+      "category": "Marche & randonnée",
+      "label": "Randonner en collines en portant une charge supérieure à 19 kg · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "17033",
+      "category": "Marche & randonnée",
+      "label": "Randonner en collines, sans charge · 6,3 MET",
+      "met": 6.3
+    },
+    {
+      "code": "17082",
+      "category": "Marche & randonnée",
+      "label": "Randonner ou marcher à allure normale à travers champs et versants de colline · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "17140",
+      "category": "Marche & randonnée",
+      "label": "Utiliser des béquilles · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "02200",
+      "category": "Salle, fitness & musculation",
+      "label": "Activités physiques néozélandaises (par ex. Haka Powhiri, Moteatea, Waita Tira, Whakawatea, etc.), général, effort modéré · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "02205",
+      "category": "Salle, fitness & musculation",
+      "label": "Activités physiques néozélandaises (par ex. Haka, Taiahab), général, effort vigoureux · 6,8 MET",
+      "met": 6.8
+    },
+    {
+      "code": "02120",
+      "category": "Salle, fitness & musculation",
+      "label": "Aérobic aquatique, gymnastique suédoise aquatique, exercices dans l’eau · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "02135",
+      "category": "Salle, fitness & musculation",
+      "label": "Bain à remous, position assise · 1,3 MET",
+      "met": 1.3
+    },
+    {
+      "code": "02112",
+      "category": "Salle, fitness & musculation",
+      "label": "Ballon d’exercice thérapeutique, exercice au Fitball · 2,8 MET",
+      "met": 2.8
+    },
+    {
+      "code": "02068",
+      "category": "Salle, fitness & musculation",
+      "label": "Corde à sauter, général · 12,3 MET",
+      "met": 12.3
+    },
+    {
+      "code": "02110",
+      "category": "Salle, fitness & musculation",
+      "label": "Cours d’exercices (par ex. aérobic, aquagym) · 6,8 MET",
+      "met": 6.8
+    },
+    {
+      "code": "00000",
+      "category": "Salle, fitness & musculation",
+      "label": "Crossfit · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "02013",
+      "category": "Salle, fitness & musculation",
+      "label": "Cyclisme, vélo d'appartement, 101-160 watts, effort vigoureux · 8,8 MET",
+      "met": 8.8
+    },
+    {
+      "code": "02014",
+      "category": "Salle, fitness & musculation",
+      "label": "Cyclisme, vélo d'appartement, 161-200 watts, effort vigoureux · 11 MET",
+      "met": 11
+    },
+    {
+      "code": "02015",
+      "category": "Salle, fitness & musculation",
+      "label": "Cyclisme, vélo d'appartement, 201-270 watts, effort très vigoureux · 14 MET",
+      "met": 14
+    },
+    {
+      "code": "02011",
+      "category": "Salle, fitness & musculation",
+      "label": "Cyclisme, vélo d'appartement, 30-50 watts, effort très léger à léger · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "02017",
+      "category": "Salle, fitness & musculation",
+      "label": "Cyclisme, vélo d'appartement, 51-89 watts, effort léger à modéré · 4,8 MET",
+      "met": 4.8
+    },
+    {
+      "code": "02012",
+      "category": "Salle, fitness & musculation",
+      "label": "Cyclisme, vélo d'appartement, 90-100 watts, effort modéré à vigoureux · 6,8 MET",
+      "met": 6.8
+    },
+    {
+      "code": "02010",
+      "category": "Salle, fitness & musculation",
+      "label": "Cyclisme, vélo d'appartement, général · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "02019",
+      "category": "Salle, fitness & musculation",
+      "label": "Cyclisme, vélo d’appartement, cardiovélo · 8,5 MET",
+      "met": 8.5
+    },
+    {
+      "code": "02040",
+      "category": "Salle, fitness & musculation",
+      "label": "Entraînement en circuit, avec des haltères, comprenant des mouvements d'aérobic avec un temps de repos minimal, général, effort vigoureux · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "02035",
+      "category": "Salle, fitness & musculation",
+      "label": "Entraînement en circuit, effort modéré · 4,3 MET",
+      "met": 4.3
+    },
+    {
+      "code": "02054",
+      "category": "Salle, fitness & musculation",
+      "label": "Entraînement en résistance (à une masse), exercices multiples, 8-15 répétitions à des résistances variées · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "02052",
+      "category": "Salle, fitness & musculation",
+      "label": "Entraînement en résistance (à une masse), squats, effort lent ou explosif · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "02050",
+      "category": "Salle, fitness & musculation",
+      "label": "Entraînement en résistance (haltérophilie, poids libre, nautilus ou universel), force athlétique ou body-building, effort vigoureux · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "02064",
+      "category": "Salle, fitness & musculation",
+      "label": "Exercice à la maison, général · 3,8 MET",
+      "met": 3.8
+    },
+    {
+      "code": "02062",
+      "category": "Salle, fitness & musculation",
+      "label": "Exercice de club de remise en forme, cours de conditionnement · 7,8 MET",
+      "met": 7.8
+    },
+    {
+      "code": "02060",
+      "category": "Salle, fitness & musculation",
+      "label": "Exercice de club de remise en forme, général · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "02061",
+      "category": "Salle, fitness & musculation",
+      "label": "Exercice de club de remise en forme, général, gym/musculation en une même séance · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "02045",
+      "category": "Salle, fitness & musculation",
+      "label": "Exercices CurvesTM chez les femmes · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "02143",
+      "category": "Salle, fitness & musculation",
+      "label": "Exercices de gymnastique en vidéo, programmes TV de remise en forme (par ex. entraînement cardio-pulmonaire), effort modéré · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "02146",
+      "category": "Salle, fitness & musculation",
+      "label": "Exercices de gymnastique en vidéo, programmes TV de remise en forme (par ex. entraînement cardio-pulmonaire), effort vigoureux · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "02140",
+      "category": "Salle, fitness & musculation",
+      "label": "Exercices de gymnastique en vidéo, programmes TV de remise en forme (par ex. yoga, stretching), effort léger · 2,3 MET",
+      "met": 2.3
+    },
+    {
+      "code": "02115",
+      "category": "Salle, fitness & musculation",
+      "label": "Exercices du haut du corps, ergomètre à bras · 2,8 MET",
+      "met": 2.8
+    },
+    {
+      "code": "02117",
+      "category": "Salle, fitness & musculation",
+      "label": "Exercices du haut du corps, vélo d’appartement – Airdyne (bras uniquement) 40 tr/min, effort modéré · 4,3 MET",
+      "met": 4.3
+    },
+    {
+      "code": "00000",
+      "category": "Salle, fitness & musculation",
+      "label": "Fitness (cours collectifs) · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "02020",
+      "category": "Salle, fitness & musculation",
+      "label": "Gymnastique suédoise (par ex. pompes, abdominaux, tractions, sauts en écart), effort vigoureux · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "02022",
+      "category": "Salle, fitness & musculation",
+      "label": "Gymnastique suédoise (par ex. pompes, redressements assis, fentes), effort modéré · 3,8 MET",
+      "met": 3.8
+    },
+    {
+      "code": "02024",
+      "category": "Salle, fitness & musculation",
+      "label": "Gymnastique suédoise (par ex. redressements assis, abdominaux), effort léger · 2,8 MET",
+      "met": 2.8
+    },
+    {
+      "code": "02030",
+      "category": "Salle, fitness & musculation",
+      "label": "Gymnastique suédoise, effort léger à modéré, général (par ex. exercices pour le dos), monter et descendre les escaliers · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "02001",
+      "category": "Salle, fitness & musculation",
+      "label": "Jeu vidéo réclamant une activité (par ex. Wii Fit), effort léger (par ex. position d’équilibre, yoga) · 2,3 MET",
+      "met": 2.3
+    },
+    {
+      "code": "02003",
+      "category": "Salle, fitness & musculation",
+      "label": "Jeu vidéo réclamant une activité (par ex. Wii Fit), effort modéré (par ex. aérobic, résistance) · 3,8 MET",
+      "met": 3.8
+    },
+    {
+      "code": "02005",
+      "category": "Salle, fitness & musculation",
+      "label": "Jeu vidéo/d’arcade réclamant une activité (par ex. Exergaming, Dance Dance Revolution), effort vigoureux · 7,2 MET",
+      "met": 7.2
+    },
+    {
+      "code": "02080",
+      "category": "Salle, fitness & musculation",
+      "label": "Machine d'entraînement au ski, général · 6,8 MET",
+      "met": 6.8
+    },
+    {
+      "code": "02048",
+      "category": "Salle, fitness & musculation",
+      "label": "Machine elliptique, effort modéré · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "00000",
+      "category": "Salle, fitness & musculation",
+      "label": "Musculation · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "02008",
+      "category": "Salle, fitness & musculation",
+      "label": "Parcours d’obstacle de type militaire, programme de formation de camp d’entraînement · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "02105",
+      "category": "Salle, fitness & musculation",
+      "label": "Pilates, général · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "02073",
+      "category": "Salle, fitness & musculation",
+      "label": "Rame, rameur d'appartement, 150 watts, effort vigoureux · 8,5 MET",
+      "met": 8.5
+    },
+    {
+      "code": "02074",
+      "category": "Salle, fitness & musculation",
+      "label": "Rame, rameur d'appartement, 200 watts, effort très vigoureux · 12 MET",
+      "met": 12
+    },
+    {
+      "code": "02070",
+      "category": "Salle, fitness & musculation",
+      "label": "Rame, rameur d'appartement, général, effort vigoureux · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "02072",
+      "category": "Salle, fitness & musculation",
+      "label": "Rame, rameur d’appartement, 100 watts, effort modéré · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "02071",
+      "category": "Salle, fitness & musculation",
+      "label": "Rame, rameur d’appartement, général, effort modéré · 4,8 MET",
+      "met": 4.8
+    },
+    {
+      "code": "02090",
+      "category": "Salle, fitness & musculation",
+      "label": "Slimnastics, jazzercise · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "02101",
+      "category": "Salle, fitness & musculation",
+      "label": "Stretching doux · 2,3 MET",
+      "met": 2.3
+    },
+    {
+      "code": "02065",
+      "category": "Salle, fitness & musculation",
+      "label": "Tapis de course, général · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "02085",
+      "category": "Salle, fitness & musculation",
+      "label": "Tapis pour glissements latéraux, général · 11 MET",
+      "met": 11
+    },
+    {
+      "code": "00000",
+      "category": "Salle, fitness & musculation",
+      "label": "Vélo d'appartement (+200w) · 11 MET",
+      "met": 11
+    },
+    {
+      "code": "00000",
+      "category": "Salle, fitness & musculation",
+      "label": "Vélo d'appartement (100w) · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "00000",
+      "category": "Salle, fitness & musculation",
+      "label": "Vélo d'appartement (150w) · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "00000",
+      "category": "Salle, fitness & musculation",
+      "label": "Vélo d'appartement (50w) · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "00000",
+      "category": "Salle, fitness & musculation",
+      "label": "Yoga · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "02150",
+      "category": "Salle, fitness & musculation",
+      "label": "Yoga, Hatha · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "02170",
+      "category": "Salle, fitness & musculation",
+      "label": "Yoga, Nadisodhana · 2 MET",
+      "met": 2
+    },
+    {
+      "code": "02160",
+      "category": "Salle, fitness & musculation",
+      "label": "Yoga, Power · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "02180",
+      "category": "Salle, fitness & musculation",
+      "label": "Yoga, Surya Namaskar · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "18355",
+      "category": "Natation & sports nautiques",
+      "label": "Aérobic aquatique, gymnastique suédoise aquatique · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "00000",
+      "category": "Natation & sports nautiques",
+      "label": "Aviron · 8,5 MET",
+      "met": 8.5
+    },
+    {
+      "code": "18110",
+      "category": "Natation & sports nautiques",
+      "label": "Bateau à aubes · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "18040",
+      "category": "Natation & sports nautiques",
+      "label": "Canoë, pagayer à 3,2-4,8 km/h, effort léger · 2,8 MET",
+      "met": 2.8
+    },
+    {
+      "code": "18050",
+      "category": "Natation & sports nautiques",
+      "label": "Canoë, pagayer à 6,4-8 km/h, effort modéré · 5,8 MET",
+      "met": 5.8
+    },
+    {
+      "code": "18070",
+      "category": "Natation & sports nautiques",
+      "label": "Canoë, pagayer pour le plaisir, général · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "18080",
+      "category": "Natation & sports nautiques",
+      "label": "Canoë, pagayer, compétition, en équipe ou en couple · 12 MET",
+      "met": 12
+    },
+    {
+      "code": "18060",
+      "category": "Natation & sports nautiques",
+      "label": "Canoë, pagayer, kayak, compétition, > 9,65 km/h, effort vigoureux · 12,5 MET",
+      "met": 12.5
+    },
+    {
+      "code": "18020",
+      "category": "Natation & sports nautiques",
+      "label": "Canoë, pendant une randonnée avec camping · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "18030",
+      "category": "Natation & sports nautiques",
+      "label": "Canoë, portage · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "18025",
+      "category": "Natation & sports nautiques",
+      "label": "Canoë, récolte de riz sauvage en faisant tomber le riz des tiges · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "18352",
+      "category": "Natation & sports nautiques",
+      "label": "Descendre en chambre à air, flotter sur une rivière, général · 2,3 MET",
+      "met": 2.3
+    },
+    {
+      "code": "00000",
+      "category": "Natation & sports nautiques",
+      "label": "Kayak · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "18100",
+      "category": "Natation & sports nautiques",
+      "label": "Kayak, effort modéré · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "18240",
+      "category": "Natation & sports nautiques",
+      "label": "Longueurs de piscine, nage libre, crawl, rythme lent, effort modéré ou léger · 5,8 MET",
+      "met": 5.8
+    },
+    {
+      "code": "18230",
+      "category": "Natation & sports nautiques",
+      "label": "Longueurs de piscine, nage libre, rythme rapide, effort vigoureux · 9,8 MET",
+      "met": 9.8
+    },
+    {
+      "code": "18367",
+      "category": "Natation & sports nautiques",
+      "label": "Marcher dans l’eau, effort léger, rythme lent · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "18368",
+      "category": "Natation & sports nautiques",
+      "label": "Marcher dans l’eau, effort modéré, rythme modéré · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "18369",
+      "category": "Natation & sports nautiques",
+      "label": "Marcher dans l’eau, effort vigoureux, rythme soutenu · 6,8 MET",
+      "met": 6.8
+    },
+    {
+      "code": "00000",
+      "category": "Natation & sports nautiques",
+      "label": "Natation (intensité modérée à élevée) · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "00000",
+      "category": "Natation & sports nautiques",
+      "label": "Natation récréative · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "18260",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, brasse, général, entraînement ou compétition · 10,3 MET",
+      "met": 10.3
+    },
+    {
+      "code": "18265",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, brasse, loisirs · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "18290",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, crawl, rythme rapide (~45 mètres/minute), effort vigoureux · 8,3 MET",
+      "met": 8.3
+    },
+    {
+      "code": "18280",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, crawl, rythme rapide (~70 mètres/minute), effort vigoureux · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "18300",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, lac, océan, rivière (codes Taylor 280, 295) · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "18310",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, loisirs, sans longueurs, général · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "18320",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, nage indienne, général · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "18250",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, nage sur le dos, général, entraînement ou compétition · 9,5 MET",
+      "met": 9.5
+    },
+    {
+      "code": "18255",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, nage sur le dos, loisirs · 4,8 MET",
+      "met": 4.8
+    },
+    {
+      "code": "18270",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, papillon, général · 13,8 MET",
+      "met": 13.8
+    },
+    {
+      "code": "18350",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, sur-place, effort modéré, général · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "18340",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, sur-place, rythme rapide, effort vigoureux · 9,8 MET",
+      "met": 9.8
+    },
+    {
+      "code": "18330",
+      "category": "Natation & sports nautiques",
+      "label": "Natation, synchronisée · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "18010",
+      "category": "Natation & sports nautiques",
+      "label": "Navigation, au moteur, barrer · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "18012",
+      "category": "Natation & sports nautiques",
+      "label": "Navigation, au moteur, passager, effort léger · 1,3 MET",
+      "met": 1.3
+    },
+    {
+      "code": "00000",
+      "category": "Natation & sports nautiques",
+      "label": "Paddle · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "18225",
+      "category": "Natation & sports nautiques",
+      "label": "Planche à rame, en position debout · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "18385",
+      "category": "Natation & sports nautiques",
+      "label": "Planche à voile ou kitesurf, entraînement · 11 MET",
+      "met": 11
+    },
+    {
+      "code": "18390",
+      "category": "Natation & sports nautiques",
+      "label": "Planche à voile, compétition, en pompant pour gagner en vitesse · 13,5 MET",
+      "met": 13.5
+    },
+    {
+      "code": "18380",
+      "category": "Natation & sports nautiques",
+      "label": "Planche à voile, sans pomper pour gagner en vitesse · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "18210",
+      "category": "Natation & sports nautiques",
+      "label": "Plongée libre · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "00000",
+      "category": "Natation & sports nautiques",
+      "label": "Plongée sous-marine · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "18200",
+      "category": "Natation & sports nautiques",
+      "label": "Plongée sous-marine, général · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "18190",
+      "category": "Natation & sports nautiques",
+      "label": "Plongée sous-marine, rythme modéré · 11,8 MET",
+      "met": 11.8
+    },
+    {
+      "code": "18180",
+      "category": "Natation & sports nautiques",
+      "label": "Plongée sous-marine, rythme rapide · 15,8 MET",
+      "met": 15.8
+    },
+    {
+      "code": "18090",
+      "category": "Natation & sports nautiques",
+      "label": "Plongeon, tremplin ou plateforme · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "18370",
+      "category": "Natation & sports nautiques",
+      "label": "Rafting, kayak, canoë en eau vive · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "18160",
+      "category": "Natation & sports nautiques",
+      "label": "Scooter des mers, conduire, dans l'eau · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "18150",
+      "category": "Natation & sports nautiques",
+      "label": "Ski nautique ou wakeboard · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "18222",
+      "category": "Natation & sports nautiques",
+      "label": "Surf, corps ou planche, compétition · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "18220",
+      "category": "Natation & sports nautiques",
+      "label": "Surf, corps ou planche, général · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "18130",
+      "category": "Natation & sports nautiques",
+      "label": "Voile, compétition · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "18140",
+      "category": "Natation & sports nautiques",
+      "label": "Voile, Sunfish/Laser/Hobby Cat, quillards, navigation hauturière, croisière, plaisance · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "18120",
+      "category": "Natation & sports nautiques",
+      "label": "Voile, voilier et planche à voile, windsurf, voile sur glace, général · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "18366",
+      "category": "Natation & sports nautiques",
+      "label": "Water jogging · 9,8 MET",
+      "met": 9.8
+    },
+    {
+      "code": "18360",
+      "category": "Natation & sports nautiques",
+      "label": "Water polo · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "18365",
+      "category": "Natation & sports nautiques",
+      "label": "Water volley-ball · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "19252",
+      "category": "Sports d'hiver & glace",
+      "label": "Déblayer la neige à la pelle, à la main, effort modéré · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "19254",
+      "category": "Sports d'hiver & glace",
+      "label": "Déblayer la neige à la pelle, à la main, effort vigoureux · 7,5 MET",
+      "met": 7.5
+    },
+    {
+      "code": "19200",
+      "category": "Sports d'hiver & glace",
+      "label": "Moto des neiges, conduire, effort modéré · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "19202",
+      "category": "Sports d'hiver & glace",
+      "label": "Moto des neiges, passager · 2 MET",
+      "met": 2
+    },
+    {
+      "code": "19260",
+      "category": "Sports d'hiver & glace",
+      "label": "Passer la souffleuses à neige, marcher et pousser · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "00000",
+      "category": "Sports d'hiver & glace",
+      "label": "Patinage · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "00000",
+      "category": "Sports d'hiver & glace",
+      "label": "Patinage (compétition) · 15 MET",
+      "met": 15
+    },
+    {
+      "code": "19050",
+      "category": "Sports d'hiver & glace",
+      "label": "Patinage de vitesse, compétition · 13,3 MET",
+      "met": 13.3
+    },
+    {
+      "code": "19020",
+      "category": "Sports d'hiver & glace",
+      "label": "Patinage sur glace à 14,5 km/h ou moins · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "19030",
+      "category": "Sports d'hiver & glace",
+      "label": "Patinage sur glace, général · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "19040",
+      "category": "Sports d'hiver & glace",
+      "label": "Patinage sur glace, rythme rapide, plus de 14,5 km/h, hors compétition · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "19018",
+      "category": "Sports d'hiver & glace",
+      "label": "Patinage, dance sur glace · 14 MET",
+      "met": 14
+    },
+    {
+      "code": "19011",
+      "category": "Sports d'hiver & glace",
+      "label": "Pêche sur glace, position assise · 2 MET",
+      "met": 2
+    },
+    {
+      "code": "19005",
+      "category": "Sports d'hiver & glace",
+      "label": "Randonnée en traîneau à chiens en tant que musher · 7,5 MET",
+      "met": 7.5
+    },
+    {
+      "code": "19006",
+      "category": "Sports d'hiver & glace",
+      "label": "Randonnée en traîneau à chiens en tant que passager · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "00000",
+      "category": "Sports d'hiver & glace",
+      "label": "Raquette à neige · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "19190",
+      "category": "Sports d'hiver & glace",
+      "label": "Raquettes à neige, effort modéré · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "19192",
+      "category": "Sports d'hiver & glace",
+      "label": "Raquettes à neige, effort vigoureux · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "19010",
+      "category": "Sports d'hiver & glace",
+      "label": "Retrait de la glace, maison, créer/forer des trous · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "19060",
+      "category": "Sports d'hiver & glace",
+      "label": "Saut à ski, monter en portant des skis · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "00000",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski alpin · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "00000",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski alpin (compétition) · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "00000",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski de fond / skating · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "19080",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski de fond à 4 km/h, rythme lent ou effort léger, marche nordique · 6,8 MET",
+      "met": 6.8
+    },
+    {
+      "code": "19090",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski de fond à 6,5-8 km/h, rythme et effort modérés, général · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "19100",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski de fond à 8-12,5 km/h, rythme rapide, effort vigoureux · 12,5 MET",
+      "met": 12.5
+    },
+    {
+      "code": "19110",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski de fond à plus de 13 km/h, skieur d’élite, course · 15 MET",
+      "met": 15
+    },
+    {
+      "code": "19140",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski de fond, biathlon, pas de patineur · 13,5 MET",
+      "met": 13.5
+    },
+    {
+      "code": "19130",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski de fond, neige dure, montée, maximum, alpinisme · 15,5 MET",
+      "met": 15.5
+    },
+    {
+      "code": "19135",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski de fond, patinage · 13,3 MET",
+      "met": 13.3
+    },
+    {
+      "code": "00000",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski de randonnée · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "19170",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski, descente, effort vigoureux, course · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "19150",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski, descente, ski alpin ou snowboard, effort léger, périodes d’activité uniquement · 4,3 MET",
+      "met": 4.3
+    },
+    {
+      "code": "19160",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski, descente, ski alpin ou snowboard, effort modéré, général, périodes d’activité uniquement · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "19075",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski, général · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "19175",
+      "category": "Sports d'hiver & glace",
+      "label": "Ski, ski à roulettes, coureurs d’élite · 12,5 MET",
+      "met": 12.5
+    },
+    {
+      "code": "19180",
+      "category": "Sports d'hiver & glace",
+      "label": "Traîneau, toboggan, bobsleigh, luge · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "15130",
+      "category": "Sports collectifs",
+      "label": "Ballon-balai · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "15060",
+      "category": "Sports collectifs",
+      "label": "Basket-ball, arbitrage · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "15072",
+      "category": "Sports collectifs",
+      "label": "Basket-ball, exercices, entraînement · 9,3 MET",
+      "met": 9.3
+    },
+    {
+      "code": "15075",
+      "category": "Sports collectifs",
+      "label": "Basket-ball, fauteuil roulant · 7,8 MET",
+      "met": 7.8
+    },
+    {
+      "code": "15055",
+      "category": "Sports collectifs",
+      "label": "Basket-ball, général · 6,5 MET",
+      "met": 6.5
+    },
+    {
+      "code": "15050",
+      "category": "Sports collectifs",
+      "label": "Basket-ball, hors match, général · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15040",
+      "category": "Sports collectifs",
+      "label": "Basket-ball, match · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15070",
+      "category": "Sports collectifs",
+      "label": "Basket-ball, tir au panier · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "00000",
+      "category": "Sports collectifs",
+      "label": "Basketball · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15725",
+      "category": "Sports collectifs",
+      "label": "Beach-volley, dans le sable · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15150",
+      "category": "Sports collectifs",
+      "label": "Cricket, frappe, service, défense · 4,8 MET",
+      "met": 4.8
+    },
+    {
+      "code": "15460",
+      "category": "Sports collectifs",
+      "label": "Crosse · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "00000",
+      "category": "Sports collectifs",
+      "label": "Football · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "15235",
+      "category": "Sports collectifs",
+      "label": "Football américain ou baseball, jeu de balle · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "15210",
+      "category": "Sports collectifs",
+      "label": "Football américain, compétition · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15232",
+      "category": "Sports collectifs",
+      "label": "Football américain, touch, flag, effort léger · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15230",
+      "category": "Sports collectifs",
+      "label": "Football américain, touch, flag, général · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15605",
+      "category": "Sports collectifs",
+      "label": "Football, compétition · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "15610",
+      "category": "Sports collectifs",
+      "label": "Football, loisirs, général · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "15250",
+      "category": "Sports collectifs",
+      "label": "Frisbee, ultimate · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "00000",
+      "category": "Sports collectifs",
+      "label": "Handball · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15330",
+      "category": "Sports collectifs",
+      "label": "Handball, équipe · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15320",
+      "category": "Sports collectifs",
+      "label": "Handball, général · 12 MET",
+      "met": 12
+    },
+    {
+      "code": "00000",
+      "category": "Sports collectifs",
+      "label": "Hockey sur glace · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "15362",
+      "category": "Sports collectifs",
+      "label": "Hockey sur glace, compétition · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "15360",
+      "category": "Sports collectifs",
+      "label": "Hockey sur glace, général · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15350",
+      "category": "Sports collectifs",
+      "label": "Hockey, sur gazon · 7,8 MET",
+      "met": 7.8
+    },
+    {
+      "code": "15450",
+      "category": "Sports collectifs",
+      "label": "Kickball · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "00000",
+      "category": "Sports collectifs",
+      "label": "Rugby · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "15560",
+      "category": "Sports collectifs",
+      "label": "Rugby à quinze, équipe, compétition · 8,3 MET",
+      "met": 8.3
+    },
+    {
+      "code": "15562",
+      "category": "Sports collectifs",
+      "label": "Rugby, touch, hors compétition · 6,3 MET",
+      "met": 6.3
+    },
+    {
+      "code": "15620",
+      "category": "Sports collectifs",
+      "label": "Softball ou baseball, lancer rapide ou lent, général · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "15630",
+      "category": "Sports collectifs",
+      "label": "Softball, arbitrage · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15625",
+      "category": "Sports collectifs",
+      "label": "Softball, entraînement · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15640",
+      "category": "Sports collectifs",
+      "label": "Softball, lancer · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15710",
+      "category": "Sports collectifs",
+      "label": "Volley-ball · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15711",
+      "category": "Sports collectifs",
+      "label": "Volley-ball, compétition, gymnase · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15720",
+      "category": "Sports collectifs",
+      "label": "Volley-ball, hors compétition, équipe de 6-9 joueurs, général · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "00000",
+      "category": "Sports collectifs",
+      "label": "Volleyball · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15731",
+      "category": "Sports collectifs",
+      "label": "Wallyball, général · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "00000",
+      "category": "Sports de raquette",
+      "label": "Badminton · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "15020",
+      "category": "Sports de raquette",
+      "label": "Badminton, compétition · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "15030",
+      "category": "Sports de raquette",
+      "label": "Badminton, double ou simple, général · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "15490",
+      "category": "Sports de raquette",
+      "label": "Jokari, compétition · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "15500",
+      "category": "Sports de raquette",
+      "label": "Jokari, loisirs, général · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15420",
+      "category": "Sports de raquette",
+      "label": "Pelote basque · 12 MET",
+      "met": 12
+    },
+    {
+      "code": "15520",
+      "category": "Sports de raquette",
+      "label": "Racquetball, compétition · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "15530",
+      "category": "Sports de raquette",
+      "label": "Racquetball, général · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "15650",
+      "category": "Sports de raquette",
+      "label": "Squash · 12 MET",
+      "met": 12
+    },
+    {
+      "code": "00000",
+      "category": "Sports de raquette",
+      "label": "Squash · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15652",
+      "category": "Sports de raquette",
+      "label": "Squash, général · 7,3 MET",
+      "met": 7.3
+    },
+    {
+      "code": "00000",
+      "category": "Sports de raquette",
+      "label": "Tennis · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "00000",
+      "category": "Sports de raquette",
+      "label": "Tennis de table · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "15660",
+      "category": "Sports de raquette",
+      "label": "Tennis de table, ping-pong · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15685",
+      "category": "Sports de raquette",
+      "label": "Tennis, double · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "15680",
+      "category": "Sports de raquette",
+      "label": "Tennis, double · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15695",
+      "category": "Sports de raquette",
+      "label": "Tennis, frapper la balle, jeu récréatif, effort modéré · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "15675",
+      "category": "Sports de raquette",
+      "label": "Tennis, général · 7,3 MET",
+      "met": 7.3
+    },
+    {
+      "code": "15690",
+      "category": "Sports de raquette",
+      "label": "Tennis, simple · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15425",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Arts martiaux, différents types, rythme lent, débutants, entraînement · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "15430",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Arts martiaux, différents types, rythme modéré (par ex. judo, ju-jitsu, karaté, kick-boxing, taekwondo, tai-bo, boxe thaïe) · 10,3 MET",
+      "met": 10.3
+    },
+    {
+      "code": "15120",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Boxe, entraînement (sparring-partner) · 7,8 MET",
+      "met": 7.8
+    },
+    {
+      "code": "15110",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Boxe, sac de frappe · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "15100",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Boxe, sur ring, général · 12,8 MET",
+      "met": 12.8
+    },
+    {
+      "code": "00000",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Escrime · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15730",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Lutte (un match = 5 minutes) · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "00000",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Sports de combats · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "15670",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Tai chi, qi gong, général · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "15672",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Tai chi, qi gong, position assise, effort léger · 1,5 MET",
+      "met": 1.5
+    },
+    {
+      "code": "00000",
+      "category": "Sports de combat, arts martiaux & tai-chi",
+      "label": "Taï-chi · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15732",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Athlétisme (par ex. lancer de poids, lancer de disque, lancer de marteau) · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15733",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Athlétisme (par ex. saut en hauteur, saut en longueur, triple saut, lancer de javelot, saut à la perche) · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15734",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Athlétisme (par ex. steeple, course de haies) · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "00000",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Corde à sauter · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "15552",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Corde à sauter, rythme lent, < 100 sauts/min, saut de 60 cm, saut rythmé · 8,8 MET",
+      "met": 8.8
+    },
+    {
+      "code": "15551",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Corde à sauter, rythme modéré, 100-120 sauts/min, général, saut de 60 cm, saut simple · 11,8 MET",
+      "met": 11.8
+    },
+    {
+      "code": "15550",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Corde à sauter, rythme rapide, 120-160 sauts/min · 12,3 MET",
+      "met": 12.3
+    },
+    {
+      "code": "00000",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Gymnastique · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15300",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Gymnastique, général · 3,8 MET",
+      "met": 3.8
+    },
+    {
+      "code": "15138",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Majorette, mouvements de gymnastique, compétition · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15702",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Trampoline, compétition · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "15700",
+      "category": "Athlétisme, gym, trampoline & corde à sauter",
+      "label": "Trampoline, récréatif · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "15335",
+      "category": "Escalade, orientation & sports aériens",
+      "label": "Accrobranches, éléments multiples · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15480",
+      "category": "Escalade, orientation & sports aériens",
+      "label": "Course d'orientation · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "15340",
+      "category": "Escalade, orientation & sports aériens",
+      "label": "Deltaplane · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "00000",
+      "category": "Escalade, orientation & sports aériens",
+      "label": "Escalade (temps de montée) · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "15540",
+      "category": "Escalade, orientation & sports aériens",
+      "label": "Escalade, descente en rappel · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "15533",
+      "category": "Escalade, orientation & sports aériens",
+      "label": "Escalade, varappe · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15537",
+      "category": "Escalade, orientation & sports aériens",
+      "label": "Escalade, varappe, difficulté faible à modérée · 5,8 MET",
+      "met": 5.8
+    },
+    {
+      "code": "15535",
+      "category": "Escalade, orientation & sports aériens",
+      "label": "Escalade, varappe, grande difficulté · 7,5 MET",
+      "met": 7.5
+    },
+    {
+      "code": "15600",
+      "category": "Escalade, orientation & sports aériens",
+      "label": "Saut en parachute, saut d’un point fixe, saut à l’élastique · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "15408",
+      "category": "Équitation",
+      "label": "Charrette à cheval, conduire, être debout ou assis · 1,8 MET",
+      "met": 1.8
+    },
+    {
+      "code": "00000",
+      "category": "Équitation",
+      "label": "Équitation · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15370",
+      "category": "Équitation",
+      "label": "Équitation, général · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "15400",
+      "category": "Équitation",
+      "label": "Équitation, pas · 3,8 MET",
+      "met": 3.8
+    },
+    {
+      "code": "15395",
+      "category": "Équitation",
+      "label": "Équitation, petit ou grand galop · 7,3 MET",
+      "met": 7.3
+    },
+    {
+      "code": "15402",
+      "category": "Équitation",
+      "label": "Équitation, saut d’obstacles · 9 MET",
+      "met": 9
+    },
+    {
+      "code": "15390",
+      "category": "Équitation",
+      "label": "Équitation, trot · 5,8 MET",
+      "met": 5.8
+    },
+    {
+      "code": "15510",
+      "category": "Équitation",
+      "label": "Polo · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "15542",
+      "category": "Équitation",
+      "label": "Rodéo, général, effort léger · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15544",
+      "category": "Équitation",
+      "label": "Rodéo, général, effort modéré · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "15546",
+      "category": "Équitation",
+      "label": "Rodéo, général, effort vigoureux · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "15380",
+      "category": "Équitation",
+      "label": "Seller, nettoyer, toiletter, poser et retirer le harnais d’un cheval · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "15375",
+      "category": "Équitation",
+      "label": "Toilettage de cheval, donner à manger, à boire, nettoyer les étables avec marche et port de charges · 4,3 MET",
+      "met": 4.3
+    },
+    {
+      "code": "15590",
+      "category": "Roller & skate",
+      "label": "Patin à roulettes · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "15591",
+      "category": "Roller & skate",
+      "label": "Roller, patin en ligne, 14,4 km/h, rythme loisir · 7,5 MET",
+      "met": 7.5
+    },
+    {
+      "code": "15592",
+      "category": "Roller & skate",
+      "label": "Roller, patin en ligne, 17,7 km/h, rythme modéré, exercice d’entraînement · 9,8 MET",
+      "met": 9.8
+    },
+    {
+      "code": "15593",
+      "category": "Roller & skate",
+      "label": "Roller, patin en ligne, 21 à 21,7 km/h, rythme rapide, exercice d’entraînement · 12,3 MET",
+      "met": 12.3
+    },
+    {
+      "code": "15594",
+      "category": "Roller & skate",
+      "label": "Roller, patin en ligne, 24,0 km/h, effort maximal · 14 MET",
+      "met": 14
+    },
+    {
+      "code": "15582",
+      "category": "Roller & skate",
+      "label": "Skate, compétition, effort vigoureux · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15580",
+      "category": "Roller & skate",
+      "label": "Skate, général, effort modéré · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "00000",
+      "category": "Roller & skate",
+      "label": "Skateboard · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "03022",
+      "category": "Danse",
+      "label": "Aérobic danse avec des lests de 4,5-7 kg · 10 MET",
+      "met": 10
+    },
+    {
+      "code": "03020",
+      "category": "Danse",
+      "label": "Aérobic, faible impact · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "03021",
+      "category": "Danse",
+      "label": "Aérobic, fort impact · 7,3 MET",
+      "met": 7.3
+    },
+    {
+      "code": "03015",
+      "category": "Danse",
+      "label": "Aérobic, général · 7,3 MET",
+      "met": 7.3
+    },
+    {
+      "code": "03018",
+      "category": "Danse",
+      "label": "Aérobic, step, avec un step de 10 cm · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "03016",
+      "category": "Danse",
+      "label": "Aérobic, step, avec un step de 15-20 cm · 7,5 MET",
+      "met": 7.5
+    },
+    {
+      "code": "03017",
+      "category": "Danse",
+      "label": "Aérobic, step, avec un step de 25-30 cm · 9,5 MET",
+      "met": 9.5
+    },
+    {
+      "code": "03010",
+      "category": "Danse",
+      "label": "Ballet, moderne ou jazz, général, répétition ou cours · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "03012",
+      "category": "Danse",
+      "label": "Ballet, moderne ou jazz, représentation, effort vigoureux · 6,8 MET",
+      "met": 6.8
+    },
+    {
+      "code": "03014",
+      "category": "Danse",
+      "label": "Claquettes · 4,8 MET",
+      "met": 4.8
+    },
+    {
+      "code": "03019",
+      "category": "Danse",
+      "label": "Cours de step sur banc, général · 8,5 MET",
+      "met": 8.5
+    },
+    {
+      "code": "00000",
+      "category": "Danse",
+      "label": "Danse · 7 MET",
+      "met": 7
+    },
+    {
+      "code": "03050",
+      "category": "Danse",
+      "label": "Danse à clochettes Anishinaabe · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "03060",
+      "category": "Danse",
+      "label": "Danse caribéenne (Abakua, Beguine, Bellair, Bongo, Brukin's, quadrille caribéen, Dinki Mini, Gere, Gumbay, Ibo, Jonkonnu, Kumina, Oreisha, Jambu) · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "03038",
+      "category": "Danse",
+      "label": "Danse de salon, en compétition, général · 11,3 MET",
+      "met": 11.3
+    },
+    {
+      "code": "03040",
+      "category": "Danse",
+      "label": "Danse de salon, lente (par ex. valse, fox-trot, slow, samba, tango, danse du XIXème siècle, mambo, cha-cha) · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "03030",
+      "category": "Danse",
+      "label": "Danse de salon, rapide · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "03025",
+      "category": "Danse",
+      "label": "Danse ethnique ou culturelle (par ex. grecque, moyen-orientale, hula, salsa, merengue, bamba y plena, flamenco, danse du ventre et swing) · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "03031",
+      "category": "Danse",
+      "label": "Danse générale (par ex. disco, folk, gigue irlandaise à claquettes, danse de groupe, polka, contra, country) · 7,8 MET",
+      "met": 7.8
+    },
+    {
+      "code": "15080",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Billard · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "15465",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Boulingrin, pétanque, activité extérieure · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "15090",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Bowling · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "15092",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Bowling, en intérieur, piste de bowling · 3,8 MET",
+      "met": 3.8
+    },
+    {
+      "code": "15160",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Croquet · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "15170",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Curling · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15180",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Fléchettes, mur ou gazon · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "15310",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Footbag · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15240",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Frisbee, général · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "00000",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Golf · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15290",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Golf, avec un chariot électrique · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "15255",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Golf, général · 4,8 MET",
+      "met": 4.8
+    },
+    {
+      "code": "15265",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Golf, marcher, porter des clubs · 4,3 MET",
+      "met": 4.3
+    },
+    {
+      "code": "15285",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Golf, marcher, tirer des clubs · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "15270",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Golf, minigolf, practice · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "15570",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Jeu de palets · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "15135",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Jeux d’enfants, jeux d’adultes (par ex. marelle, 4-square, ballon prisonnier, équipement de cours de récréation, t-ball, spirobole, billes, jeux d'arcade), effort modéré · 5,8 MET",
+      "met": 5.8
+    },
+    {
+      "code": "15000",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Jeux traditionnels d’Alaska, épreuves olympiques esquimaudes, général · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "15440",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Jonglage · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15410",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Lancer de fer à cheval, quoits · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "15010",
+      "category": "Golf, boules & jeux d'adresse",
+      "label": "Tir à l'arc, hors chasse · 4,3 MET",
+      "met": 4.3
+    },
+    {
+      "code": "15190",
+      "category": "Autres (sports mécaniques, coaching…)",
+      "label": "Course de dragster, pousser ou conduire une voiture · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "15192",
+      "category": "Autres (sports mécaniques, coaching…)",
+      "label": "Course de voiture, monoplace · 8,5 MET",
+      "met": 8.5
+    },
+    {
+      "code": "15140",
+      "category": "Autres (sports mécaniques, coaching…)",
+      "label": "Entraîner, football, football américain, basketball, baseball, natation, etc. · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15142",
+      "category": "Autres (sports mécaniques, coaching…)",
+      "label": "Entraîner, jouer activement à un sport avec des joueurs · 8 MET",
+      "met": 8
+    },
+    {
+      "code": "00000",
+      "category": "Autres (sports mécaniques, coaching…)",
+      "label": "Moto · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "15470",
+      "category": "Autres (sports mécaniques, coaching…)",
+      "label": "Moto-cross, sports automobiles sur circuit, véhicule tous terrains, général · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "15645",
+      "category": "Autres (sports mécaniques, coaching…)",
+      "label": "Spectateur de sport, très excité, passionné, mouvements physiques · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "04010",
+      "category": "Pêche & chasse",
+      "label": "Activités liées à la pêche, recherche de vers, avec une pelle · 4,3 MET",
+      "met": 4.3
+    },
+    {
+      "code": "04086",
+      "category": "Pêche & chasse",
+      "label": "Chasse au gros gibier à partir d'une voiture, un avion ou un bateau · 2 MET",
+      "met": 2
+    },
+    {
+      "code": "04085",
+      "category": "Pêche & chasse",
+      "label": "Chasse au gros gibier, depuis une cache, peu de marche · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "04081",
+      "category": "Pêche & chasse",
+      "label": "Chasse au gros gibier, en traînant la carcasse · 11,3 MET",
+      "met": 11.3
+    },
+    {
+      "code": "04083",
+      "category": "Pêche & chasse",
+      "label": "Chasse aux gros animaux marins · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "04070",
+      "category": "Pêche & chasse",
+      "label": "Chasse, arc et flèches ou arbalète · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "04090",
+      "category": "Pêche & chasse",
+      "label": "Chasse, canard, échassier · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "04080",
+      "category": "Pêche & chasse",
+      "label": "Chasse, cerf, élan, gros gibier · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "04123",
+      "category": "Pêche & chasse",
+      "label": "Chasse, cochons sauvages · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "04110",
+      "category": "Pêche & chasse",
+      "label": "Chasse, faisans ou tétras · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "04100",
+      "category": "Pêche & chasse",
+      "label": "Chasse, général · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "04120",
+      "category": "Pêche & chasse",
+      "label": "Chasse, lapin, écureuil, tétra des prairies, raton laveur, petit gibier · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "04115",
+      "category": "Pêche & chasse",
+      "label": "Chasse, oiseaux · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "04125",
+      "category": "Pêche & chasse",
+      "label": "Chasse, randonnée avec équipement de chasse · 9,5 MET",
+      "met": 9.5
+    },
+    {
+      "code": "04095",
+      "category": "Pêche & chasse",
+      "label": "Chasse, roussette, écureuil · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "04145",
+      "category": "Pêche & chasse",
+      "label": "Exercices de tir, agenouillé ou en position debout · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "04140",
+      "category": "Pêche & chasse",
+      "label": "Exercices de tir, position couchée · 2,3 MET",
+      "met": 2.3
+    },
+    {
+      "code": "04040",
+      "category": "Pêche & chasse",
+      "label": "Pêche depuis la rive, position debout · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "04007",
+      "category": "Pêche & chasse",
+      "label": "Pêche, capture du poisson à la main · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "04001",
+      "category": "Pêche & chasse",
+      "label": "Pêche, général · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "04060",
+      "category": "Pêche & chasse",
+      "label": "Pêche, glace, position assise · 2 MET",
+      "met": 2
+    },
+    {
+      "code": "04005",
+      "category": "Pêche & chasse",
+      "label": "Pêche, pêche au crabe · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "04065",
+      "category": "Pêche & chasse",
+      "label": "Pêcher au harpon, debout · 2,3 MET",
+      "met": 2.3
+    },
+    {
+      "code": "04050",
+      "category": "Pêche & chasse",
+      "label": "Pêcher dans le courant, avec des cuissardes · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "04020",
+      "category": "Pêche & chasse",
+      "label": "Pêcher depuis la rive et marcher · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "04030",
+      "category": "Pêche & chasse",
+      "label": "Pêcher depuis un bateau ou canoë, position assise · 2 MET",
+      "met": 2
+    },
+    {
+      "code": "04061",
+      "category": "Pêche & chasse",
+      "label": "Pêcher, à la turlutte ou à la ligne, en position debout, général · 1,8 MET",
+      "met": 1.8
+    },
+    {
+      "code": "04062",
+      "category": "Pêche & chasse",
+      "label": "Pêcher, épuisette, placer le filet et récupérer le poisson, général · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "04063",
+      "category": "Pêche & chasse",
+      "label": "Pêcher, filet fixe, poser le filet et récupérer le poisson, général · 3,8 MET",
+      "met": 3.8
+    },
+    {
+      "code": "04064",
+      "category": "Pêche & chasse",
+      "label": "Pêcher, moulinet, placer le filet et récupérer le poisson, général · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "04124",
+      "category": "Pêche & chasse",
+      "label": "Piégeage, général · 2 MET",
+      "met": 2
+    },
+    {
+      "code": "04130",
+      "category": "Pêche & chasse",
+      "label": "Tir au pistolet ou ball-trap, position debout · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "08057",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Abattre des arbres de grande taille · 8,3 MET",
+      "met": 8.3
+    },
+    {
+      "code": "08058",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Abattre des arbres de taille moyenne à petite · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "08230",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Arroser la pelouse ou le jardin, debout ou en marchant · 1,5 MET",
+      "met": 1.5
+    },
+    {
+      "code": "08255",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Brouetter, pousser un chariot ou une brouette de jardinage · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "08070",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Canaux d'irrigation, ouvrir et fermer des barrages · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "08055",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Conduire un tracteur · 2,8 MET",
+      "met": 2.8
+    },
+    {
+      "code": "08180",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Conduire une souffleuse à neige · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "08019",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Couper du bois, fendre des bûches, effort modéré · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "08020",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Couper du bois, fendre des bûches, effort vigoureux · 6,3 MET",
+      "met": 6.3
+    },
+    {
+      "code": "08040",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Creuser un bac à sable, pelleter du sable · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "08050",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Creuser, bêcher, garnir le jardin, composter · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "08045",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Creuser, bêcher, garnir le jardin, composter, effort léger à modéré · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "08052",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Creuser, bêcher, garnir le jardin, composter, effort vigoureux · 7,8 MET",
+      "met": 7.8
+    },
+    {
+      "code": "08246",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Cueillir des fruits sur les arbres, ramasser des fruits/légumes, effort modéré · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "08248",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Cueillir des fruits, glaner des fruits, ramasser des fruits/légumes, monter une échelle pour cueillir des fruits, effort vigoureux · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "08025",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Débroussailler, éclaircir un jardin, effort modéré · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "08030",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Débroussailler, sous-bois ou terrain, porter des branches, tirer une brouette, effort vigoureux · 6,3 MET",
+      "met": 6.3
+    },
+    {
+      "code": "08240",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Désherber, cultiver le jardin · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "08241",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Désherber, cultiver le jardin, avec une houe, effort modéré à vigoureux · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "08239",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Désherber, cultiver le jardin, effort léger à modéré · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "08250",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Impliquant de marcher/d'être debout – récolter le jardin, effort léger, cueillir des fleurs ou ramasser des légumes · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "08060",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Jardiner avec des outils motorisés lourds, labourer un jardin, utiliser une tronçonneuse · 5,8 MET",
+      "met": 5.8
+    },
+    {
+      "code": "08065",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Jardiner, avec des conteneurs, personnes de plus de 60 ans · 2,3 MET",
+      "met": 2.3
+    },
+    {
+      "code": "08245",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Jardiner, général, effort modéré · 3,8 MET",
+      "met": 3.8
+    },
+    {
+      "code": "08220",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Marcher, appliquer de l'engrais ou ensemencer une pelouse, distributeur roulant · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "08251",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Marcher, ranger des outils de jardinage · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "08190",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Mettre en sac de l'herbe, des feuilles · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "08200",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Pelleter de la neige, à la main · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "08195",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Pelleter de la neige, à la main, effort modéré · 5,3 MET",
+      "met": 5.3
+    },
+    {
+      "code": "08202",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Pelleter de la neige, à la main, effort vigoureux · 7,5 MET",
+      "met": 7.5
+    },
+    {
+      "code": "08192",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Pelleter de la terre ou de la boue · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "08150",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Planter des arbres · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "08145",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Planter des cultures ou jardiner, penché, effort modéré · 4,3 MET",
+      "met": 4.3
+    },
+    {
+      "code": "08140",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Planter des germes, buissons, penché, effort modéré · 4,3 MET",
+      "met": 4.3
+    },
+    {
+      "code": "08135",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Planter, rempoter, transplanter des germes ou plantes, effort léger · 2 MET",
+      "met": 2
+    },
+    {
+      "code": "08010",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Porter, charger ou empiler du bois, charger/décharger ou transporter du bois de charpente · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "08009",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Porter, charger ou empiler du bois, charger/décharger ou transporter du bois de charpente, effort léger à modéré · 3,3 MET",
+      "met": 3.3
+    },
+    {
+      "code": "08080",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Poser des pierres concassées · 6,3 MET",
+      "met": 6.3
+    },
+    {
+      "code": "08090",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Poser du gazon · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "08165",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Ratisser la pelouse · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "08160",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Ratisser la pelouse ou des feuilles, effort modéré · 3,8 MET",
+      "met": 3.8
+    },
+    {
+      "code": "08170",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Ratisser le toit avec un grattoir à neige · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "08215",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Tailler des arbustes ou des arbres, outil de coupe à moteur, utilisation d'un souffleur de feuilles, d'une débroussailleuse, effort modéré · 3,5 MET",
+      "met": 3.5
+    },
+    {
+      "code": "08210",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Tailler des arbustes ou des arbres, outil de coupe manuel · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "08100",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Tondre la pelouse, conduire une tondeuse · 2,5 MET",
+      "met": 2.5
+    },
+    {
+      "code": "08095",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Tondre la pelouse, général · 5,5 MET",
+      "met": 5.5
+    },
+    {
+      "code": "08120",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Tondre la pelouse, marcher, tondeuse à moteur, effort modéré ou vigoureux · 5 MET",
+      "met": 5
+    },
+    {
+      "code": "08110",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Tondre la pelouse, marcher, tondeuse manuelle · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "08125",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Tondre la pelouse, tondeuse à moteur, effort léger ou modéré · 4,5 MET",
+      "met": 4.5
+    },
+    {
+      "code": "08260",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Travaux de cour, général, effort léger · 3 MET",
+      "met": 3
+    },
+    {
+      "code": "08261",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Travaux de cour, général, effort modéré · 4 MET",
+      "met": 4
+    },
+    {
+      "code": "08262",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Travaux de cour, général, effort vigoureux · 6 MET",
+      "met": 6
+    },
+    {
+      "code": "08130",
+      "category": "Jardinage & travaux extérieurs",
+      "label": "Utiliser une souffleuse à neige, marcher · 2,5 MET",
+      "met": 2.5
+    }
+  ]
+}

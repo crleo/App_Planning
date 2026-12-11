@@ -14,10 +14,18 @@ import {
   Target,
   FileText,
   Flag,
+  Utensils,
 } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
-export type AppTab = "calendar" | "volume" | "analytics" | "coach" | "plans" | "race";
+export type AppTab =
+  | "calendar"
+  | "volume"
+  | "analytics"
+  | "nutrition"
+  | "coach"
+  | "plans"
+  | "race";
 
 export interface NavigationProps {
   activeTab: AppTab;
@@ -37,12 +45,13 @@ const DESKTOP_TABS: Array<{
   { id: "calendar", label: "Calendrier", section: "main", icon: CalendarDays },
   { id: "plans", label: "Plans & blocs", section: "main", icon: Target },
   { id: "race", label: "Plan de course", section: "main", icon: Flag },
+  { id: "nutrition", label: "Nutrition & DEJ", section: "analysis", icon: Utensils },
   { id: "analytics", label: "Analyse & zones", section: "analysis", icon: BrainCircuit },
   { id: "volume", label: "Volume", section: "analysis", icon: BarChart3 },
   { id: "coach", label: "Export IA (.md)", section: "analysis", icon: FileText },
 ];
 
-type MobileGroupId = "calendar" | "prepa" | "suivi" | "coach";
+type MobileGroupId = "calendar" | "prepa" | "nutrition" | "suivi" | "coach";
 
 const MOBILE_GROUPS: Array<{
   id: MobileGroupId;
@@ -64,6 +73,13 @@ const MOBILE_GROUPS: Array<{
     defaultTab: "plans",
     matches: ["plans", "race"],
     icon: Flag,
+  },
+  {
+    id: "nutrition",
+    label: "Nutrition",
+    defaultTab: "nutrition",
+    matches: ["nutrition"],
+    icon: Utensils,
   },
   {
     id: "suivi",
@@ -416,7 +432,7 @@ export function MobileBottomNav({
       aria-label="Navigation principale"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-black/95"
     >
-      <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
+      <div className="grid grid-cols-5 gap-1 px-1.5 py-1.5">
         {MOBILE_GROUPS.map((group) => {
           const Icon = group.icon;
           const isActive = group.matches.includes(activeTab);

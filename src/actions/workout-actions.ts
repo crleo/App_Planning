@@ -5,6 +5,7 @@ import { and, eq, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import {
+  nutritionSettings,
   thresholdHistory,
   userSettings,
   workouts,
@@ -13,6 +14,7 @@ import {
 import { estimatePlannedWorkoutLoad } from "@/lib/metrics";
 import { addDaysISO, toISODateLocal } from "@/lib/date-utils";
 import type {
+  NutritionSettingsData,
   SportType,
   StrengthBlockItem,
   UserSettingsData,
@@ -45,6 +47,32 @@ export async function getUserSettings(): Promise<UserSettingsData> {
     zonesJson: null,
   };
   await db.insert(userSettings).values(fallback).onConflictDoNothing();
+  return fallback;
+}
+
+export async function getNutritionSettings(): Promise<NutritionSettingsData> {
+  ensureExtendedTables();
+  const rows = await db
+    .select()
+    .from(nutritionSettings)
+    .where(eq(nutritionSettings.id, 1))
+    .limit(1);
+  if (rows.length > 0) {
+    return rows[0];
+  }
+  const fallback: NutritionSettingsData = {
+    id: 1,
+    sex: "homme",
+    birthDate: "2004-09-28",
+    heightCm: 179,
+    posturalProfile: "sédentaire",
+    defaultDailySteps: 0,
+    autoDeductSportSteps: true,
+    defaultTargetDeltaKcal: 0,
+    constantsJson: null,
+    updatedAt: new Date().toISOString(),
+  };
+  await db.insert(nutritionSettings).values(fallback).onConflictDoNothing();
   return fallback;
 }
 

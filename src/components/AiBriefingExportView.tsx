@@ -35,6 +35,7 @@ const PRESET_OPTIONS: Array<{ id: PromptPresetId; label: string; desc: string }>
   { id: "weekly_review", label: "Bilan hebdo complet", desc: "Volume, PMC, 3 zones, RPE & 3 conseils" },
   { id: "next_week_adjust", label: "Adapter la suite", desc: "Vérifier et ajuster la semaine à venir" },
   { id: "fatigue_recovery", label: "Audit fatigue / récup", desc: "Découplage, monotonie, sommeil, FC repos" },
+  { id: "nutrition_reds", label: "Audit Nutrition & RED-S", desc: "DEJ nette, apports G/L/P & disponibilité énergétique" },
   { id: "zones_polarization", label: "Zones & polarisation", desc: "Équilibre <LT1 / LT1–LT2 / >LT2 sur 4 sem." },
   { id: "race_taper", label: "Affûtage & course", desc: "Protocole pré-course & allures VDOT" },
   { id: "custom", label: "Question libre", desc: "Uniquement ta question ci-dessous" },
@@ -102,6 +103,7 @@ export function AiBriefingExportView({ mondayStr }: { mondayStr: string }) {
   const [includeZones4w, setIncludeZones4w] = useState(true);
   const [includeWorkoutStructures, setIncludeWorkoutStructures] = useState(true);
   const [includeWellness, setIncludeWellness] = useState(true);
+  const [includeNutrition, setIncludeNutrition] = useState(true);
   const [includeUpcoming, setIncludeUpcoming] = useState(true);
   const [includeObjectives, setIncludeObjectives] = useState(true);
   const [includeJsonWorkoutInstruction, setIncludeJsonWorkoutInstruction] = useState(true);
@@ -134,6 +136,7 @@ export function AiBriefingExportView({ mondayStr }: { mondayStr: string }) {
           includeZones4w,
           includeWorkoutStructures,
           includeWellness,
+          includeNutrition,
           includeUpcoming,
           includeObjectives,
           includeJsonWorkoutInstruction,
@@ -163,6 +166,7 @@ export function AiBriefingExportView({ mondayStr }: { mondayStr: string }) {
     includeZones4w,
     includeWorkoutStructures,
     includeWellness,
+    includeNutrition,
     includeUpcoming,
     includeObjectives,
     includeJsonWorkoutInstruction,
@@ -389,6 +393,7 @@ export function AiBriefingExportView({ mondayStr }: { mondayStr: string }) {
                   { label: "Distribution 3 zones & historique 4 sem.", val: includeZones4w, set: setIncludeZones4w },
                   { label: "Détail des blocs & exercices muscu", val: includeWorkoutStructures, set: setIncludeWorkoutStructures },
                   { label: "Journal de récupération matinal", val: includeWellness, set: setIncludeWellness },
+                  { label: "Suivi nutritionnel, DEJ & bilan RED-S", val: includeNutrition, set: setIncludeNutrition },
                   { label: "Séances planifiées à venir (14j)", val: includeUpcoming, set: setIncludeUpcoming },
                   { label: "Objectifs & plans de course", val: includeObjectives, set: setIncludeObjectives },
                   { label: "Instruction bloc JSON import séance", val: includeJsonWorkoutInstruction, set: setIncludeJsonWorkoutInstruction },

@@ -154,3 +154,59 @@ export interface SuggestedWorkoutPayload {
   steps?: WorkoutStep[] | null;
   strength?: StrengthBlockItem[] | null;
 }
+
+export interface NutritionIntakeEntry {
+  id: string;
+  label: string;
+  proteinG: number;
+  carbsMealG: number;
+  carbsEffortG: number;
+  fatG: number;
+  /** Optionnel : calories directes saisies sans décomposition macro (kcal) */
+  directKcal?: number;
+  createdAt: string;
+}
+
+export interface NutritionExtraMetActivity {
+  id: string;
+  category: string;
+  activityLabel: string;
+  met: number;
+  hours: number;
+  minutes: number;
+}
+
+export interface NutritionSettingsData {
+  id: number;
+  sex: import("./nutrition/dej-engine").BiologicalSex;
+  birthDate: string; // YYYY-MM-DD
+  heightCm: number;
+  posturalProfile: import("./nutrition/dej-engine").PosturalProfile;
+  defaultDailySteps: number;
+  autoDeductSportSteps: boolean;
+  defaultTargetDeltaKcal: number;
+  constantsJson?: Partial<import("./nutrition/dej-engine").DejPhysioConstants> | null;
+  updatedAt: string;
+}
+
+export interface DailyNutritionData {
+  date: string; // YYYY-MM-DD
+  steps: number | null;
+  deductSportSteps: boolean | null;
+  posturalProfileOverride: import("./nutrition/dej-engine").PosturalProfile | null;
+  targetDeltaKcalOverride: number | null;
+  tefModeOverride: "auto" | "fixed_point" | "actual_grams";
+  proteinG: number | null;
+  carbsMealG: number | null;
+  carbsEffortG: number | null;
+  fatG: number | null;
+  directKcal: number | null;
+  intakeEntriesJson: NutritionIntakeEntry[] | null;
+  extraActivitiesJson: NutritionExtraMetActivity[] | null;
+  workoutOverridesJson: Record<
+    string,
+    import("./nutrition/workout-mapper").WorkoutNutritionOverride
+  > | null;
+  notes: string | null;
+  updatedAt: string;
+}

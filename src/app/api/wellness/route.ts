@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { desc, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
-import { dailyWellness } from "@/db/schema";
+import { dailyNutrition, dailyWellness } from "@/db/schema";
 import { addDaysISO, toISODateLocal } from "@/lib/date-utils";
 
 export const runtime = "nodejs";
@@ -82,6 +82,25 @@ export async function POST(req: NextRequest) {
           updatedAt: payload.updatedAt,
         },
       });
+
+    // Synchronisation bidirectionnelle optionnelle des pas du jour (NEAT)
+    if (body.steps !== undefined) {
+      const steps = toOptInt(body.steps, 0, 150_000);
+      await db
+        .insert(dailyNutrition)
+        .values({
+          date,
+          steps,
+          updatedAt: payload.updatedAt,
+        })
+        .onConflictDoUpdate({
+          target: dailyNutrition.date,
+          set: {
+            steps,
+            updatedAt: payload.updatedAt,
+          },
+        });
+    }
 
     return NextResponse.json({ ok: true, entry: payload });
   } catch (err) {

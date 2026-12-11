@@ -35,6 +35,12 @@ import {
 import { duplicateWeekAction } from "@/actions/workout-actions";
 import { WellnessCheckinCard } from "./WellnessCheckinCard";
 
+export interface DayNutritionBadgeSummary {
+  dejKcal: number;
+  hasLoggedIntake: boolean;
+  energyBalanceKcal: number;
+}
+
 interface WeeklyCalendarProps {
   mondayStr: string;
   weekDates: string[];
@@ -43,6 +49,10 @@ interface WeeklyCalendarProps {
   settings?: UserSettingsData;
   todayWellness?: DailyWellnessData | null;
   defaultWeightKg?: number;
+  todaySteps?: number | null;
+  defaultDailySteps?: number;
+  nutritionByDate?: Record<string, DayNutritionBadgeSummary>;
+  onOpenNutritionOnDate?: (dateStr: string) => void;
   upcomingGoals?: UpcomingRaceGoal[];
   onNavigateTab?: (tab: "plans" | "race") => void;
   onSelectWorkout: (workout: WorkoutRecord) => void;
@@ -107,6 +117,10 @@ export function WeeklyCalendar({
   settings,
   todayWellness = null,
   defaultWeightKg,
+  todaySteps = null,
+  defaultDailySteps = 0,
+  nutritionByDate,
+  onOpenNutritionOnDate,
   upcomingGoals = [],
   onNavigateTab,
   onSelectWorkout,
@@ -403,6 +417,8 @@ export function WeeklyCalendar({
         todayStr={todayStr}
         todayEntry={todayWellness}
         defaultWeightKg={defaultWeightKg}
+        todaySteps={todaySteps}
+        defaultDailySteps={defaultDailySteps}
       />
 
       {/* VUE MOBILE / iPHONE : Raccourci jours + Agenda hebdomadaire vertical */}
@@ -501,14 +517,32 @@ export function WeeklyCalendar({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onAddWorkoutOnDate(dateStr)}
-                    aria-label={`Planifier une séance le ${DAY_NAMES_FULL[idx]} ${dayNumber}/${monthNumber}`}
-                    className="inline-flex min-h-[36px] min-w-[36px] touch-manipulation items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition active:scale-95 hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-300"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {nutritionByDate?.[dateStr] && onOpenNutritionOnDate && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenNutritionOnDate(dateStr)}
+                        title="Ouvrir le suivi nutritionnel & DEJ de ce jour"
+                        className={`inline-flex min-h-[32px] items-center gap-1 rounded-xl border px-2.5 py-1 font-mono text-[11px] font-bold transition active:scale-95 ${
+                          nutritionByDate[dateStr].hasLoggedIntake
+                            ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : "border-slate-200 bg-slate-50 text-slate-600 hover:border-sky-400 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-300"
+                        }`}
+                      >
+                        <Flame className="h-3 w-3 text-orange-500" />
+                        <span>{Math.round(nutritionByDate[dateStr].dejKcal)} kcal</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => onAddWorkoutOnDate(dateStr)}
+                      aria-label={`Planifier une séance le ${DAY_NAMES_FULL[idx]} ${dayNumber}/${monthNumber}`}
+                      className="inline-flex min-h-[36px] min-w-[36px] touch-manipulation items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition active:scale-95 hover:border-sky-500/50 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-300"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
                 {dayWorkouts.length === 0 ? (
@@ -656,36 +690,59 @@ export function WeeklyCalendar({
                   : "border-slate-200 bg-white/80 dark:border-slate-800 dark:bg-slate-900/75"
               }`}
             >
-              <div className="mb-2.5 flex items-center justify-between border-b border-slate-200/80 pb-2 dark:border-slate-800">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    {DAY_NAMES_SHORT[idx]}
-                  </span>
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-xs font-bold ${
-                      isToday
-                        ? "bg-sky-500 text-white"
-                        : "text-slate-800 dark:text-slate-200"
-                    }`}
-                  >
-                    {dayNumber}/{monthNumber}
-                  </span>
-                </div>
-                <div className="flex items-center gap-1">
-                  {dayTss > 0 && (
-                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                      {Math.round(dayTss)} TSS
+              <div className="mb-2 border-b border-slate-200/80 pb-2 dark:border-slate-800">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      {DAY_NAMES_SHORT[idx]}
                     </span>
-                  )}
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-xs font-bold ${
+                        isToday
+                          ? "bg-sky-500 text-white"
+                          : "text-slate-800 dark:text-slate-200"
+                      }`}
+                    >
+                      {dayNumber}/{monthNumber}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {dayTss > 0 && (
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        {Math.round(dayTss)} TSS
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onAddWorkoutOnDate(dateStr)}
+                      title="Planifier une séance ce jour"
+                      className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-sky-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-sky-400"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {nutritionByDate?.[dateStr] && onOpenNutritionOnDate && (
                   <button
                     type="button"
-                    onClick={() => onAddWorkoutOnDate(dateStr)}
-                    title="Planifier une séance ce jour"
-                    className="rounded-md p-1 text-slate-500 hover:bg-slate-100 hover:text-sky-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-sky-400"
+                    onClick={() => onOpenNutritionOnDate(dateStr)}
+                    title="Ouvrir Nutrition & DEJ pour ce jour"
+                    className={`mt-1.5 flex w-full items-center justify-between rounded-lg border px-2 py-0.5 text-[10px] font-semibold transition ${
+                      nutritionByDate[dateStr].hasLoggedIntake
+                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+                        : "border-slate-200/80 bg-slate-50/70 text-slate-500 hover:border-sky-400/50 hover:text-sky-600 dark:border-slate-800 dark:bg-slate-950/50 dark:text-slate-400"
+                    }`}
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <span className="inline-flex items-center gap-1">
+                      <Flame className="h-2.5 w-2.5 text-orange-500" />
+                      DEJ
+                    </span>
+                    <span className="font-mono font-bold">
+                      {Math.round(nutritionByDate[dateStr].dejKcal)} kcal
+                    </span>
                   </button>
-                </div>
+                )}
               </div>
 
               <div className="flex flex-1 flex-col gap-2">

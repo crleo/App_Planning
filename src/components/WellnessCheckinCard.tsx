@@ -2,13 +2,25 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { HeartPulse, Moon, Zap, Activity, ChevronDown, ChevronUp, Check, Scale } from "lucide-react";
+import {
+  HeartPulse,
+  Moon,
+  Zap,
+  Activity,
+  ChevronDown,
+  ChevronUp,
+  Check,
+  Scale,
+  Footprints,
+} from "lucide-react";
 import type { DailyWellnessData } from "@/lib/types";
 
 interface WellnessCheckinCardProps {
   todayStr: string;
   todayEntry: DailyWellnessData | null;
   defaultWeightKg?: number;
+  todaySteps?: number | null;
+  defaultDailySteps?: number;
 }
 
 function ScorePills({
@@ -72,6 +84,8 @@ export function WellnessCheckinCard({
   todayStr,
   todayEntry,
   defaultWeightKg,
+  todaySteps = null,
+  defaultDailySteps = 0,
 }: WellnessCheckinCardProps) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
@@ -94,6 +108,9 @@ export function WellnessCheckinCard({
       ? String(defaultWeightKg)
       : ""
   );
+  const [steps, setSteps] = useState(
+    todaySteps != null ? String(todaySteps) : ""
+  );
   const [sleepQuality, setSleepQuality] = useState<number | null>(
     todayEntry?.sleepQuality ?? null
   );
@@ -106,11 +123,12 @@ export function WellnessCheckinCard({
   const [notes, setNotes] = useState(todayEntry?.notes ?? "");
 
   const hasEntry = Boolean(
-    todayEntry &&
-      (todayEntry.sleepHours != null ||
-        todayEntry.restingHr != null ||
-        todayEntry.energyScore != null ||
-        todayEntry.sorenessScore != null)
+    todaySteps != null ||
+      (todayEntry &&
+        (todayEntry.sleepHours != null ||
+          todayEntry.restingHr != null ||
+          todayEntry.energyScore != null ||
+          todayEntry.sorenessScore != null))
   );
 
   const handleSave = async (e: React.FormEvent) => {
@@ -127,6 +145,7 @@ export function WellnessCheckinCard({
           restingHr: restingHr ? Number(restingHr) : null,
           hrvMs: hrvMs ? Number(hrvMs.replace(",", ".")) : null,
           weightKg: weightKg ? Number(weightKg.replace(",", ".")) : null,
+          steps: steps !== "" ? Math.max(0, Math.round(Number(steps))) : null,
           sleepQuality,
           energyScore,
           sorenessScore,
@@ -202,9 +221,15 @@ export function WellnessCheckinCard({
                   {todayEntry?.sorenessScore != null && (
                     <span>Douleurs {todayEntry.sorenessScore}/5</span>
                   )}
+                  {todaySteps != null && (
+                    <span className="inline-flex items-center gap-1">
+                      <Footprints className="h-3 w-3 text-teal-400" />
+                      {todaySteps.toLocaleString("fr-FR")} pas
+                    </span>
+                  )}
                 </>
               ) : (
-                <span>Sommeil, FC repos, HRV, énergie &amp; douleurs (utilisé par Analyse &amp; Coach IA)</span>
+                <span>Sommeil, FC repos, HRV, poids, pas &amp; douleurs (Analyse, Nutrition &amp; Coach IA)</span>
               )}
             </div>
           </div>
@@ -228,7 +253,7 @@ export function WellnessCheckinCard({
           onSubmit={(e) => void handleSave(e)}
           className="space-y-3 border-t border-slate-200 px-3.5 py-3.5 sm:px-4 dark:border-slate-800"
         >
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
             <div>
               <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">
                 <Moon className="h-3 w-3 text-indigo-500" /> Sommeil (h)
@@ -288,6 +313,22 @@ export function WellnessCheckinCard({
                 placeholder="ex. 70.0"
                 value={weightKg}
                 onChange={(e) => setWeightKg(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              />
+            </div>
+
+            <div className="col-span-2 sm:col-span-1">
+              <label className="mb-1 flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                <Footprints className="h-3 w-3 text-teal-500" /> Pas (NEAT)
+              </label>
+              <input
+                type="number"
+                step={500}
+                min={0}
+                max={100000}
+                placeholder={`déf. ${defaultDailySteps}`}
+                value={steps}
+                onChange={(e) => setSteps(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
               />
             </div>

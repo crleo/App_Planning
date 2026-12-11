@@ -212,6 +212,38 @@ db.exec(`
     source TEXT DEFAULT 'manual' NOT NULL,
     notes TEXT
   );
+
+  CREATE TABLE IF NOT EXISTS nutrition_settings (
+    id INTEGER PRIMARY KEY NOT NULL,
+    sex TEXT DEFAULT 'homme' NOT NULL,
+    birth_date TEXT DEFAULT '2004-09-28' NOT NULL,
+    height_cm REAL DEFAULT 179 NOT NULL,
+    postural_profile TEXT DEFAULT 'sédentaire' NOT NULL,
+    default_daily_steps INTEGER DEFAULT 0 NOT NULL,
+    auto_deduct_sport_steps INTEGER DEFAULT 1 NOT NULL,
+    default_target_delta_kcal REAL DEFAULT 0 NOT NULL,
+    constants_json TEXT,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS daily_nutrition (
+    date TEXT PRIMARY KEY NOT NULL,
+    steps INTEGER,
+    deduct_sport_steps INTEGER,
+    postural_profile_override TEXT,
+    target_delta_kcal_override REAL,
+    tef_mode_override TEXT DEFAULT 'auto' NOT NULL,
+    protein_g REAL,
+    carbs_meal_g REAL,
+    carbs_effort_g REAL,
+    fat_g REAL,
+    direct_kcal REAL,
+    intake_entries_json TEXT,
+    extra_activities_json TEXT,
+    workout_overrides_json TEXT,
+    notes TEXT,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
 `);
 
 // Compatibilité ascendante si une ancienne base SQLite est montée sans les nouvelles colonnes
@@ -243,10 +275,41 @@ if (planWorkoutColumns.length > 0 && !planWorkoutColumns.some((col) => col.name 
   db.exec("ALTER TABLE plan_workouts ADD COLUMN block_id INTEGER;");
 }
 
+const nutriSettingsCols = db.prepare("PRAGMA table_info(nutrition_settings)").all();
+if (
+  nutriSettingsCols.length > 0 &&
+  !nutriSettingsCols.some((col) => col.name === "auto_deduct_sport_steps")
+) {
+  db.exec(
+    "ALTER TABLE nutrition_settings ADD COLUMN auto_deduct_sport_steps INTEGER DEFAULT 1 NOT NULL;"
+  );
+  db.exec(
+    "UPDATE nutrition_settings SET default_daily_steps = 0 WHERE id = 1 AND default_daily_steps = 10000;"
+  );
+}
+
+const dailyNutriCols = db.prepare("PRAGMA table_info(daily_nutrition)").all();
+if (dailyNutriCols.length > 0 && !dailyNutriCols.some((col) => col.name === "direct_kcal")) {
+  db.exec("ALTER TABLE daily_nutrition ADD COLUMN direct_kcal REAL;");
+}
+if (
+  dailyNutriCols.length > 0 &&
+  !dailyNutriCols.some((col) => col.name === "deduct_sport_steps")
+) {
+  db.exec("ALTER TABLE daily_nutrition ADD COLUMN deduct_sport_steps INTEGER;");
+}
+
 // Seed idempotent : config Coach IA par défaut (id = 1)
 db.prepare(`
   INSERT OR IGNORE INTO ai_settings (id, provider, api_key, base_url, model)
   VALUES (1, 'manual', NULL, NULL, NULL)
+`).run();
+
+// Seed idempotent : profil nutritionnel par défaut (id = 1)
+db.prepare(`
+  INSERT OR IGNORE INTO nutrition_settings (
+    id, sex, birth_date, height_cm, postural_profile, default_daily_steps, auto_deduct_sport_steps, default_target_delta_kcal
+  ) VALUES (1, 'homme', '2004-09-28', 179, 'sédentaire', 0, 1, 0)
 `).run();
 
 // Seed idempotent : profil physiologique par défaut (id = 1)

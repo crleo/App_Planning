@@ -56,8 +56,15 @@ Dès le `git push` sur `main`, le workflow `.github/workflows/docker-publish.yml
    - **Source** : *Utiliser le fichier docker-compose.yml existant*
    - Validez et démarrez le projet.
 
-L'application sera accessible sur :
-- `http://<IP_DU_SYNOLOGY>:3000` (ou via Tailscale / Reverse Proxy HTTPS Synology dans *Panneau de configuration → Portail de connexion → Avancé → Proxy inversé* pour installer la PWA sur iPhone).
+L'application tourne alors **H24** (`restart: unless-stopped`, même après une coupure de courant ou un redémarrage du NAS) et est accessible sur :
+- **Wi-Fi maison** : `http://<IP_DU_SYNOLOGY>:3000`
+- **Hors de chez vous (4G/5G sur iPhone, recommandé)** : installez le paquet **Tailscale** sur votre Synology (Centre de paquets) et l'app **Tailscale** sur votre iPhone (gratuit, aucun port à ouvrir sur la box). Votre application et votre Raccourci iOS seront joignables partout via `http://<IP_TAILSCALE_SYNOLOGY>:3000` (ou via le *Reverse Proxy HTTPS Synology* dans *Panneau de configuration → Portail de connexion → Avancé → Proxy inversé* pour installer la PWA sur l'écran d'accueil iPhone).
+
+### Raccourci iOS pointant vers le Synology H24
+Dans votre Raccourci iPhone (`POST` sur `/api/import`), remplacez simplement l'IP de votre PC par celle du NAS :
+- URL : `http://<IP_DU_SYNOLOGY_OU_TAILSCALE>:3000/api/import`
+- En-tête : `x-api-key: <votre VELOX_API_KEY>`
+- Corps : `Formulaire` → champ Fichier `file` = `Entrée du raccourci`
 
 ---
 

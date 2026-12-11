@@ -2,6 +2,7 @@ import { and, desc, gte, inArray, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import {
+  dailyNutrition,
   dailyWellness,
   exercises,
   racePlans,
@@ -11,12 +12,13 @@ import {
   workoutStreams,
   workoutTemplates,
 } from "@/db/schema";
-import { getUserSettings } from "@/actions/workout-actions";
+import { getNutritionSettings, getUserSettings } from "@/actions/workout-actions";
 import { addDaysISO, getMondayOfWeek, getWeekDates, toISODateLocal } from "@/lib/date-utils";
 import { buildAnalyticsSummary } from "@/lib/analytics";
 import { computePersonalRecordsAndSuggestions } from "@/lib/records";
 import type { StreamPoint, UpcomingRaceGoal } from "@/lib/types";
 import type { AppTab } from "@/components/HeaderBar";
+import type { RacePlanNutritionSummary } from "@/components/NutritionView";
 import { DashboardClient } from "@/components/DashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +27,7 @@ const VALID_TABS: AppTab[] = [
   "calendar",
   "plans",
   "race",
+  "nutrition",
   "volume",
   "analytics",
   "coach",
@@ -56,18 +59,24 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       ? (params.tab as AppTab)
       : "calendar";
 
+  const nutriFromStr = mondayStr < fortyTwoDaysAgoStr ? mondayStr : fortyTwoDaysAgoStr;
+  const nutriToStr = sundayStr > sevenDaysAheadStr ? sundayStr : sevenDaysAheadStr;
+
   const [
     settings,
+    nutriSettings,
     weekWorkouts,
     workouts90d,
     allExercises,
     templates,
     wellnessHistory,
+    dailyNutritionHistory,
     thresholdRows,
     planRows,
     racePlanRows,
   ] = await Promise.all([
     getUserSettings(),
+    getNutritionSettings(),
     db
       .select()
       .from(workouts)
@@ -81,8 +90,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     db
       .select()
       .from(dailyWellness)
-      .where(gte(dailyWellness.date, fortyTwoDaysAgoStr))
+      .where(gte(dailyWellness.date, nutriFromStr))
       .orderBy(desc(dailyWellness.date)),
+    db
+      .select()
+      .from(dailyNutrition)
+      .where(and(gte(dailyNutrition.date, nutriFromStr), lte(dailyNutrition.date, nutriToStr)))
+      .orderBy(desc(dailyNutrition.date)),
     db.select().from(thresholdHistory).orderBy(desc(thresholdHistory.id)).limit(20),
     db.select().from(trainingPlans),
     db.select().from(racePlans),
@@ -176,6 +190,20 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   }
   upcomingGoals.sort((a, b) => a.daysLeft - b.daysLeft);
 
+  // Fusion sans doublon des séances 90j + semaine affichée pour le moteur nutrition
+  const nutritionWorkoutsMap = new Map<number, (typeof weekWorkouts)[number]>();
+  for (const w of workouts90d) nutritionWorkoutsMap.set(w.id, w);
+  for (const w of weekWorkouts) nutritionWorkoutsMap.set(w.id, w);
+  const nutritionWorkouts = Array.from(nutritionWorkoutsMap.values());
+
+  const racePlanSummaries: RacePlanNutritionSummary[] = racePlanRows.map((rp) => ({
+    id: rp.id,
+    name: rp.name,
+    raceDate: rp.raceDate,
+    targetTimeSec: rp.targetTimeSec,
+    carbsPerHourG: rp.nutritionJson?.carbsPerHourG ?? 60,
+  }));
+
   return (
     <DashboardClient
       initialTab={initialTab}
@@ -183,10 +211,14 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       weekDates={weekDates}
       todayStr={todayStr}
       workouts={weekWorkouts}
+      nutritionWorkouts={nutritionWorkouts}
       streamsByWorkoutId={weekStreamsByWorkoutId}
       analytics={analytics}
       recordsSummary={recordsSummary}
       settings={settings}
+      nutritionSettings={nutriSettings}
+      dailyNutritionHistory={dailyNutritionHistory}
+      racePlanSummaries={racePlanSummaries}
       exercisesLibrary={allExercises}
       templates={templates}
       wellnessHistory={wellnessHistory}

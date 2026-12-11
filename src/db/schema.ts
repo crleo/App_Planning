@@ -6,11 +6,19 @@ import {
   real,
 } from "drizzle-orm/sqlite-core";
 import type {
+  NutritionExtraMetActivity,
+  NutritionIntakeEntry,
   SportType,
   StreamPoint,
   WorkoutRecord,
   WorkoutStep,
 } from "@/lib/types";
+import type {
+  BiologicalSex,
+  DejPhysioConstants,
+  PosturalProfile,
+} from "@/lib/nutrition/dej-engine";
+import type { WorkoutNutritionOverride } from "@/lib/nutrition/workout-mapper";
 import type {
   NutritionConfig,
   PacingStrategy,
@@ -247,6 +255,54 @@ export const thresholdHistory = sqliteTable("threshold_history", {
   notes: text("notes"),
 });
 
+export const nutritionSettings = sqliteTable("nutrition_settings", {
+  id: integer("id").primaryKey().notNull(),
+  sex: text("sex").$type<BiologicalSex>().default("homme").notNull(),
+  birthDate: text("birth_date").default("2004-09-28").notNull(),
+  heightCm: real("height_cm").default(179).notNull(),
+  posturalProfile: text("postural_profile")
+    .$type<PosturalProfile>()
+    .default("sédentaire")
+    .notNull(),
+  defaultDailySteps: integer("default_daily_steps").default(0).notNull(),
+  autoDeductSportSteps: integer("auto_deduct_sport_steps", { mode: "boolean" })
+    .default(true)
+    .notNull(),
+  defaultTargetDeltaKcal: real("default_target_delta_kcal").default(0).notNull(),
+  constantsJson: text("constants_json", { mode: "json" }).$type<
+    Partial<DejPhysioConstants>
+  >(),
+  updatedAt: text("updated_at").default("CURRENT_TIMESTAMP").notNull(),
+});
+
+export const dailyNutrition = sqliteTable("daily_nutrition", {
+  date: text("date").primaryKey().notNull(),
+  steps: integer("steps"),
+  deductSportSteps: integer("deduct_sport_steps", { mode: "boolean" }),
+  posturalProfileOverride: text("postural_profile_override").$type<PosturalProfile>(),
+  targetDeltaKcalOverride: real("target_delta_kcal_override"),
+  tefModeOverride: text("tef_mode_override")
+    .$type<"auto" | "fixed_point" | "actual_grams">()
+    .default("auto")
+    .notNull(),
+  proteinG: real("protein_g"),
+  carbsMealG: real("carbs_meal_g"),
+  carbsEffortG: real("carbs_effort_g"),
+  fatG: real("fat_g"),
+  directKcal: real("direct_kcal"),
+  intakeEntriesJson: text("intake_entries_json", { mode: "json" }).$type<
+    NutritionIntakeEntry[]
+  >(),
+  extraActivitiesJson: text("extra_activities_json", { mode: "json" }).$type<
+    NutritionExtraMetActivity[]
+  >(),
+  workoutOverridesJson: text("workout_overrides_json", { mode: "json" }).$type<
+    Record<string, WorkoutNutritionOverride>
+  >(),
+  notes: text("notes"),
+  updatedAt: text("updated_at").default("CURRENT_TIMESTAMP").notNull(),
+});
+
 export type WorkoutRow = typeof workouts.$inferSelect;
 export type ExerciseRow = typeof exercises.$inferSelect;
 export type UserSettingsRow = typeof userSettings.$inferSelect;
@@ -259,3 +315,5 @@ export type AiMessageRow = typeof aiMessages.$inferSelect;
 export type DailyWellnessRow = typeof dailyWellness.$inferSelect;
 export type WorkoutTemplateRow = typeof workoutTemplates.$inferSelect;
 export type ThresholdHistoryRow = typeof thresholdHistory.$inferSelect;
+export type NutritionSettingsRow = typeof nutritionSettings.$inferSelect;
+export type DailyNutritionRow = typeof dailyNutrition.$inferSelect;

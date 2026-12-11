@@ -7,8 +7,10 @@ import { ensureExtendedTables } from "@/db/ensure-tables";
 import {
   aiConversations,
   aiMessages,
+  dailyNutrition,
   dailyWellness,
   exercises,
+  nutritionSettings,
   planWorkouts,
   racePlans,
   thresholdHistory,
@@ -40,6 +42,8 @@ export async function GET(req: NextRequest) {
         thresholdRows,
         convRows,
         msgRows,
+        nutritionSettingsRows,
+        dailyNutritionRows,
       ] = await Promise.all([
         db.select().from(userSettings),
         db.select().from(workouts),
@@ -52,18 +56,22 @@ export async function GET(req: NextRequest) {
         db.select().from(thresholdHistory),
         db.select().from(aiConversations),
         db.select().from(aiMessages),
+        db.select().from(nutritionSettings),
+        db.select().from(dailyNutrition),
       ]);
 
       const snapshot = {
         exportedAt: new Date().toISOString(),
         app: "PlanSport (veloxlog)",
         userSettings: settingsRows,
+        nutritionSettings: nutritionSettingsRows,
         workouts: workoutRows,
         trainingPlans: planRows,
         planWorkouts: planWorkoutRows,
         racePlans: racePlanRows,
         exercises: exerciseRows,
         dailyWellness: wellnessRows,
+        dailyNutrition: dailyNutritionRows,
         workoutTemplates: templateRows,
         thresholdHistory: thresholdRows,
         aiConversations: convRows,

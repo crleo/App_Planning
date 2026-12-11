@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, CalendarCheck, Loader2 } from "lucide-react";
 import type {
+  DailyNutritionData,
   DailyWellnessData,
+  NutritionSettingsData,
   StreamPoint,
   ThresholdHistoryData,
   UpcomingRaceGoal,
@@ -16,6 +18,7 @@ import type {
 import type { AnalyticsSummary } from "@/lib/analytics";
 import type { PersonalRecordsSummary } from "@/lib/records";
 import { addDaysISO, formatPace, getMondayOfWeek } from "@/lib/date-utils";
+import { resolveDayNutrition } from "@/lib/nutrition/daily-resolver";
 import {
   DesktopSidebar,
   MobileBottomNav,
@@ -24,11 +27,15 @@ import {
   type AppTab,
 } from "./HeaderBar";
 import { ImportDropzone } from "./ImportDropzone";
-import { WeeklyCalendar } from "./WeeklyCalendar";
+import { WeeklyCalendar, type DayNutritionBadgeSummary } from "./WeeklyCalendar";
 import { VolumeStackedChart } from "./VolumeStackedChart";
 import { DataAnalysisView } from "./DataAnalysisView";
 import { AiBriefingExportView } from "./AiBriefingExportView";
 import { RacePlanView } from "./RacePlanView";
+import {
+  NutritionView,
+  type RacePlanNutritionSummary,
+} from "./NutritionView";
 import { WorkoutDetailModal } from "./WorkoutDetailModal";
 import { WorkoutFormModal, type ExerciseLibraryItem } from "./WorkoutFormModal";
 import { SettingsModal } from "./SettingsModal";
@@ -41,10 +48,14 @@ interface DashboardClientProps {
   weekDates: string[];
   todayStr: string;
   workouts: WorkoutRecord[];
+  nutritionWorkouts: WorkoutRecord[];
   streamsByWorkoutId: Record<number, StreamPoint[]>;
   analytics: AnalyticsSummary;
   recordsSummary: PersonalRecordsSummary;
   settings: UserSettingsData;
+  nutritionSettings: NutritionSettingsData;
+  dailyNutritionHistory: DailyNutritionData[];
+  racePlanSummaries: RacePlanNutritionSummary[];
   exercisesLibrary: ExerciseLibraryItem[];
   templates: WorkoutTemplateData[];
   wellnessHistory: DailyWellnessData[];
@@ -63,10 +74,14 @@ export function DashboardClient({
   weekDates,
   todayStr,
   workouts,
+  nutritionWorkouts,
   streamsByWorkoutId,
   analytics,
   recordsSummary,
   settings,
+  nutritionSettings,
+  dailyNutritionHistory,
+  racePlanSummaries,
   exercisesLibrary,
   templates,
   wellnessHistory,
@@ -81,6 +96,9 @@ export function DashboardClient({
   const [newWorkoutDate, setNewWorkoutDate] = useState<string | null>(null);
   const [editingWorkout, setEditingWorkout] = useState<WorkoutRecord | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [selectedNutritionDate, setSelectedNutritionDate] = useState<string>(() =>
+    weekDates.includes(todayStr) ? todayStr : weekDates[0]
+  );
 
   // Synchroniser l'URL sans rechargement complet lorsqu'on change d'onglet
   const handleTabChange = (nextTab: AppTab) => {
@@ -92,10 +110,17 @@ export function DashboardClient({
     }
   };
 
-  // Fermer les modales si la semaine change
+  // Fermer les modales et recaler la date nutrition si la semaine change
   useEffect(() => {
     setSelectedWorkout(null);
-  }, [mondayStr]);
+    setSelectedNutritionDate((prev) =>
+      weekDates.includes(prev)
+        ? prev
+        : weekDates.includes(todayStr)
+        ? todayStr
+        : weekDates[0]
+    );
+  }, [mondayStr, weekDates, todayStr]);
 
   const safeWorkouts = useMemo(
     () =>
@@ -116,6 +141,42 @@ export function DashboardClient({
     () => wellnessHistory.find((e) => e.date === todayStr) ?? null,
     [wellnessHistory, todayStr]
   );
+
+  const todayNutrition = useMemo(
+    () => dailyNutritionHistory.find((e) => e.date === todayStr) ?? null,
+    [dailyNutritionHistory, todayStr]
+  );
+
+  const weekNutritionBadges = useMemo(() => {
+    const nutriByDate = new Map(dailyNutritionHistory.map((n) => [n.date, n]));
+    const badges: Record<string, DayNutritionBadgeSummary> = {};
+    for (const d of weekDates) {
+      const dayWorkouts = safeWorkouts.filter((w) => w.date === d);
+      const resolved = resolveDayNutrition({
+        date: d,
+        todayStr,
+        workoutsOnDate: dayWorkouts,
+        userSettings: settings,
+        nutritionSettings,
+        dailyEntry: nutriByDate.get(d) ?? null,
+        wellnessHistory,
+      });
+      badges[d] = {
+        dejKcal: resolved.dej.dejKcal,
+        hasLoggedIntake: resolved.hasLoggedIntake,
+        energyBalanceKcal: resolved.dej.actualIntakeAudit.energyBalanceKcal,
+      };
+    }
+    return badges;
+  }, [
+    weekDates,
+    safeWorkouts,
+    todayStr,
+    settings,
+    nutritionSettings,
+    dailyNutritionHistory,
+    wellnessHistory,
+  ]);
 
   const prevMonday = addDaysISO(mondayStr, -7);
   const nextMonday = addDaysISO(mondayStr, 7);
@@ -173,7 +234,9 @@ export function DashboardClient({
           <MobileSubTabBar activeTab={activeTab} onTabChange={handleTabChange} />
 
           {/* Barre de navigation hebdomadaire */}
-          {(activeTab === "calendar" || activeTab === "volume") && (
+          {(activeTab === "calendar" ||
+            activeTab === "volume" ||
+            activeTab === "nutrition") && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-xs transition-colors print:hidden sm:px-4 sm:py-2.5 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex w-full items-center justify-between gap-1.5 sm:w-auto sm:justify-start">
                 <Link
@@ -252,6 +315,13 @@ export function DashboardClient({
                 settings={settings}
                 todayWellness={todayWellness}
                 defaultWeightKg={settings.weightKg}
+                todaySteps={todayNutrition?.steps ?? null}
+                defaultDailySteps={nutritionSettings.defaultDailySteps}
+                nutritionByDate={weekNutritionBadges}
+                onOpenNutritionOnDate={(dateStr) => {
+                  setSelectedNutritionDate(dateStr);
+                  handleTabChange("nutrition");
+                }}
                 upcomingGoals={upcomingGoals}
                 onNavigateTab={(t) => handleTabChange(t)}
                 onSelectWorkout={(w) => setSelectedWorkout(w)}
@@ -259,6 +329,21 @@ export function DashboardClient({
                   setEditingWorkout(null);
                   setNewWorkoutDate(dateStr);
                 }}
+              />
+            )}
+
+            {activeTab === "nutrition" && (
+              <NutritionView
+                weekDates={weekDates}
+                todayStr={todayStr}
+                selectedDate={selectedNutritionDate}
+                onSelectDate={setSelectedNutritionDate}
+                workoutsHistory={nutritionWorkouts}
+                userSettings={settings}
+                nutritionSettings={nutritionSettings}
+                dailyNutritionHistory={dailyNutritionHistory}
+                wellnessHistory={wellnessHistory}
+                racePlans={racePlanSummaries}
               />
             )}
 
