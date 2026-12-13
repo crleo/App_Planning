@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@garmin/fitsdk": "^21.222.0",
+    "@google/genai": "^3.9.0",
     "better-sqlite3": "^13.2.0",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",

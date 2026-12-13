@@ -42,6 +42,31 @@ export function parseGpxOrTcx(xmlText: string): ParsedActivity {
   throw new Error("Format XML non reconnu (ni GPX ni TCX valide).");
 }
 
+function computeSafeMax(values: number[]): number | null {
+  if (values.length === 0) return null;
+  let maxVal = -Infinity;
+  for (const v of values) {
+    if (Number.isFinite(v) && v > maxVal) {
+      maxVal = v;
+    }
+  }
+  return maxVal === -Infinity ? null : maxVal;
+}
+
+function downsampleXmlStreams(points: StreamPoint[], maxPoints: number): StreamPoint[] {
+  if (points.length <= maxPoints) return points;
+  const step = Math.ceil(points.length / maxPoints);
+  const result: StreamPoint[] = [];
+  for (let i = 0; i < points.length; i += step) {
+    result.push(points[i]);
+  }
+  const last = points[points.length - 1];
+  if (result[result.length - 1] !== last) {
+    result.push(last);
+  }
+  return result;
+}
+
 function parseGpxDocument(gpx: Record<string, unknown>): ParsedActivity {
   const trkRaw = Array.isArray(gpx.trk) ? gpx.trk[0] : gpx.trk;
   const trk = (trkRaw ?? {}) as Record<string, unknown>;
@@ -49,85 +74,103 @@ function parseGpxDocument(gpx: Record<string, unknown>): ParsedActivity {
   const sport = mapXmlSport(trk.type ?? name);
 
   const segsRaw = Array.isArray(trk.trkseg) ? trk.trkseg : trk.trkseg ? [trk.trkseg] : [];
-  const points: Record<string, unknown>[] = [];
-  for (const seg of segsRaw) {
-    const s = seg as Record<string, unknown>;
-    if (Array.isArray(s.trkpt)) {
-      points.push(...(s.trkpt as Record<string, unknown>[]));
-    } else if (s.trkpt) {
-      points.push(s.trkpt as Record<string, unknown>);
-    }
-  }
 
   const streams: StreamPoint[] = [];
   let startMs: number | null = null;
   let totalDistM = 0;
+  let activeDurationSec = 0;
   let elevationGainM = 0;
-  let prevLat: number | null = null;
-  let prevLon: number | null = null;
   let prevEle: number | null = null;
-  let prevMs: number | null = null;
 
-  for (const pt of points) {
-    const lat = Number(pt["@_lat"]);
-    const lon = Number(pt["@_lon"]);
-    const ele = pt.ele !== undefined ? Number(pt.ele) : null;
-    const timeStr = typeof pt.time === "string" ? pt.time : null;
-    const ms = timeStr ? new Date(timeStr).getTime() : null;
+  for (const seg of segsRaw) {
+    const s = seg as Record<string, unknown>;
+    const segPoints: Record<string, unknown>[] = Array.isArray(s.trkpt)
+      ? (s.trkpt as Record<string, unknown>[])
+      : s.trkpt
+      ? [s.trkpt as Record<string, unknown>]
+      : [];
 
-    if (ms !== null && !Number.isNaN(ms) && startMs === null) {
-      startMs = ms;
-    }
+    // Réinitialiser les coordonnées & horodatage au début de chaque <trkseg> pour ne pas relier deux segments séparés par une pause
+    let prevLat: number | null = null;
+    let prevLon: number | null = null;
+    let prevMs: number | null = null;
 
-    let stepDist = 0;
-    if (Number.isFinite(lat) && Number.isFinite(lon) && prevLat !== null && prevLon !== null) {
-      stepDist = haversineMeters(prevLat, prevLon, lat, lon);
-      totalDistM += stepDist;
-    }
+    for (const pt of segPoints) {
+      const lat = Number(pt["@_lat"]);
+      const lon = Number(pt["@_lon"]);
+      const ele = pt.ele !== undefined ? Number(pt.ele) : null;
+      const timeStr = typeof pt.time === "string" ? pt.time : null;
+      const ms = timeStr ? new Date(timeStr).getTime() : null;
 
-    if (ele !== null && Number.isFinite(ele)) {
-      if (prevEle !== null && ele > prevEle && ele - prevEle < 25) {
-        elevationGainM += ele - prevEle;
+      if (ms !== null && !Number.isNaN(ms) && startMs === null) {
+        startMs = ms;
       }
-      prevEle = ele;
-    }
 
-    const ext = (pt.extensions ?? {}) as Record<string, unknown>;
-    const tpx = (ext.TrackPointExtension ?? ext) as Record<string, unknown>;
-    const hr = tpx.hr !== undefined ? Number(tpx.hr) : null;
-    const power = ext.power !== undefined ? Number(ext.power) : null;
-    const cadence = tpx.cad !== undefined ? Number(tpx.cad) : null;
+      const dtSec =
+        ms !== null && !Number.isNaN(ms) && prevMs !== null && ms > prevMs
+          ? (ms - prevMs) / 1000
+          : 0;
 
-    let speedMps: number | null = null;
-    if (ms !== null && prevMs !== null && ms > prevMs && stepDist > 0) {
-      speedMps = stepDist / ((ms - prevMs) / 1000);
-    }
+      // Ne compter la durée active que pour les intervalles hors longue pause (<= 30 s)
+      if (dtSec > 0 && dtSec <= 30) {
+        activeDurationSec += dtSec;
+      }
 
-    const t =
-      ms !== null && startMs !== null ? Math.max(0, Math.round((ms - startMs) / 1000)) : streams.length;
+      let stepDist = 0;
+      if (Number.isFinite(lat) && Number.isFinite(lon) && prevLat !== null && prevLon !== null) {
+        stepDist = haversineMeters(prevLat, prevLon, lat, lon);
+        totalDistM += stepDist;
+      }
 
-    streams.push({
-      t,
-      hr: hr !== null && Number.isFinite(hr) ? Math.round(hr) : null,
-      power: power !== null && Number.isFinite(power) ? Math.round(power) : null,
-      paceSecPerKm: speedMps && speedMps > 0.3 ? Math.round((1000 / speedMps) * 10) / 10 : null,
-      speedMps,
-      elevationM: ele !== null && Number.isFinite(ele) ? Math.round(ele * 10) / 10 : null,
-      cadence: cadence !== null && Number.isFinite(cadence) ? Math.round(cadence) : null,
-    });
+      if (ele !== null && Number.isFinite(ele)) {
+        if (prevEle !== null && ele > prevEle && ele - prevEle < 25) {
+          elevationGainM += ele - prevEle;
+        }
+        prevEle = ele;
+      }
 
-    if (Number.isFinite(lat) && Number.isFinite(lon)) {
-      prevLat = lat;
-      prevLon = lon;
-    }
-    if (ms !== null && !Number.isNaN(ms)) {
-      prevMs = ms;
+      const ext = (pt.extensions ?? {}) as Record<string, unknown>;
+      const tpx = (ext.TrackPointExtension ?? ext) as Record<string, unknown>;
+      const hr = tpx.hr !== undefined ? Number(tpx.hr) : null;
+      const rawPower =
+        ext.power ?? tpx.power ?? ext.PowerInWatts ?? tpx.PowerInWatts;
+      const power = rawPower !== undefined ? Number(rawPower) : null;
+      const cadence = tpx.cad !== undefined ? Number(tpx.cad) : null;
+
+      let speedMps: number | null = null;
+      if (dtSec > 0 && stepDist > 0) {
+        speedMps = stepDist / dtSec;
+      }
+
+      const t =
+        ms !== null && !Number.isNaN(ms) && startMs !== null
+          ? Math.max(0, Math.round((ms - startMs) / 1000))
+          : streams.length;
+
+      streams.push({
+        t,
+        hr: hr !== null && Number.isFinite(hr) ? Math.round(hr) : null,
+        power: power !== null && Number.isFinite(power) ? Math.round(power) : null,
+        paceSecPerKm: speedMps && speedMps > 0.3 ? Math.round((1000 / speedMps) * 10) / 10 : null,
+        speedMps,
+        elevationM: ele !== null && Number.isFinite(ele) ? Math.round(ele * 10) / 10 : null,
+        cadence: cadence !== null && Number.isFinite(cadence) ? Math.round(cadence) : null,
+      });
+
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        prevLat = lat;
+        prevLon = lon;
+      }
+      if (ms !== null && !Number.isNaN(ms)) {
+        prevMs = ms;
+      }
     }
   }
 
   const startDate = startMs !== null ? new Date(startMs) : new Date();
   const dateStr = toISODateLocal(startDate);
-  const durationSec = streams.length > 0 ? streams[streams.length - 1].t : 0;
+  const elapsedDurationSec = streams.length > 0 ? streams[streams.length - 1].t : 0;
+  const durationSec = activeDurationSec > 0 ? Math.round(activeDurationSec) : elapsedDurationSec;
 
   const validHrs = streams.map((s) => s.hr).filter((v): v is number => v !== null);
   const validPowers = streams.map((s) => s.power).filter((v): v is number => v !== null);
@@ -143,7 +186,7 @@ function parseGpxDocument(gpx: Record<string, unknown>): ParsedActivity {
       validHrs.length > 0
         ? Math.round(validHrs.reduce((a, b) => a + b, 0) / validHrs.length)
         : null,
-    maxHr: validHrs.length > 0 ? Math.max(...validHrs) : null,
+    maxHr: computeSafeMax(validHrs),
     avgPower:
       validPowers.length > 0
         ? Math.round(validPowers.reduce((a, b) => a + b, 0) / validPowers.length)
@@ -152,7 +195,7 @@ function parseGpxDocument(gpx: Record<string, unknown>): ParsedActivity {
       totalDistM > 50 && durationSec > 0
         ? Math.round((durationSec / (totalDistM / 1000)) * 10) / 10
         : null,
-    streams: streams.length > 1000 ? streams.filter((_, i) => i % Math.ceil(streams.length / 1000) === 0) : streams,
+    streams: downsampleXmlStreams(streams, 1000),
   };
 }
 
@@ -181,47 +224,58 @@ function parseTcxDocument(tcd: Record<string, unknown>): ParsedActivity {
     totalTimeSec += Number(lap.TotalTimeSeconds ?? 0);
     totalDistM += Number(lap.DistanceMeters ?? 0);
 
-    const track = (lap.Track ?? {}) as Record<string, unknown>;
-    const tps = Array.isArray(track.Trackpoint)
-      ? track.Trackpoint
-      : track.Trackpoint
-      ? [track.Trackpoint]
+    // Un <Lap> TCX peut contenir plusieurs <Track> (notamment après une pause)
+    const tracksRaw = Array.isArray(lap.Track)
+      ? lap.Track
+      : lap.Track
+      ? [lap.Track]
       : [];
 
-    for (const tpItem of tps) {
-      const tp = tpItem as Record<string, unknown>;
-      const ms = typeof tp.Time === "string" ? new Date(tp.Time).getTime() : null;
-      if (ms !== null && !Number.isNaN(ms) && startMs === null) {
-        startMs = ms;
-      }
-      const t =
-        ms !== null && startMs !== null ? Math.max(0, Math.round((ms - startMs) / 1000)) : streams.length;
+    for (const trackItem of tracksRaw) {
+      const track = (trackItem ?? {}) as Record<string, unknown>;
+      const tps = Array.isArray(track.Trackpoint)
+        ? track.Trackpoint
+        : track.Trackpoint
+        ? [track.Trackpoint]
+        : [];
 
-      const hrObj = (tp.HeartRateBpm ?? {}) as Record<string, unknown>;
-      const hr = hrObj.Value !== undefined ? Number(hrObj.Value) : null;
-      const ele = tp.AltitudeMeters !== undefined ? Number(tp.AltitudeMeters) : null;
-      const ext = (tp.Extensions ?? {}) as Record<string, unknown>;
-      const tpx = (ext.TPX ?? ext) as Record<string, unknown>;
-      const speedMps = tpx.Speed !== undefined ? Number(tpx.Speed) : null;
-      const power = tpx.Watts !== undefined ? Number(tpx.Watts) : null;
-      const cadence = tp.Cadence !== undefined ? Number(tp.Cadence) : null;
-
-      if (ele !== null && Number.isFinite(ele)) {
-        if (prevEle !== null && ele > prevEle && ele - prevEle < 25) {
-          elevationGainM += ele - prevEle;
+      for (const tpItem of tps) {
+        const tp = tpItem as Record<string, unknown>;
+        const ms = typeof tp.Time === "string" ? new Date(tp.Time).getTime() : null;
+        if (ms !== null && !Number.isNaN(ms) && startMs === null) {
+          startMs = ms;
         }
-        prevEle = ele;
-      }
+        const t =
+          ms !== null && !Number.isNaN(ms) && startMs !== null
+            ? Math.max(0, Math.round((ms - startMs) / 1000))
+            : streams.length;
 
-      streams.push({
-        t,
-        hr: hr !== null && Number.isFinite(hr) ? Math.round(hr) : null,
-        power: power !== null && Number.isFinite(power) ? Math.round(power) : null,
-        paceSecPerKm: speedMps && speedMps > 0.3 ? Math.round((1000 / speedMps) * 10) / 10 : null,
-        speedMps,
-        elevationM: ele !== null && Number.isFinite(ele) ? Math.round(ele * 10) / 10 : null,
-        cadence: cadence !== null && Number.isFinite(cadence) ? Math.round(cadence) : null,
-      });
+        const hrObj = (tp.HeartRateBpm ?? {}) as Record<string, unknown>;
+        const hr = hrObj.Value !== undefined ? Number(hrObj.Value) : null;
+        const ele = tp.AltitudeMeters !== undefined ? Number(tp.AltitudeMeters) : null;
+        const ext = (tp.Extensions ?? {}) as Record<string, unknown>;
+        const tpx = (ext.TPX ?? ext) as Record<string, unknown>;
+        const speedMps = tpx.Speed !== undefined ? Number(tpx.Speed) : null;
+        const power = tpx.Watts !== undefined ? Number(tpx.Watts) : null;
+        const cadence = tp.Cadence !== undefined ? Number(tp.Cadence) : null;
+
+        if (ele !== null && Number.isFinite(ele)) {
+          if (prevEle !== null && ele > prevEle && ele - prevEle < 25) {
+            elevationGainM += ele - prevEle;
+          }
+          prevEle = ele;
+        }
+
+        streams.push({
+          t,
+          hr: hr !== null && Number.isFinite(hr) ? Math.round(hr) : null,
+          power: power !== null && Number.isFinite(power) ? Math.round(power) : null,
+          paceSecPerKm: speedMps && speedMps > 0.3 ? Math.round((1000 / speedMps) * 10) / 10 : null,
+          speedMps,
+          elevationM: ele !== null && Number.isFinite(ele) ? Math.round(ele * 10) / 10 : null,
+          cadence: cadence !== null && Number.isFinite(cadence) ? Math.round(cadence) : null,
+        });
+      }
     }
   }
 
@@ -240,7 +294,7 @@ function parseTcxDocument(tcd: Record<string, unknown>): ParsedActivity {
       validHrs.length > 0
         ? Math.round(validHrs.reduce((a, b) => a + b, 0) / validHrs.length)
         : null,
-    maxHr: validHrs.length > 0 ? Math.max(...validHrs) : null,
+    maxHr: computeSafeMax(validHrs),
     avgPower:
       validPowers.length > 0
         ? Math.round(validPowers.reduce((a, b) => a + b, 0) / validPowers.length)
@@ -249,6 +303,6 @@ function parseTcxDocument(tcd: Record<string, unknown>): ParsedActivity {
       totalDistM > 50 && durationSec > 0
         ? Math.round((durationSec / (totalDistM / 1000)) * 10) / 10
         : null,
-    streams: streams.length > 1000 ? streams.filter((_, i) => i % Math.ceil(streams.length / 1000) === 0) : streams,
+    streams: downsampleXmlStreams(streams, 1000),
   };
 }

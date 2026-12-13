@@ -22,6 +22,7 @@ const sqlite =
   });
 
 sqlite.pragma("journal_mode = WAL");
+sqlite.pragma("busy_timeout = 5000");
 sqlite.pragma("foreign_keys = ON");
 sqlite.pragma("synchronous = NORMAL");
 

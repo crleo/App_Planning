@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -125,12 +125,26 @@ export function NutritionView({
     setLocalRefWeightKg(userSettings.weightKg);
   }, [userSettings.weightKg]);
 
+  const pendingPatchesRef = useRef<Record<string, Partial<DailyNutritionData>>>({});
+  const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const rollbackSnapshotsRef = useRef<Record<string, DailyNutritionData | undefined>>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
+
   useEffect(() => {
     const map: Record<string, DailyNutritionData> = {};
     for (const row of dailyNutritionHistory) {
       map[row.date] = row;
     }
-    setEntriesMap((prev) => ({ ...prev, ...map }));
+    setEntriesMap((prev) => {
+      const next = { ...prev, ...map };
+      // Préserver les dates en cours d'édition locale pour éviter d'écraser une frappe récente
+      for (const dirtyDate of Object.keys(pendingPatchesRef.current)) {
+        if (prev[dirtyDate]) {
+          next[dirtyDate] = prev[dirtyDate];
+        }
+      }
+      return next;
+    });
   }, [dailyNutritionHistory]);
 
   // Indexer les séances par date
@@ -263,48 +277,125 @@ export function NutritionView({
   const [quickGe, setQuickGe] = useState("");
   const [quickL, setQuickL] = useState("");
 
-  const persistDayPatch = async (
-    date: string,
-    patch: Partial<DailyNutritionData>
-  ) => {
-    const prev = entriesMap[date];
-    const optimistic: DailyNutritionData = {
-      date,
-      steps: prev?.steps ?? null,
-      deductSportSteps: prev?.deductSportSteps ?? null,
-      posturalProfileOverride: prev?.posturalProfileOverride ?? null,
-      targetDeltaKcalOverride: prev?.targetDeltaKcalOverride ?? null,
-      tefModeOverride: prev?.tefModeOverride ?? "auto",
-      proteinG: prev?.proteinG ?? null,
-      carbsMealG: prev?.carbsMealG ?? null,
-      carbsEffortG: prev?.carbsEffortG ?? null,
-      fatG: prev?.fatG ?? null,
-      directKcal: prev?.directKcal ?? null,
-      intakeEntriesJson: prev?.intakeEntriesJson ?? null,
-      extraActivitiesJson: prev?.extraActivitiesJson ?? null,
-      workoutOverridesJson: prev?.workoutOverridesJson ?? null,
-      notes: prev?.notes ?? null,
-      updatedAt: new Date().toISOString(),
-      ...patch,
-    };
+  const flushDatePatch = useCallback(
+    async (date: string) => {
+      const accumulated = pendingPatchesRef.current[date];
+      if (!accumulated) return;
+      delete pendingPatchesRef.current[date];
 
-    setEntriesMap((m) => ({ ...m, [date]: optimistic }));
-    setSavingDay(true);
-    try {
-      const res = await fetch("/api/nutrition/day", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date, ...patch }),
-      });
-      if (res.ok) {
-        setSavedPulse(true);
-        router.refresh();
-        setTimeout(() => setSavedPulse(false), 900);
+      setSavingDay(true);
+      setSaveError(null);
+      try {
+        const res = await fetch("/api/nutrition/day", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date, ...accumulated }),
+        });
+
+        if (!res.ok) {
+          const errData = (await res.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(errData?.error ?? `Erreur HTTP ${res.status}`);
+        }
+
+        if (!pendingPatchesRef.current[date]) {
+          delete rollbackSnapshotsRef.current[date];
+          setSavedPulse(true);
+          router.refresh();
+          setTimeout(() => setSavedPulse(false), 900);
+        }
+      } catch (err) {
+        if (!pendingPatchesRef.current[date] && date in rollbackSnapshotsRef.current) {
+          const snapshot = rollbackSnapshotsRef.current[date];
+          delete rollbackSnapshotsRef.current[date];
+          setEntriesMap((m) => {
+            const next = { ...m };
+            if (snapshot) {
+              next[date] = snapshot;
+            } else {
+              delete next[date];
+            }
+            return next;
+          });
+        }
+        setSaveError(
+          err instanceof Error
+            ? `Échec de sauvegarde : ${err.message}`
+            : "Échec de sauvegarde des données nutrition."
+        );
+      } finally {
+        setSavingDay(false);
       }
-    } finally {
-      setSavingDay(false);
-    }
-  };
+    },
+    [router]
+  );
+
+  // Vider les timers en attente à la destruction du composant pour ne perdre aucune saisie
+  useEffect(() => {
+    return () => {
+      for (const date of Object.keys(debounceTimersRef.current)) {
+        clearTimeout(debounceTimersRef.current[date]);
+        delete debounceTimersRef.current[date];
+        if (pendingPatchesRef.current[date]) {
+          void flushDatePatch(date);
+        }
+      }
+    };
+  }, [flushDatePatch]);
+
+  const persistDayPatch = useCallback(
+    (
+      date: string,
+      patch: Partial<DailyNutritionData>,
+      options?: { immediate?: boolean }
+    ) => {
+      setEntriesMap((m) => {
+        const prev = m[date];
+        if (!(date in rollbackSnapshotsRef.current)) {
+          rollbackSnapshotsRef.current[date] = prev;
+        }
+        const optimistic: DailyNutritionData = {
+          date,
+          steps: prev?.steps ?? null,
+          deductSportSteps: prev?.deductSportSteps ?? null,
+          posturalProfileOverride: prev?.posturalProfileOverride ?? null,
+          targetDeltaKcalOverride: prev?.targetDeltaKcalOverride ?? null,
+          tefModeOverride: prev?.tefModeOverride ?? "auto",
+          proteinG: prev?.proteinG ?? null,
+          carbsMealG: prev?.carbsMealG ?? null,
+          carbsEffortG: prev?.carbsEffortG ?? null,
+          fatG: prev?.fatG ?? null,
+          directKcal: prev?.directKcal ?? null,
+          intakeEntriesJson: prev?.intakeEntriesJson ?? null,
+          extraActivitiesJson: prev?.extraActivitiesJson ?? null,
+          workoutOverridesJson: prev?.workoutOverridesJson ?? null,
+          notes: prev?.notes ?? null,
+          updatedAt: new Date().toISOString(),
+          ...patch,
+        };
+        return { ...m, [date]: optimistic };
+      });
+
+      pendingPatchesRef.current[date] = {
+        ...(pendingPatchesRef.current[date] ?? {}),
+        ...patch,
+      };
+
+      if (debounceTimersRef.current[date]) {
+        clearTimeout(debounceTimersRef.current[date]);
+        delete debounceTimersRef.current[date];
+      }
+
+      if (options?.immediate) {
+        void flushDatePatch(date);
+      } else {
+        debounceTimersRef.current[date] = setTimeout(() => {
+          delete debounceTimersRef.current[date];
+          void flushDatePatch(date);
+        }, 450);
+      }
+    },
+    [flushDatePatch]
+  );
 
   const handleQuickAddEntry = (entryInput: {
     label: string;
@@ -340,15 +431,19 @@ export function NutritionView({
       activeDay.intake.directKcal + cleanDirectKcal
     );
 
-    void persistDayPatch(selectedDate, {
-      proteinG: nextProt > 0 ? nextProt : currentEntry?.proteinG ?? null,
-      carbsMealG: nextGm > 0 ? nextGm : currentEntry?.carbsMealG ?? null,
-      carbsEffortG: nextGe > 0 ? nextGe : currentEntry?.carbsEffortG ?? null,
-      fatG: nextFat > 0 ? nextFat : currentEntry?.fatG ?? null,
-      directKcal:
-        nextDirectKcal > 0 ? nextDirectKcal : currentEntry?.directKcal ?? null,
-      intakeEntriesJson: nextList,
-    });
+    persistDayPatch(
+      selectedDate,
+      {
+        proteinG: nextProt > 0 ? nextProt : currentEntry?.proteinG ?? null,
+        carbsMealG: nextGm > 0 ? nextGm : currentEntry?.carbsMealG ?? null,
+        carbsEffortG: nextGe > 0 ? nextGe : currentEntry?.carbsEffortG ?? null,
+        fatG: nextFat > 0 ? nextFat : currentEntry?.fatG ?? null,
+        directKcal:
+          nextDirectKcal > 0 ? nextDirectKcal : currentEntry?.directKcal ?? null,
+        intakeEntriesJson: nextList,
+      },
+      { immediate: true }
+    );
   };
 
   const handleRemoveQuickEntry = (entryId: string) => {
@@ -384,14 +479,18 @@ export function NutritionView({
       nextFat === 0 &&
       nextDirectKcal === 0;
 
-    void persistDayPatch(selectedDate, {
-      proteinG: allZero || nextProt === 0 ? null : nextProt,
-      carbsMealG: allZero || nextGm === 0 ? null : nextGm,
-      carbsEffortG: allZero || nextGe === 0 ? null : nextGe,
-      fatG: allZero || nextFat === 0 ? null : nextFat,
-      directKcal: allZero || nextDirectKcal === 0 ? null : nextDirectKcal,
-      intakeEntriesJson: nextList,
-    });
+    persistDayPatch(
+      selectedDate,
+      {
+        proteinG: allZero || nextProt === 0 ? null : nextProt,
+        carbsMealG: allZero || nextGm === 0 ? null : nextGm,
+        carbsEffortG: allZero || nextGe === 0 ? null : nextGe,
+        fatG: allZero || nextFat === 0 ? null : nextFat,
+        directKcal: allZero || nextDirectKcal === 0 ? null : nextDirectKcal,
+        intakeEntriesJson: nextList,
+      },
+      { immediate: true }
+    );
   };
 
   const handleUpdateWorkoutOverride = (
@@ -412,11 +511,9 @@ export function NutritionView({
     });
   };
 
-  // Course planifiée correspondant à la date sélectionnée (ou premier plan de course disponible)
+  // Course planifiée correspondant exactement à la date sélectionnée
   const matchingRacePlan = useMemo(
-    () =>
-      racePlans.find((rp) => rp.raceDate === selectedDate) ??
-      (racePlans.length > 0 ? racePlans[0] : null),
+    () => racePlans.find((rp) => rp.raceDate === selectedDate) ?? null,
     [racePlans, selectedDate]
   );
 
@@ -471,7 +568,11 @@ export function NutritionView({
         </div>
 
         <div className="flex items-center gap-2 px-2 text-[11px] text-slate-500 dark:text-slate-400">
-          {savedPulse ? (
+          {saveError ? (
+            <span className="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {saveError}
+            </span>
+          ) : savedPulse ? (
             <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
               <Check className="h-3.5 w-3.5" /> Sauvegardé
             </span>

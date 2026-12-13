@@ -118,7 +118,7 @@ export function WorkoutDetailModal({
     setStreams(initialStreams);
     if (initialStreams.length > 0 || workout.status !== "completed") return;
     let cancelled = false;
-    fetch(`/api/workouts/${workout.id}/streams`, { cache: "no-store" })
+    fetch(`/api/workouts/${workout.id}/streams?maxPoints=450`)
       .then((r) => r.json())
       .then((d: { ok?: boolean; streams?: StreamPoint[] }) => {
         if (!cancelled && d.ok && Array.isArray(d.streams) && d.streams.length > 0) {

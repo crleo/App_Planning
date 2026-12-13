@@ -11,6 +11,7 @@ const dbPath = path.join(dataDir, "training.db");
 const db = new Database(dbPath, { fileMustExist: false });
 
 db.pragma("journal_mode = WAL");
+db.pragma("busy_timeout = 5000");
 db.pragma("foreign_keys = ON");
 db.pragma("synchronous = NORMAL");
 
@@ -82,6 +83,7 @@ db.exec(`
     created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
   );
   CREATE UNIQUE INDEX IF NOT EXISTS workouts_file_hash_unique ON workouts (file_hash);
+  CREATE INDEX IF NOT EXISTS idx_workouts_date ON workouts (date);
 
   CREATE TABLE IF NOT EXISTS workout_streams (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -89,6 +91,7 @@ db.exec(`
     points_json TEXT NOT NULL,
     FOREIGN KEY (workout_id) REFERENCES workouts(id) ON UPDATE NO ACTION ON DELETE CASCADE
   );
+  CREATE INDEX IF NOT EXISTS idx_workout_streams_workout_id ON workout_streams (workout_id);
 
   CREATE TABLE IF NOT EXISTS plan_blocks (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -102,6 +105,7 @@ db.exec(`
     sort_order INTEGER DEFAULT 0 NOT NULL,
     FOREIGN KEY (plan_id) REFERENCES training_plans(id) ON UPDATE NO ACTION ON DELETE CASCADE
   );
+  CREATE INDEX IF NOT EXISTS idx_plan_blocks_plan_id ON plan_blocks (plan_id);
 
   CREATE TABLE IF NOT EXISTS plan_workouts (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -118,6 +122,7 @@ db.exec(`
     linked_workout_id INTEGER,
     FOREIGN KEY (plan_id) REFERENCES training_plans(id) ON UPDATE NO ACTION ON DELETE CASCADE
   );
+  CREATE INDEX IF NOT EXISTS idx_plan_workouts_plan_date ON plan_workouts (plan_id, scheduled_date);
 
   CREATE TABLE IF NOT EXISTS race_plans (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -172,6 +177,7 @@ db.exec(`
     created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
     FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id) ON UPDATE NO ACTION ON DELETE CASCADE
   );
+  CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation_id ON ai_messages (conversation_id);
 
   CREATE TABLE IF NOT EXISTS daily_wellness (
     date TEXT PRIMARY KEY NOT NULL,
@@ -216,8 +222,8 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS nutrition_settings (
     id INTEGER PRIMARY KEY NOT NULL,
     sex TEXT DEFAULT 'homme' NOT NULL,
-    birth_date TEXT DEFAULT '2004-09-28' NOT NULL,
-    height_cm REAL DEFAULT 179 NOT NULL,
+    birth_date TEXT DEFAULT '1990-01-01' NOT NULL,
+    height_cm REAL DEFAULT 175 NOT NULL,
     postural_profile TEXT DEFAULT 'sédentaire' NOT NULL,
     default_daily_steps INTEGER DEFAULT 0 NOT NULL,
     auto_deduct_sport_steps INTEGER DEFAULT 1 NOT NULL,
@@ -309,7 +315,7 @@ db.prepare(`
 db.prepare(`
   INSERT OR IGNORE INTO nutrition_settings (
     id, sex, birth_date, height_cm, postural_profile, default_daily_steps, auto_deduct_sport_steps, default_target_delta_kcal
-  ) VALUES (1, 'homme', '2004-09-28', 179, 'sédentaire', 0, 1, 0)
+  ) VALUES (1, 'homme', '1990-01-01', 175, 'sédentaire', 0, 1, 0)
 `).run();
 
 // Seed idempotent : profil physiologique par défaut (id = 1)

@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Calculator,
   Check,
   FlaskConical,
@@ -13,7 +14,6 @@ import {
 } from "lucide-react";
 import {
   computeDej,
-  DEFAULT_DEJ_CONSTANTS,
   mergeDejConstants,
   type BiologicalSex,
   type DejComputationResult,
@@ -132,8 +132,91 @@ export function NutritionAuditAndSimulator({
 
   const [constState, setConstState] =
     useState<DejPhysioConstants>(mergedConstants);
+  const [constDraft, setConstDraft] = useState<Record<string, string>>(() => ({
+    margariaCr: String(mergedConstants.margariaCr),
+    grossEfficiency: String(mergedConstants.grossEfficiency),
+    strideFactor: String(mergedConstants.strideFactor),
+    walkNetCost: String(mergedConstants.walkNetCost),
+    stepsThreshold: String(mergedConstants.stepsThreshold),
+    targetProtGKg: String(mergedConstants.targetProtGKg),
+    targetFatGKg: String(mergedConstants.targetFatGKg),
+    minFatPctDej: String(mergedConstants.minFatPctDej),
+    metLowerMod: String(mergedConstants.metLowerMod),
+    metLowerInt: String(mergedConstants.metLowerInt),
+    metUpperMod: String(mergedConstants.metUpperMod),
+    metUpperInt: String(mergedConstants.metUpperInt),
+    epocLowerInt: String(mergedConstants.epocLowerInt),
+  }));
   const [savingSettings, setSavingSettings] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+
+  const syncDraftFromConstants = (c: DejPhysioConstants) => {
+    setConstDraft({
+      margariaCr: String(c.margariaCr),
+      grossEfficiency: String(c.grossEfficiency),
+      strideFactor: String(c.strideFactor),
+      walkNetCost: String(c.walkNetCost),
+      stepsThreshold: String(c.stepsThreshold),
+      targetProtGKg: String(c.targetProtGKg),
+      targetFatGKg: String(c.targetFatGKg),
+      minFatPctDej: String(c.minFatPctDej),
+      metLowerMod: String(c.metLowerMod),
+      metLowerInt: String(c.metLowerInt),
+      metUpperMod: String(c.metUpperMod),
+      metUpperInt: String(c.metUpperInt),
+      epocLowerInt: String(c.epocLowerInt),
+    });
+  };
+
+  useEffect(() => {
+    setProfSex(nutritionSettings.sex);
+    setProfBirthDate(nutritionSettings.birthDate);
+    setProfHeightCm(String(nutritionSettings.heightCm));
+    setProfPosture(nutritionSettings.posturalProfile);
+    setProfDefaultSteps(String(nutritionSettings.defaultDailySteps ?? 0));
+    setProfAutoDeductSteps(Boolean(nutritionSettings.autoDeductSportSteps ?? true));
+    setProfTargetDelta(String(nutritionSettings.defaultTargetDeltaKcal));
+    setConstState(mergedConstants);
+    syncDraftFromConstants(mergedConstants);
+  }, [nutritionSettings, mergedConstants]);
+
+  useEffect(() => {
+    setProfWeightKg(String(defaultWeightKg));
+  }, [defaultWeightKg]);
+
+  type NumericConstKey =
+    | "margariaCr"
+    | "grossEfficiency"
+    | "strideFactor"
+    | "walkNetCost"
+    | "stepsThreshold"
+    | "targetProtGKg"
+    | "targetFatGKg"
+    | "minFatPctDej"
+    | "metLowerMod"
+    | "metLowerInt"
+    | "metUpperMod"
+    | "metUpperInt"
+    | "epocLowerInt";
+
+  const handleConstInputChange = (
+    key: NumericConstKey,
+    raw: string,
+    allowZero = false
+  ) => {
+    setConstDraft((d) => ({ ...d, [key]: raw }));
+    if (raw.trim() === "") return;
+    const parsed = Number(raw.replace(",", "."));
+    if (!Number.isFinite(parsed)) return;
+    if (allowZero ? parsed >= 0 : parsed > 0) {
+      setConstState((p) => ({ ...p, [key]: parsed }));
+    }
+  };
+
+  const handleConstInputBlur = (key: NumericConstKey) => {
+    setConstDraft((d) => ({ ...d, [key]: String(constState[key]) }));
+  };
 
   const loadReferenceV4Scenario = () => {
     setSimPeriod("day");
@@ -245,8 +328,8 @@ export function NutritionAuditAndSimulator({
         posturalProfile: simPosture,
         sex: simSex,
         birthDate: simBirthDate,
-        weightKg: Number(simWeight) || 63,
-        heightCm: Number(simHeight) || 179,
+        weightKg: Number(simWeight) || 70,
+        heightCm: Number(simHeight) || 175,
         steps: Number(simSteps) || 0,
         runs: simRuns,
         rides: simRides,
@@ -288,12 +371,14 @@ export function NutritionAuditAndSimulator({
   const handleSaveSettings = async (resetToDefault = false) => {
     setSavingSettings(true);
     setSavedBanner(false);
+    setSettingsError(null);
     try {
       const nextConstants = resetToDefault
         ? mergeDejConstants(null)
         : constState;
       if (resetToDefault) {
         setConstState(nextConstants);
+        syncDraftFromConstants(nextConstants);
       }
 
       const nextWeight = Number(profWeightKg) || defaultWeightKg;
@@ -303,7 +388,7 @@ export function NutritionAuditAndSimulator({
         body: JSON.stringify({
           sex: profSex,
           birthDate: profBirthDate,
-          heightCm: Number(profHeightCm) || 179,
+          heightCm: Number(profHeightCm) || 175,
           weightKg: nextWeight,
           posturalProfile: profPosture,
           defaultDailySteps: Math.max(0, Number(profDefaultSteps) || 0),
@@ -313,15 +398,23 @@ export function NutritionAuditAndSimulator({
           constantsJson: resetToDefault ? null : nextConstants,
         }),
       });
-      const data = (await res.json()) as {
-        ok: boolean;
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
         settings?: NutritionSettingsData;
-      };
-      if (data.ok && data.settings) {
-        onSettingsUpdated(data.settings, nextWeight);
-        setSavedBanner(true);
-        setTimeout(() => setSavedBanner(false), 1800);
+        error?: string;
+      } | null;
+      if (!res.ok || !data?.ok || !data.settings) {
+        throw new Error(data?.error ?? `Erreur HTTP ${res.status}`);
       }
+      onSettingsUpdated(data.settings, nextWeight);
+      setSavedBanner(true);
+      setTimeout(() => setSavedBanner(false), 1800);
+    } catch (err) {
+      setSettingsError(
+        err instanceof Error
+          ? `Erreur de sauvegarde : ${err.message}`
+          : "Impossible d'enregistrer les paramètres nutrition."
+      );
     } finally {
       setSavingSettings(false);
     }
@@ -1399,14 +1492,9 @@ export function NutritionAuditAndSimulator({
             <input
               type="number"
               step="0.02"
-              value={constState.margariaCr}
-              onChange={(e) =>
-                setConstState((p) => ({
-                  ...p,
-                  margariaCr:
-                    Number(e.target.value) || DEFAULT_DEJ_CONSTANTS.margariaCr,
-                }))
-              }
+              value={constDraft.margariaCr ?? ""}
+              onChange={(e) => handleConstInputChange("margariaCr", e.target.value)}
+              onBlur={() => handleConstInputBlur("margariaCr")}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
@@ -1418,15 +1506,9 @@ export function NutritionAuditAndSimulator({
             <input
               type="number"
               step="0.005"
-              value={constState.grossEfficiency}
-              onChange={(e) =>
-                setConstState((p) => ({
-                  ...p,
-                  grossEfficiency:
-                    Number(e.target.value) ||
-                    DEFAULT_DEJ_CONSTANTS.grossEfficiency,
-                }))
-              }
+              value={constDraft.grossEfficiency ?? ""}
+              onChange={(e) => handleConstInputChange("grossEfficiency", e.target.value)}
+              onBlur={() => handleConstInputBlur("grossEfficiency")}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
@@ -1438,15 +1520,9 @@ export function NutritionAuditAndSimulator({
             <input
               type="number"
               step="0.005"
-              value={constState.strideFactor}
-              onChange={(e) =>
-                setConstState((p) => ({
-                  ...p,
-                  strideFactor:
-                    Number(e.target.value) ||
-                    DEFAULT_DEJ_CONSTANTS.strideFactor,
-                }))
-              }
+              value={constDraft.strideFactor ?? ""}
+              onChange={(e) => handleConstInputChange("strideFactor", e.target.value)}
+              onBlur={() => handleConstInputBlur("strideFactor")}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
@@ -1458,14 +1534,9 @@ export function NutritionAuditAndSimulator({
             <input
               type="number"
               step="0.02"
-              value={constState.walkNetCost}
-              onChange={(e) =>
-                setConstState((p) => ({
-                  ...p,
-                  walkNetCost:
-                    Number(e.target.value) || DEFAULT_DEJ_CONSTANTS.walkNetCost,
-                }))
-              }
+              value={constDraft.walkNetCost ?? ""}
+              onChange={(e) => handleConstInputChange("walkNetCost", e.target.value)}
+              onBlur={() => handleConstInputBlur("walkNetCost")}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
@@ -1477,13 +1548,9 @@ export function NutritionAuditAndSimulator({
             <input
               type="number"
               step="500"
-              value={constState.stepsThreshold}
-              onChange={(e) =>
-                setConstState((p) => ({
-                  ...p,
-                  stepsThreshold: Math.max(0, Number(e.target.value) || 0),
-                }))
-              }
+              value={constDraft.stepsThreshold ?? ""}
+              onChange={(e) => handleConstInputChange("stepsThreshold", e.target.value, true)}
+              onBlur={() => handleConstInputBlur("stepsThreshold")}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
@@ -1495,15 +1562,9 @@ export function NutritionAuditAndSimulator({
             <input
               type="number"
               step="0.05"
-              value={constState.targetProtGKg}
-              onChange={(e) =>
-                setConstState((p) => ({
-                  ...p,
-                  targetProtGKg:
-                    Number(e.target.value) ||
-                    DEFAULT_DEJ_CONSTANTS.targetProtGKg,
-                }))
-              }
+              value={constDraft.targetProtGKg ?? ""}
+              onChange={(e) => handleConstInputChange("targetProtGKg", e.target.value)}
+              onBlur={() => handleConstInputBlur("targetProtGKg")}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
@@ -1515,15 +1576,9 @@ export function NutritionAuditAndSimulator({
             <input
               type="number"
               step="0.05"
-              value={constState.targetFatGKg}
-              onChange={(e) =>
-                setConstState((p) => ({
-                  ...p,
-                  targetFatGKg:
-                    Number(e.target.value) ||
-                    DEFAULT_DEJ_CONSTANTS.targetFatGKg,
-                }))
-              }
+              value={constDraft.targetFatGKg ?? ""}
+              onChange={(e) => handleConstInputChange("targetFatGKg", e.target.value)}
+              onBlur={() => handleConstInputBlur("targetFatGKg")}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
@@ -1535,15 +1590,9 @@ export function NutritionAuditAndSimulator({
             <input
               type="number"
               step="0.01"
-              value={constState.minFatPctDej}
-              onChange={(e) =>
-                setConstState((p) => ({
-                  ...p,
-                  minFatPctDej:
-                    Number(e.target.value) ||
-                    DEFAULT_DEJ_CONSTANTS.minFatPctDej,
-                }))
-              }
+              value={constDraft.minFatPctDej ?? ""}
+              onChange={(e) => handleConstInputChange("minFatPctDej", e.target.value, true)}
+              onBlur={() => handleConstInputBlur("minFatPctDej")}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
@@ -1556,25 +1605,17 @@ export function NutritionAuditAndSimulator({
               <input
                 type="number"
                 step="0.1"
-                value={constState.metLowerMod}
-                onChange={(e) =>
-                  setConstState((p) => ({
-                    ...p,
-                    metLowerMod: Number(e.target.value) || 5,
-                  }))
-                }
+                value={constDraft.metLowerMod ?? ""}
+                onChange={(e) => handleConstInputChange("metLowerMod", e.target.value)}
+                onBlur={() => handleConstInputBlur("metLowerMod")}
                 className="w-full rounded-lg border border-slate-300 bg-slate-50 px-1.5 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
               />
               <input
                 type="number"
                 step="0.1"
-                value={constState.metLowerInt}
-                onChange={(e) =>
-                  setConstState((p) => ({
-                    ...p,
-                    metLowerInt: Number(e.target.value) || 6,
-                  }))
-                }
+                value={constDraft.metLowerInt ?? ""}
+                onChange={(e) => handleConstInputChange("metLowerInt", e.target.value)}
+                onBlur={() => handleConstInputBlur("metLowerInt")}
                 className="w-full rounded-lg border border-slate-300 bg-slate-50 px-1.5 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
               />
             </div>
@@ -1588,25 +1629,17 @@ export function NutritionAuditAndSimulator({
               <input
                 type="number"
                 step="0.1"
-                value={constState.metUpperMod}
-                onChange={(e) =>
-                  setConstState((p) => ({
-                    ...p,
-                    metUpperMod: Number(e.target.value) || 3.5,
-                  }))
-                }
+                value={constDraft.metUpperMod ?? ""}
+                onChange={(e) => handleConstInputChange("metUpperMod", e.target.value)}
+                onBlur={() => handleConstInputBlur("metUpperMod")}
                 className="w-full rounded-lg border border-slate-300 bg-slate-50 px-1.5 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
               />
               <input
                 type="number"
                 step="0.1"
-                value={constState.metUpperInt}
-                onChange={(e) =>
-                  setConstState((p) => ({
-                    ...p,
-                    metUpperInt: Number(e.target.value) || 4.8,
-                  }))
-                }
+                value={constDraft.metUpperInt ?? ""}
+                onChange={(e) => handleConstInputChange("metUpperInt", e.target.value)}
+                onBlur={() => handleConstInputBlur("metUpperInt")}
                 className="w-full rounded-lg border border-slate-300 bg-slate-50 px-1.5 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
               />
             </div>
@@ -1619,22 +1652,24 @@ export function NutritionAuditAndSimulator({
             <input
               type="number"
               step="0.01"
-              value={constState.epocLowerInt}
-              onChange={(e) =>
-                setConstState((p) => ({
-                  ...p,
-                  epocLowerInt: Math.max(0, Number(e.target.value) || 0),
-                }))
-              }
+              value={constDraft.epocLowerInt ?? ""}
+              onChange={(e) => handleConstInputChange("epocLowerInt", e.target.value, true)}
+              onBlur={() => handleConstInputBlur("epocLowerInt")}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-950"
             />
           </div>
         </div>
+        {settingsError && (
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{settingsError}</span>
+          </div>
+        )}
       </section>
 
       {showMetModal && (
         <CompendiumPickerModal
-          weightKg={Number(simWeight) || 63}
+          weightKg={Number(simWeight) || 70}
           mbHourlyKcal={simulatorResult.mbHourlyKcal}
           onAdd={(act: NutritionExtraMetActivity) =>
             setSimOtherMet((prev) => [...prev, act])

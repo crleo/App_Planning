@@ -376,8 +376,8 @@ export function computeDej(input: DejComputationInput): DejComputationResult {
   const constants = mergeDejConstants(input.constants);
   const D: 1 | 7 = input.periodMode === "week" ? 7 : 1;
 
-  const weightKg = Math.max(25, Number(input.weightKg) || 63);
-  const heightCm = Math.max(110, Number(input.heightCm) || 179);
+  const weightKg = Math.max(25, Number(input.weightKg) || 70);
+  const heightCm = Math.max(110, Number(input.heightCm) || 175);
   const ageYears =
     input.ageYearsOverride && input.ageYearsOverride > 0
       ? Math.floor(input.ageYearsOverride)
@@ -617,10 +617,16 @@ export function computeDej(input: DejComputationInput): DejComputationResult {
     strengthDailyKcal +
     otherMetDailyKcal;
 
-  // Mode A — Point fixe
-  const shareProt = Math.max(0, constants.shareProt);
-  const shareCarbsEffort = Math.max(0, constants.shareCarbsEffort);
-  const shareFat = Math.max(0, constants.shareFat);
+  // Mode A — Point fixe (normalisation si la somme des parts saisies dépasse 100 %)
+  let shareProt = Math.max(0, constants.shareProt);
+  let shareCarbsEffort = Math.max(0, constants.shareCarbsEffort);
+  let shareFat = Math.max(0, constants.shareFat);
+  const fixedShareSum = shareProt + shareCarbsEffort + shareFat;
+  if (fixedShareSum > 1) {
+    shareProt /= fixedShareSum;
+    shareCarbsEffort /= fixedShareSum;
+    shareFat /= fixedShareSum;
+  }
   const shareCarbsMeal = Math.max(
     0,
     1 - shareProt - shareCarbsEffort - shareFat
@@ -721,14 +727,16 @@ export function computeDej(input: DejComputationInput): DejComputationResult {
   ];
 
   // 3.8 Recommandations nutritionnelles dynamiques & Conseil RED-S
+  // Ancrées sur la DEJ d'équilibre (fixedDejKcal) afin que l'objectif calorique et les cibles P/G/L
+  // restent stables du matin au soir même après la saisie partielle des premiers repas.
   const targetDeltaKcal = Number(input.targetDeltaKcal) || 0;
-  const targetCalories = Math.max(mb24hKcal, dejKcal + targetDeltaKcal);
+  const targetCalories = Math.max(mb24hKcal, fixedDejKcal + targetDeltaKcal);
 
   const recProtG = constants.targetProtGKg * weightKg;
   const recProtKcal = 4 * recProtG;
 
-  // Plancher hormonal lipidique indexé sur min(DEJ, Cible) pour qu'un surplus aille vers les glucides
-  const fatEnergyRef = Math.min(dejKcal, targetCalories);
+  // Plancher hormonal lipidique indexé sur min(DEJ équilibre, Cible) pour qu'un surplus aille vers les glucides
+  const fatEnergyRef = Math.min(fixedDejKcal, targetCalories);
   const recFatG = Math.max(
     constants.targetFatGKg * weightKg,
     (constants.minFatPctDej * fatEnergyRef) / 9

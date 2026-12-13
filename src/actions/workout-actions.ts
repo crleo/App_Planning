@@ -63,8 +63,8 @@ export async function getNutritionSettings(): Promise<NutritionSettingsData> {
   const fallback: NutritionSettingsData = {
     id: 1,
     sex: "homme",
-    birthDate: "2004-09-28",
-    heightCm: 179,
+    birthDate: "1990-01-01",
+    heightCm: 175,
     posturalProfile: "sédentaire",
     defaultDailySteps: 0,
     autoDeductSportSteps: true,

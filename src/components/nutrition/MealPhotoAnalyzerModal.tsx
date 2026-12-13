@@ -112,6 +112,14 @@ export function MealPhotoAnalyzerModal({
   const [editGe, setEditGe] = useState("");
   const [editL, setEditL] = useState("");
 
+  const syncKcalFromMacros = (nextP: string, nextGm: string, nextGe: string, nextL: string) => {
+    const p = Math.max(0, Number(nextP.replace(",", ".")) || 0);
+    const gm = Math.max(0, Number(nextGm.replace(",", ".")) || 0);
+    const ge = Math.max(0, Number(nextGe.replace(",", ".")) || 0);
+    const l = Math.max(0, Number(nextL.replace(",", ".")) || 0);
+    setEditKcal(String(Math.round(4 * (p + gm + ge) + 9 * l)));
+  };
+
   const handleFileSelected = async (file?: File | null) => {
     if (!file) return;
     setErrorMsg(null);
@@ -388,7 +396,10 @@ export function MealPhotoAnalyzerModal({
                   <input
                     type="number"
                     value={editP}
-                    onChange={(e) => setEditP(e.target.value)}
+                    onChange={(e) => {
+                      setEditP(e.target.value);
+                      syncKcalFromMacros(e.target.value, editGm, editGe, editL);
+                    }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
                   />
                 </div>
@@ -399,7 +410,10 @@ export function MealPhotoAnalyzerModal({
                   <input
                     type="number"
                     value={editGm}
-                    onChange={(e) => setEditGm(e.target.value)}
+                    onChange={(e) => {
+                      setEditGm(e.target.value);
+                      syncKcalFromMacros(editP, e.target.value, editGe, editL);
+                    }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
                   />
                 </div>
@@ -410,7 +424,10 @@ export function MealPhotoAnalyzerModal({
                   <input
                     type="number"
                     value={editGe}
-                    onChange={(e) => setEditGe(e.target.value)}
+                    onChange={(e) => {
+                      setEditGe(e.target.value);
+                      syncKcalFromMacros(editP, editGm, e.target.value, editL);
+                    }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
                   />
                 </div>
@@ -421,7 +438,10 @@ export function MealPhotoAnalyzerModal({
                   <input
                     type="number"
                     value={editL}
-                    onChange={(e) => setEditL(e.target.value)}
+                    onChange={(e) => {
+                      setEditL(e.target.value);
+                      syncKcalFromMacros(editP, editGm, editGe, e.target.value);
+                    }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono text-xs dark:border-slate-700 dark:bg-slate-900"
                   />
                 </div>

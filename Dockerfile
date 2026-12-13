@@ -35,10 +35,13 @@ COPY --from=builder /app/public ./public
 COPY --from=builder /app/scripts/init-db.mjs ./scripts/init-db.mjs
 COPY docker-entrypoint.sh ./docker-entrypoint.sh
 
-# Normalisation fins de ligne LF + droits d'exécution + dossier data persistant
+# Normalisation fins de ligne LF + droits d'exécution + dossier data persistant appartenant à l'utilisateur non-root `node`
 RUN sed -i 's/\r$//' /app/docker-entrypoint.sh \
   && chmod +x /app/docker-entrypoint.sh \
-  && mkdir -p /app/data
+  && mkdir -p /app/data \
+  && chown -R node:node /app
+
+USER node
 
 EXPOSE 3000
 

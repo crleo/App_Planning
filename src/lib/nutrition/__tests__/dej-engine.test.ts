@@ -345,5 +345,12 @@ assert.equal(resolvedWatchDeduct.steps, 18500 - resolvedWatchDeduct.deductedSpor
 assert.ok(resolvedWatchDeduct.deductedSportSteps > 7500);
 assert.equal(resolvedWatchDeduct.hasLoggedIntake, true);
 assert.equal(resolvedWatchDeduct.effectiveTefMode, "actual_grams");
+// La cible calorique reste stable sur la DEJ d'équilibre même avec saisie partielle (850 kcal)
+assertClose(
+  resolvedWatchDeduct.dej.recommendation.targetCalories,
+  resolvedWatchDeduct.dej.fixedPointAudit.dejKcal,
+  0.02,
+  "Cible calorique stable en cours de journée (ancrée sur DEJ point fixe)"
+);
 
 console.log("✅ Tous les tests unitaires DEJ v4.1 & Compendium 2011 sont passés avec succès !");

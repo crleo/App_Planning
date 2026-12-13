@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { GoogleGenAI } from "@google/genai";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
@@ -211,16 +212,12 @@ export async function POST(req: NextRequest) {
       ],
     };
 
-    const geminiRes = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/interactions",
-      {
-        method: "POST",
-        headers: {
-          "x-goog-api-key": apiKey,
-          "Content-Type": "application/json",
-          "Api-Revision": "2026-05-20",
-        },
-        body: JSON.stringify({
+    const ai = new GoogleGenAI({ apiKey });
+
+    let interactionData: Record<string, unknown>;
+    try {
+      const response = await ai.interactions.create(
+        {
           model,
           system_instruction:
             "Tu es un diététicien du sport spécialisé en endurance. Tu fournis des estimations nutritionnelles pragmatiques, cohérentes (4 kcal/g P et G, 9 kcal/g L) et honnêtes sur la marge d'erreur visuelle.",
@@ -237,31 +234,32 @@ export async function POST(req: NextRequest) {
             mime_type: "application/json",
             schema: responseSchema,
           },
-        }),
-      }
-    );
-
-    const rawBody = await geminiRes.text();
-    if (!geminiRes.ok) {
-      let detail = rawBody.slice(0, 300);
-      try {
-        const parsedErr = JSON.parse(rawBody) as {
-          error?: { message?: string };
-        };
-        if (parsedErr.error?.message) detail = parsedErr.error.message;
-      } catch {
-        // garder texte brut
-      }
+        },
+        { timeout_ms: 45_000 }
+      );
+      interactionData = response as unknown as Record<string, unknown>;
+    } catch (sdkErr) {
+      const errObj = sdkErr as { status?: number; name?: string; message?: string };
+      const isTimeout =
+        errObj?.name === "AbortError" ||
+        errObj?.name === "TimeoutError" ||
+        /timeout|aborted/i.test(errObj?.message ?? "");
+      const status = isTimeout ? 504 : 502;
+      const detail =
+        typeof errObj?.message === "string" && errObj.message.trim()
+          ? errObj.message.slice(0, 300)
+          : "Erreur de communication avec Gemini Vision.";
       return NextResponse.json(
         {
           ok: false,
-          error: `Erreur API Gemini (${geminiRes.status}) : ${detail}`,
+          error: isTimeout
+            ? "L'analyse photo a expiré (délai dépassé). Réessayez avec une image plus légère."
+            : `Erreur API Gemini${errObj?.status ? ` (${errObj.status})` : ""} : ${detail}`,
         },
-        { status: 502 }
+        { status }
       );
     }
 
-    const interactionData = JSON.parse(rawBody) as Record<string, unknown>;
     const jsonText = extractInteractionJsonText(interactionData);
     if (!jsonText) {
       return NextResponse.json(
@@ -276,7 +274,18 @@ export async function POST(req: NextRequest) {
       .replace(/```$/i, "")
       .trim();
 
-    const parsed = JSON.parse(cleanedJson) as Partial<AnalyzedMealPhotoResult>;
+    let parsed: Partial<AnalyzedMealPhotoResult>;
+    try {
+      parsed = JSON.parse(cleanedJson) as Partial<AnalyzedMealPhotoResult>;
+    } catch {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "La réponse de Gemini Vision n'était pas un JSON valide. Réessayez l'analyse.",
+        },
+        { status: 502 }
+      );
+    }
 
     const proteinG = cleanNum(parsed.proteinG, 400);
     const carbsMealG = cleanNum(parsed.carbsMealG, 800);

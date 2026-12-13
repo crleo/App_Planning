@@ -17,13 +17,18 @@ export interface ImportSingleResult {
 }
 
 function isGenericParsedTitle(title: string): boolean {
-  return /^(Sortie|Séance)\s+(Course|Vélo|Natation|Musculation|Mobilité)/i.test(title.trim());
+  const trimmed = title.trim();
+  return (
+    /^(Sortie|Séance)\s+(Course|Vélo|Natation|Musculation|Mobilité)/i.test(trimmed) ||
+    /^Activité\s+(GPX|TCX)/i.test(trimmed)
+  );
 }
 
 export async function ingestWorkoutBuffer(params: {
   buffer: Buffer;
   filename: string;
   source: "coros_ios" | "manual_upload";
+  skipRevalidate?: boolean;
 }): Promise<ImportSingleResult> {
   try {
     const { parsed, fileHash, detectedFormat } = parseActivityBuffer(params.buffer, params.filename);
@@ -102,7 +107,9 @@ export async function ingestWorkoutBuffer(params: {
         });
       }
 
-      revalidatePath("/");
+      if (!params.skipRevalidate) {
+        revalidatePath("/");
+      }
 
       return {
         filename: params.filename,
@@ -154,7 +161,9 @@ export async function ingestWorkoutBuffer(params: {
       });
     }
 
-    revalidatePath("/");
+    if (!params.skipRevalidate) {
+      revalidatePath("/");
+    }
 
     return {
       filename: params.filename,
@@ -164,7 +173,15 @@ export async function ingestWorkoutBuffer(params: {
       workoutId: newId,
     };
   } catch (err) {
+    const errCode = (err as { code?: string })?.code;
     const msg = err instanceof Error ? err.message : "Erreur inconnue lors du parsing.";
+    if (errCode === "SQLITE_CONSTRAINT_UNIQUE" || /UNIQUE constraint failed: workouts\.file_hash/i.test(msg)) {
+      return {
+        filename: params.filename,
+        status: "duplicate",
+        message: "Activité déjà importée (doublon détecté).",
+      };
+    }
     return {
       filename: params.filename,
       status: "error",
@@ -176,6 +193,7 @@ export async function ingestWorkoutBuffer(params: {
 export async function importWorkoutFilesAction(formData: FormData): Promise<ImportSingleResult[]> {
   const files = formData.getAll("files");
   const results: ImportSingleResult[] = [];
+  let importedCount = 0;
 
   for (const item of files) {
     if (item instanceof File && item.size > 0) {
@@ -185,9 +203,17 @@ export async function importWorkoutFilesAction(formData: FormData): Promise<Impo
         buffer,
         filename: item.name,
         source: "manual_upload",
+        skipRevalidate: true,
       });
+      if (res.status === "imported") {
+        importedCount++;
+      }
       results.push(res);
     }
+  }
+
+  if (importedCount > 0) {
+    revalidatePath("/");
   }
 
   return results;

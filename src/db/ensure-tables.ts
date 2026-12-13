@@ -89,8 +89,8 @@ export function ensureExtendedTables(): void {
     CREATE TABLE IF NOT EXISTS nutrition_settings (
       id INTEGER PRIMARY KEY NOT NULL,
       sex TEXT DEFAULT 'homme' NOT NULL,
-      birth_date TEXT DEFAULT '2004-09-28' NOT NULL,
-      height_cm REAL DEFAULT 179 NOT NULL,
+      birth_date TEXT DEFAULT '1990-01-01' NOT NULL,
+      height_cm REAL DEFAULT 175 NOT NULL,
       postural_profile TEXT DEFAULT 'sédentaire' NOT NULL,
       default_daily_steps INTEGER DEFAULT 0 NOT NULL,
       auto_deduct_sport_steps INTEGER DEFAULT 1 NOT NULL,
@@ -117,6 +117,12 @@ export function ensureExtendedTables(): void {
       notes TEXT,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
     );
+
+    CREATE INDEX IF NOT EXISTS idx_workouts_date ON workouts (date);
+    CREATE INDEX IF NOT EXISTS idx_workout_streams_workout_id ON workout_streams (workout_id);
+    CREATE INDEX IF NOT EXISTS idx_plan_blocks_plan_id ON plan_blocks (plan_id);
+    CREATE INDEX IF NOT EXISTS idx_plan_workouts_plan_date ON plan_workouts (plan_id, scheduled_date);
+    CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation_id ON ai_messages (conversation_id);
   `);
 
   const racePlanCols = sqlite.prepare("PRAGMA table_info(race_plans)").all() as Array<{
@@ -186,7 +192,7 @@ export function ensureExtendedTables(): void {
     .prepare(
       `INSERT OR IGNORE INTO nutrition_settings (
         id, sex, birth_date, height_cm, postural_profile, default_daily_steps, auto_deduct_sport_steps, default_target_delta_kcal
-      ) VALUES (1, 'homme', '2004-09-28', 179, 'sédentaire', 0, 1, 0)`
+      ) VALUES (1, 'homme', '1990-01-01', 175, 'sédentaire', 0, 1, 0)`
     )
     .run();
 

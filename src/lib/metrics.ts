@@ -3,39 +3,66 @@ import type { SportType, StreamPoint, UserSettingsData, WorkoutStep } from "./ty
 /**
  * Calcule la Normalized Power (NP) sur fenêtre glissante de 30 secondes.
  * NP = ( moyenne( (moyenne_glissante_30s(P))^4 ) )^(1/4)
+ * Protégé contre les pauses longues (pas de maintien sur trou > 5s) et les timestamps corrompus (anti-OOM).
  */
 export function calculateNormalizedPower(streams: StreamPoint[]): number | null {
   if (streams.length === 0) return null;
 
-  // Construire une série échantillonnée à 1 Hz si les timestamps sont espacés
-  const validPowerPoints = streams.filter(
-    (p) => p.power !== null && Number.isFinite(p.power) && p.power >= 0
-  );
+  const validPowerPoints = streams
+    .filter(
+      (p) =>
+        p.power !== null &&
+        Number.isFinite(p.power) &&
+        p.power >= 0 &&
+        p.power <= 2500 &&
+        Number.isFinite(p.t)
+    )
+    .sort((a, b) => a.t - b.t);
+
   if (validPowerPoints.length < 10) return null;
 
-  const maxT = Math.max(...validPowerPoints.map((p) => Math.floor(p.t)));
-  if (maxT < 30) {
-    const avg =
-      validPowerPoints.reduce((acc, p) => acc + (p.power ?? 0), 0) / validPowerPoints.length;
+  // Construction d'une série active à 1 Hz bornée (max 48h = 172 800 s) sans propager la puissance pendant les pauses (> 5 s)
+  const MAX_ACTIVE_SECONDS = 172_800;
+  const MAX_INTERPOLATE_GAP_SEC = 5;
+  const perSecond: number[] = [];
+
+  for (let i = 0; i < validPowerPoints.length && perSecond.length < MAX_ACTIVE_SECONDS; i++) {
+    const pt = validPowerPoints[i];
+    const power = pt.power ?? 0;
+
+    if (i === 0) {
+      perSecond.push(power);
+      continue;
+    }
+
+    const prevPt = validPowerPoints[i - 1];
+    const dt = Math.round(pt.t - prevPt.t);
+    if (dt <= 0) {
+      // Remplacer le point à la même seconde
+      perSecond[perSecond.length - 1] = power;
+    } else if (dt <= MAX_INTERPOLATE_GAP_SEC) {
+      const prevPower = prevPt.power ?? power;
+      for (let s = 1; s < dt && perSecond.length < MAX_ACTIVE_SECONDS; s++) {
+        perSecond.push(prevPower);
+      }
+      if (perSecond.length < MAX_ACTIVE_SECONDS) {
+        perSecond.push(power);
+      }
+    } else {
+      // Pause ou trou > 5s : on ne recopie pas la puissance précédente
+      perSecond.push(power);
+    }
+  }
+
+  if (perSecond.length < 30) {
+    const avg = perSecond.reduce((acc, v) => acc + v, 0) / Math.max(1, perSecond.length);
     return Math.round(avg);
   }
 
-  // Remplissage 1 Hz par maintien de la dernière valeur connue
-  const perSecond: number[] = new Array(maxT + 1).fill(0);
-  let idx = 0;
-  let lastPower = validPowerPoints[0].power ?? 0;
-
-  for (let sec = 0; sec <= maxT; sec++) {
-    while (idx < validPowerPoints.length && Math.floor(validPowerPoints[idx].t) <= sec) {
-      lastPower = validPowerPoints[idx].power ?? lastPower;
-      idx++;
-    }
-    perSecond[sec] = lastPower;
-  }
-
-  // Fenêtre glissante de 30 secondes
-  const rolling30FourthPowers: number[] = [];
+  // Fenêtre glissante de 30 secondes (accumulation directe sans allouer un 2e tableau géant)
   let windowSum = 0;
+  let fourthPowerSum = 0;
+  let fourthPowerCount = 0;
 
   for (let i = 0; i < perSecond.length; i++) {
     windowSum += perSecond[i];
@@ -44,16 +71,14 @@ export function calculateNormalizedPower(streams: StreamPoint[]): number | null 
     }
     if (i >= 29) {
       const avg30 = windowSum / 30;
-      rolling30FourthPowers.push(Math.pow(avg30, 4));
+      fourthPowerSum += Math.pow(avg30, 4);
+      fourthPowerCount++;
     }
   }
 
-  if (rolling30FourthPowers.length === 0) return null;
+  if (fourthPowerCount === 0) return null;
 
-  const meanFourth =
-    rolling30FourthPowers.reduce((acc, val) => acc + val, 0) / rolling30FourthPowers.length;
-  const np = Math.pow(meanFourth, 0.25);
-
+  const np = Math.pow(fourthPowerSum / fourthPowerCount, 0.25);
   return Math.round(np);
 }
 

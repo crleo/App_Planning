@@ -40,11 +40,13 @@ export function parseActivityBuffer(
     return { parsed, fileHash, detectedFormat: "fit" };
   }
 
-  // 2. Sinon analyse XML (.gpx ou .tcx)
-  const textContent = buffer.toString("utf-8").trim();
+  // 2. Sinon analyse XML (.gpx ou .tcx) — retrait éventuel d'un BOM UTF-8
+  const textContent = buffer.toString("utf-8").replace(/^\uFEFF/, "").trim();
   if (textContent.startsWith("<") || lowerName.endsWith(".gpx") || lowerName.endsWith(".tcx")) {
     const parsed = parseGpxOrTcx(textContent);
-    const detectedFormat = textContent.includes("<TrainingCenterDatabase") ? "tcx" : "gpx";
+    const detectedFormat = /<(?:[a-z0-9_-]+:)?TrainingCenterDatabase\b/i.test(textContent)
+      ? "tcx"
+      : "gpx";
     return { parsed, fileHash, detectedFormat };
   }
 

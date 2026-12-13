@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UploadCloud, CheckCircle2, AlertCircle, Info, X } from "lucide-react";
-import { importWorkoutFilesAction, type ImportSingleResult } from "@/actions/import-actions";
+import type { ImportSingleResult } from "@/actions/import-actions";
 
 interface ImportDropzoneProps {
   onClose: () => void;
@@ -15,19 +15,43 @@ export function ImportDropzone({ onClose }: ImportDropzoneProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [results, setResults] = useState<ImportSingleResult[]>([]);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
     setIsUploading(true);
     setResults([]);
+    setUploadError(null);
 
     const formData = new FormData();
     Array.from(fileList).forEach((f) => formData.append("files", f));
 
     try {
-      const res = await importWorkoutFilesAction(formData);
-      setResults(res);
+      const res = await fetch("/api/import/files", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        results?: ImportSingleResult[];
+        error?: string;
+      } | null;
+
+      if (!res.ok || !data?.ok) {
+        setUploadError(
+          data?.error ?? `Échec de l'import (HTTP ${res.status}). Vérifiez la taille et le format des fichiers.`
+        );
+        return;
+      }
+
+      setResults(Array.isArray(data.results) ? data.results : []);
       router.refresh();
+    } catch (err) {
+      setUploadError(
+        err instanceof Error
+          ? `Erreur réseau pendant l'import : ${err.message}`
+          : "Erreur réseau inattendue pendant l'import."
+      );
     } finally {
       setIsUploading(false);
       if (inputRef.current) inputRef.current.value = "";
@@ -90,6 +114,13 @@ export function ImportDropzone({ onClose }: ImportDropzoneProps) {
           onChange={(e) => void handleFiles(e.target.files)}
         />
       </div>
+
+      {uploadError && (
+        <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-200">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+          <span>{uploadError}</span>
+        </div>
+      )}
 
       {results.length > 0 && (
         <div className="mt-4 space-y-2">

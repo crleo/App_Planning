@@ -102,7 +102,8 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     db.select().from(racePlans),
   ]);
 
-  // Charger les streams côté serveur pour analytics + PRs (60 dernières séances endurance)
+  // Charger uniquement les streams nécessaires aux calculs serveur (60 dernières séances endurance)
+  // Les streams détaillés d'une séance sont chargés à la demande via /api/workouts/[id]/streams
   const recentEnduranceIds = [...workouts90d]
     .filter(
       (w) =>
@@ -113,24 +114,16 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     .slice(0, 60)
     .map((w) => w.id);
 
-  const weekWorkoutIdSet = new Set(weekWorkouts.map((w) => w.id));
-  const uniqueStreamIds = Array.from(new Set([...weekWorkoutIdSet, ...recentEnduranceIds]));
-
   const allStreamsByWorkoutId: Record<number, StreamPoint[]> = {};
-  const weekStreamsByWorkoutId: Record<number, StreamPoint[]> = {};
 
-  if (uniqueStreamIds.length > 0) {
+  if (recentEnduranceIds.length > 0) {
     const streamRows = await db
       .select()
       .from(workoutStreams)
-      .where(inArray(workoutStreams.workoutId, uniqueStreamIds));
+      .where(inArray(workoutStreams.workoutId, recentEnduranceIds));
 
     for (const row of streamRows) {
       allStreamsByWorkoutId[row.workoutId] = row.pointsJson;
-      // N'envoyer au client que les streams de la semaine affichée (gain perf NAS / iPhone 4G)
-      if (weekWorkoutIdSet.has(row.workoutId)) {
-        weekStreamsByWorkoutId[row.workoutId] = row.pointsJson;
-      }
     }
   }
 
@@ -212,7 +205,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       todayStr={todayStr}
       workouts={weekWorkouts}
       nutritionWorkouts={nutritionWorkouts}
-      streamsByWorkoutId={weekStreamsByWorkoutId}
+      streamsByWorkoutId={{}}
       analytics={analytics}
       recordsSummary={recordsSummary}
       settings={settings}

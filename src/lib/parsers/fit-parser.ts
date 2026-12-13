@@ -222,17 +222,32 @@ function downsampleStreams(points: StreamPoint[], maxPoints: number): StreamPoin
   for (let i = 0; i < points.length; i += step) {
     result.push(points[i]);
   }
+  const lastPoint = points[points.length - 1];
+  if (result[result.length - 1] !== lastPoint) {
+    result.push(lastPoint);
+  }
   return result;
 }
 
 function computeAverage(values: Array<number | null>): number | null {
-  const valid = values.filter((v): v is number => v !== null && Number.isFinite(v));
-  if (valid.length === 0) return null;
-  return Math.round(valid.reduce((a, b) => a + b, 0) / valid.length);
+  let sum = 0;
+  let count = 0;
+  for (const v of values) {
+    if (v !== null && Number.isFinite(v)) {
+      sum += v;
+      count++;
+    }
+  }
+  if (count === 0) return null;
+  return Math.round(sum / count);
 }
 
 function computeMax(values: Array<number | null>): number | null {
-  const valid = values.filter((v): v is number => v !== null && Number.isFinite(v));
-  if (valid.length === 0) return null;
-  return Math.max(...valid);
+  let maxVal = -Infinity;
+  for (const v of values) {
+    if (v !== null && Number.isFinite(v) && v > maxVal) {
+      maxVal = v;
+    }
+  }
+  return maxVal === -Infinity ? null : maxVal;
 }

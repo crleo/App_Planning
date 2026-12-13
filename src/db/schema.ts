@@ -1,6 +1,7 @@
 import {
   sqliteTable,
   uniqueIndex,
+  index,
   integer,
   text,
   real,
@@ -114,49 +115,64 @@ export const workouts = sqliteTable(
     sourcePlanId: integer("source_plan_id"),
     createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
   },
-  (table) => [uniqueIndex("workouts_file_hash_unique").on(table.fileHash)]
+  (table) => [
+    uniqueIndex("workouts_file_hash_unique").on(table.fileHash),
+    index("idx_workouts_date").on(table.date),
+  ]
 );
 
-export const workoutStreams = sqliteTable("workout_streams", {
-  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
-  workoutId: integer("workout_id")
-    .notNull()
-    .references(() => workouts.id, { onDelete: "cascade" }),
-  pointsJson: text("points_json", { mode: "json" })
-    .$type<StreamPoint[]>()
-    .notNull(),
-});
+export const workoutStreams = sqliteTable(
+  "workout_streams",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+    workoutId: integer("workout_id")
+      .notNull()
+      .references(() => workouts.id, { onDelete: "cascade" }),
+    pointsJson: text("points_json", { mode: "json" })
+      .$type<StreamPoint[]>()
+      .notNull(),
+  },
+  (table) => [index("idx_workout_streams_workout_id").on(table.workoutId)]
+);
 
-export const planBlocks = sqliteTable("plan_blocks", {
-  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
-  planId: integer("plan_id")
-    .notNull()
-    .references(() => trainingPlans.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  focus: text("focus").default("custom").notNull(),
-  startDate: text("start_date").notNull(),
-  weeksCount: integer("weeks_count").default(4).notNull(),
-  color: text("color").default("#0ea5e9").notNull(),
-  notes: text("notes"),
-  sortOrder: integer("sort_order").default(0).notNull(),
-});
+export const planBlocks = sqliteTable(
+  "plan_blocks",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+    planId: integer("plan_id")
+      .notNull()
+      .references(() => trainingPlans.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    focus: text("focus").default("custom").notNull(),
+    startDate: text("start_date").notNull(),
+    weeksCount: integer("weeks_count").default(4).notNull(),
+    color: text("color").default("#0ea5e9").notNull(),
+    notes: text("notes"),
+    sortOrder: integer("sort_order").default(0).notNull(),
+  },
+  (table) => [index("idx_plan_blocks_plan_id").on(table.planId)]
+);
 
-export const planWorkouts = sqliteTable("plan_workouts", {
-  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
-  planId: integer("plan_id")
-    .notNull()
-    .references(() => trainingPlans.id, { onDelete: "cascade" }),
-  blockId: integer("block_id"),
-  scheduledDate: text("scheduled_date").notNull(),
-  sport: text("sport").$type<SportType>().notNull(),
-  title: text("title").notNull(),
-  description: text("description"),
-  plannedDurationSec: integer("planned_duration_sec").default(0).notNull(),
-  plannedDistanceM: real("planned_distance_m").default(0).notNull(),
-  estimatedTss: real("estimated_tss").default(0).notNull(),
-  structureJson: text("structure_json"),
-  linkedWorkoutId: integer("linked_workout_id"),
-});
+export const planWorkouts = sqliteTable(
+  "plan_workouts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+    planId: integer("plan_id")
+      .notNull()
+      .references(() => trainingPlans.id, { onDelete: "cascade" }),
+    blockId: integer("block_id"),
+    scheduledDate: text("scheduled_date").notNull(),
+    sport: text("sport").$type<SportType>().notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    plannedDurationSec: integer("planned_duration_sec").default(0).notNull(),
+    plannedDistanceM: real("planned_distance_m").default(0).notNull(),
+    estimatedTss: real("estimated_tss").default(0).notNull(),
+    structureJson: text("structure_json"),
+    linkedWorkoutId: integer("linked_workout_id"),
+  },
+  (table) => [index("idx_plan_workouts_plan_date").on(table.planId, table.scheduledDate)]
+);
 
 export const racePlans = sqliteTable("race_plans", {
   id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
@@ -201,17 +217,21 @@ export const aiConversations = sqliteTable("ai_conversations", {
   updatedAt: text("updated_at").default("CURRENT_TIMESTAMP").notNull(),
 });
 
-export const aiMessages = sqliteTable("ai_messages", {
-  id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
-  conversationId: integer("conversation_id")
-    .notNull()
-    .references(() => aiConversations.id, { onDelete: "cascade" }),
-  role: text("role").$type<"user" | "model">().notNull(),
-  text: text("text").notNull(),
-  providerUsed: text("provider_used"),
-  modelUsed: text("model_used"),
-  createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
-});
+export const aiMessages = sqliteTable(
+  "ai_messages",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }).notNull(),
+    conversationId: integer("conversation_id")
+      .notNull()
+      .references(() => aiConversations.id, { onDelete: "cascade" }),
+    role: text("role").$type<"user" | "model">().notNull(),
+    text: text("text").notNull(),
+    providerUsed: text("provider_used"),
+    modelUsed: text("model_used"),
+    createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),
+  },
+  (table) => [index("idx_ai_messages_conversation_id").on(table.conversationId)]
+);
 
 export const dailyWellness = sqliteTable("daily_wellness", {
   date: text("date").primaryKey().notNull(),
@@ -258,8 +278,8 @@ export const thresholdHistory = sqliteTable("threshold_history", {
 export const nutritionSettings = sqliteTable("nutrition_settings", {
   id: integer("id").primaryKey().notNull(),
   sex: text("sex").$type<BiologicalSex>().default("homme").notNull(),
-  birthDate: text("birth_date").default("2004-09-28").notNull(),
-  heightCm: real("height_cm").default(179).notNull(),
+  birthDate: text("birth_date").default("1990-01-01").notNull(),
+  heightCm: real("height_cm").default(175).notNull(),
   posturalProfile: text("postural_profile")
     .$type<PosturalProfile>()
     .default("sédentaire")

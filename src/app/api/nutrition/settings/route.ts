@@ -64,12 +64,12 @@ export async function PUT(req: NextRequest) {
     const birthDate =
       typeof body.birthDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.birthDate)
         ? body.birthDate
-        : current?.birthDate ?? "2004-09-28";
+        : current?.birthDate ?? "1990-01-01";
 
     const heightCm =
       body.heightCm !== undefined
-        ? clampNum(body.heightCm, 120, 235, current?.heightCm ?? 179)
-        : current?.heightCm ?? 179;
+        ? clampNum(body.heightCm, 120, 235, current?.heightCm ?? 175)
+        : current?.heightCm ?? 175;
 
     const posturalProfile: PosturalProfile =
       typeof body.posturalProfile === "string" &&

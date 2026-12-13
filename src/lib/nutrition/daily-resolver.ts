@@ -82,7 +82,7 @@ export function estimateSportSteps(params: {
   walkMetSteps: number;
   totalSportSteps: number;
 } {
-  const heightM = Math.max(1.2, (params.heightCm || 179) / 100);
+  const heightM = Math.max(1.2, (params.heightCm || 175) / 100);
   const runStrideM = 0.65 * heightM; // ~1,16 m à 179 cm
 
   let runSteps = 0;
@@ -173,7 +173,7 @@ export function resolveWeightForDate(params: {
   }
 
   return {
-    weightKg: fallbackWeightKg > 0 ? fallbackWeightKg : 63,
+    weightKg: fallbackWeightKg > 0 ? fallbackWeightKg : 70,
     source: "profile",
     sourceDate: null,
   };
