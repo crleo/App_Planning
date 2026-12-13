@@ -46,6 +46,7 @@ import { computeRedsCrossRadar } from "@/lib/nutrition/reds-radar";
 import { updateUserSettingsAction } from "@/actions/workout-actions";
 import { buildDefaultAthleteZones, getRpeMeta, ZONE_STYLES } from "@/lib/zones";
 import { useIsDarkTheme } from "./ThemeToggle";
+import { CollapsibleDetail, InfoTooltip } from "./ui/Disclosure";
 
 interface DataAnalysisViewProps {
   analytics: AnalyticsSummary;
@@ -233,67 +234,83 @@ export function DataAnalysisView({
         <button
           type="button"
           onClick={onOpenCoach}
-          className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left shadow-xs transition hover:border-sky-500/50 hover:bg-sky-50/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-400/50"
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 text-left transition hover:border-sky-400/50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-sky-400/50"
         >
-          <span className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/12 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300">
+          <span className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-slate-50 text-sky-600 dark:border-slate-800 dark:bg-slate-950 dark:text-sky-400">
               <FileText className="h-4 w-4" />
             </span>
             <span>
-              <span className="block text-sm font-semibold text-slate-900 dark:text-white">
-                Exporter la semaine en Markdown (IA externe)
+              <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Export Markdown IA (.md)
               </span>
-              <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                Générez un résumé complet (.md) de vos séances, 3 zones et PMC à coller dans ChatGPT, Claude ou Gemini
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                Synthèse prête pour ChatGPT, Claude ou Gemini
               </span>
             </span>
           </span>
-          <ArrowRight className="h-4 w-4 shrink-0 text-orange-500 dark:text-orange-400" />
+          <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
         </button>
       )}
 
-      {/* 2. Indicateurs clés : Forme, Fatigue, Fraîcheur, Régularité */}
+      {/* 2. Indicateurs clés : Forme, Fatigue, Fraîcheur, Monotonie */}
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
-          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Condition (CTL)</p>
-          <p className="mt-1 text-2xl font-bold text-sky-600 dark:text-sky-400">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Condition (CTL)</p>
+            <InfoTooltip label="Définition CTL">
+              Moyenne exponentielle pondérée sur 42 jours (EWMA). Reflète le niveau de fond aérobie.
+            </InfoTooltip>
+          </div>
+          <p className="mt-1.5 font-mono text-3xl font-bold tracking-tight text-sky-600 dark:text-sky-400">
             {latestPmc.ctl}
           </p>
-          <p className="mt-0.5 text-[10px] text-slate-400">Moyenne pondérée 42j (EWMA)</p>
+          <p className="mt-1 font-mono text-xs text-slate-400">42j EWMA</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
-          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Fatigue (ATL)</p>
-          <p className="mt-1 text-2xl font-bold text-rose-600 dark:text-rose-400">
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Fatigue (ATL)</p>
+            <InfoTooltip label="Définition ATL & ACWR">
+              Charge aiguë sur 7 jours. Un ratio ACWR (ATL/CTL) &gt; 1.35 signale un pic de charge rapide.
+            </InfoTooltip>
+          </div>
+          <p className="mt-1.5 font-mono text-3xl font-bold tracking-tight text-rose-600 dark:text-rose-400">
             {latestPmc.atl}
           </p>
-          <p className="mt-0.5 text-[10px] text-slate-400">
-            Moyenne 7j • Ratio aigu/chronique : {latestPmc.acwr}
-          </p>
+          <p className="mt-1 font-mono text-xs text-slate-400">ACWR {latestPmc.acwr}</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
-          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">Fraîcheur (TSB)</p>
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Fraîcheur (TSB)</p>
+            <InfoTooltip label="Définition TSB">
+              TSB = CTL − ATL. Zone de pic de forme course entre +10 et +20 ; fatigue prononcée sous −20.
+            </InfoTooltip>
+          </div>
           <p
-            className={`mt-1 text-2xl font-bold ${
+            className={`mt-1.5 font-mono text-3xl font-bold tracking-tight ${
               latestPmc.tsb >= 5
                 ? "text-emerald-600 dark:text-emerald-400"
                 : latestPmc.tsb < -20
                 ? "text-amber-600 dark:text-amber-400"
-                : "text-slate-900 dark:text-white"
+                : "text-slate-900 dark:text-slate-100"
             }`}
           >
             {latestPmc.tsb > 0 ? `+${latestPmc.tsb}` : latestPmc.tsb}
           </p>
-          <p className="mt-0.5 text-[10px] text-slate-400">CTL - ATL • Repère course : +10 à +20</p>
+          <p className="mt-1 font-mono text-xs text-slate-400">Course +10/+20</p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
-          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            Monotonie (7j)
-          </p>
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Monotonie (7j)</p>
+            <InfoTooltip label="Définition Monotonie Foster">
+              Ratio μ/σ des charges quotidiennes sur 7j (seuil d&apos;alerte &gt; 2.0). Contrainte = charge × monotonie.
+            </InfoTooltip>
+          </div>
           <p
-            className={`mt-1 text-2xl font-bold ${
+            className={`mt-1.5 font-mono text-3xl font-bold tracking-tight ${
               monotony.status === "high_risk"
                 ? "text-rose-600 dark:text-rose-400"
                 : monotony.status === "moderate"
@@ -303,27 +320,24 @@ export function DataAnalysisView({
           >
             {monotony.monotony}
           </p>
-          <p className="mt-0.5 text-[10px] text-slate-400">
-            Foster μ/σ (alerte &gt; 2.0) • Contrainte : {monotony.strain}
-          </p>
+          <p className="mt-1 font-mono text-xs text-slate-400">Strain {monotony.strain}</p>
         </div>
       </section>
 
-      {/* 3. Graphique d'évolution PMC (42j / 90j / 6m / 1an + projection +14j, double axe Y) */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mb-3 flex flex-wrap items-start justify-between gap-2.5">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Évolution de la forme et de la fatigue ({pmcRange === 365 ? "1 an" : pmcRange === 180 ? "6 mois" : `${pmcRange} jours`}
-              {showPmcProjection ? " + 14j prévus" : ""})
+      {/* 3. Graphique d'évolution PMC */}
+      <section className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Forme &amp; Fatigue (PMC)
             </h3>
-            <p className="text-[10px] text-slate-400">
-              Modèle Banister (EWMA exacte) : CTL/ATL/TSB à gauche, charge quotidienne TSS à droite
-            </p>
+            <InfoTooltip label="À propos du modèle PMC" align="left">
+              Modèle Banister (EWMA exacte) : CTL, ATL et TSB sur l&apos;axe gauche, charge quotidienne TSS sur l&apos;axe droit.
+            </InfoTooltip>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-950/70">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-xs dark:border-slate-800 dark:bg-slate-950">
               {(
                 [
                   { v: 42, l: "42j" },
@@ -336,10 +350,10 @@ export function DataAnalysisView({
                   key={opt.v}
                   type="button"
                   onClick={() => setPmcRange(opt.v)}
-                  className={`rounded-lg px-2 py-1 font-medium transition ${
+                  className={`rounded-lg px-2.5 py-1 font-medium transition ${
                     pmcRange === opt.v
-                      ? "bg-sky-500 text-white shadow-sm"
-                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                      ? "bg-sky-500 text-white dark:bg-sky-400 dark:text-slate-950"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                   }`}
                 >
                   {opt.l}
@@ -350,10 +364,10 @@ export function DataAnalysisView({
             <button
               type="button"
               onClick={() => setShowPmcProjection((v) => !v)}
-              className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${
+              className={`rounded-xl border px-2.5 py-1 text-xs font-medium transition ${
                 showPmcProjection
-                  ? "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300"
-                  : "border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-400"
+                  ? "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:border-sky-400/40 dark:text-sky-300"
+                  : "border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"
               }`}
             >
               +14j prévus
@@ -366,34 +380,34 @@ export function DataAnalysisView({
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
                 data={pmcChartData}
-                margin={{ top: 8, right: 6, left: -14, bottom: 0 }}
+                margin={{ top: 8, right: 6, left: -12, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#283546" : "#e2e8f0"} />
                 <XAxis
                   dataKey="shortDate"
-                  tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
-                  minTickGap={pmcRange > 90 ? 32 : 20}
+                  tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
+                  minTickGap={pmcRange > 90 ? 32 : 22}
                 />
                 <YAxis
                   yAxisId="left"
-                  tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                  tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                 />
                 <YAxis
                   yAxisId="right"
                   orientation="right"
-                  tick={{ fill: isDark ? "#7c95ad" : "#64748b", fontSize: 10 }}
-                  width={34}
+                  tick={{ fill: isDark ? "#8295ab" : "#64748b", fontSize: 12 }}
+                  width={36}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: isDark ? "#0f1115" : "#ffffff",
-                    borderColor: isDark ? "#303640" : "#d5dfe9",
-                    color: isDark ? "#ffffff" : "#0c1722",
-                    borderRadius: "0.5rem",
-                    fontSize: "11px",
+                    backgroundColor: isDark ? "#18212C" : "#ffffff",
+                    borderColor: isDark ? "#283546" : "#e2e8f0",
+                    color: isDark ? "#f1f5f9" : "#0f172a",
+                    borderRadius: "0.75rem",
+                    fontSize: "12px",
                   }}
                 />
-                <Legend wrapperStyle={{ fontSize: "11px" }} />
+                <Legend wrapperStyle={{ fontSize: "12px" }} />
                 {/* Bande de fraîcheur optimale course (TSB +5 à +25) */}
                 <ReferenceArea
                   yAxisId="left"
@@ -639,23 +653,23 @@ export function DataAnalysisView({
                   data={activeZones.zones}
                   margin={{ top: 8, right: 12, left: -18, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#283546" : "#e2e8f0"} />
                   <XAxis
                     dataKey="shortLabel"
-                    tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 11 }}
+                    tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                   />
                   <YAxis
                     unit="%"
                     domain={[0, 100]}
-                    tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                    tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: isDark ? "#0f1115" : "#ffffff",
-                      borderColor: isDark ? "#303640" : "#d5dfe9",
-                      color: isDark ? "#ffffff" : "#0c1722",
-                      borderRadius: "0.5rem",
-                      fontSize: "11px",
+                      backgroundColor: isDark ? "#18212C" : "#ffffff",
+                      borderColor: isDark ? "#283546" : "#e2e8f0",
+                      color: isDark ? "#f1f5f9" : "#0f172a",
+                      borderRadius: "0.75rem",
+                      fontSize: "12px",
                     }}
                     formatter={(value, _name, item) => {
                       const bucket = item?.payload as
@@ -819,23 +833,23 @@ export function DataAnalysisView({
                 data={weeklyZoneHistory4w}
                 margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#283546" : "#e2e8f0"} />
                 <XAxis
                   dataKey="weekLabel"
-                  tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                  tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                 />
                 <YAxis
                   unit={weekly4wMode === "pct" ? "%" : ""}
                   domain={weekly4wMode === "pct" ? [0, 100] : undefined}
-                  tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                  tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: isDark ? "#0f1115" : "#ffffff",
-                    borderColor: isDark ? "#303640" : "#d5dfe9",
-                    color: isDark ? "#ffffff" : "#0c1722",
-                    borderRadius: "0.5rem",
-                    fontSize: "11px",
+                    backgroundColor: isDark ? "#18212C" : "#ffffff",
+                    borderColor: isDark ? "#283546" : "#e2e8f0",
+                    color: isDark ? "#f1f5f9" : "#0f172a",
+                    borderRadius: "0.75rem",
+                    fontSize: "12px",
                   }}
                   formatter={(val, name) => [
                     weekly4wMode === "pct"
@@ -1210,11 +1224,11 @@ export function DataAnalysisView({
 
       {/* 4b-bis. Radar croisé RED-S, Charge & Récupération (Sport ↔ Nutrition) */}
       {redsRadar && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5">
+        <section className="rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
               <ShieldAlert
-                className={`mt-0.5 h-4 w-4 shrink-0 ${
+                className={`h-4 w-4 shrink-0 ${
                   redsRadar.riskLevel === "alert"
                     ? "text-rose-500"
                     : redsRadar.riskLevel === "vigilance"
@@ -1222,41 +1236,35 @@ export function DataAnalysisView({
                     : "text-emerald-500"
                 }`}
               />
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Radar RED-S, Charge &amp; Récupération (Sport ↔ Nutrition)
-                </h3>
-                <p className="text-[10px] text-slate-400">
-                  Analyse croisée 7j/14j : Disponibilité énergétique (EA), bilan calorique, TSB/ACWR et sommeil/HRV
-                </p>
-              </div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Radar RED-S &amp; Récupération
+              </h3>
+              <InfoTooltip label="Synthèse RED-S" align="left">
+                {redsRadar.summaryText}
+              </InfoTooltip>
             </div>
 
             <span
-              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+              className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                 redsRadar.riskLevel === "alert"
-                  ? "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                  ? "border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300"
                   : redsRadar.riskLevel === "vigilance"
-                  ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  ? "border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300"
                   : redsRadar.riskLevel === "optimal"
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                  : "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                  : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
               }`}
             >
               {redsRadar.riskLabel}
             </span>
           </div>
 
-          <p className="mb-3 text-xs text-slate-600 dark:text-slate-300">
-            {redsRadar.summaryText}
-          </p>
-
-          {/* 4 KPIs croisés */}
-          <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-              <p className="text-[10px] text-slate-500">Disponibilité Énergétique (7j)</p>
+          {/* 4 KPIs croisés (grands chiffres tabulaires) */}
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Dispo. Énergétique</p>
               <p
-                className={`mt-0.5 font-mono text-sm font-extrabold ${
+                className={`mt-1 font-mono text-xl font-bold ${
                   redsRadar.avgEa7d !== null && redsRadar.avgEa7d < 30
                     ? "text-rose-600 dark:text-rose-400"
                     : redsRadar.avgEa7d !== null && redsRadar.avgEa7d < 38
@@ -1264,103 +1272,119 @@ export function DataAnalysisView({
                     : "text-emerald-600 dark:text-emerald-400"
                 }`}
               >
-                {redsRadar.avgEa7d !== null ? `${redsRadar.avgEa7d} kcal/kg` : "—"}
+                {redsRadar.avgEa7d !== null ? `${redsRadar.avgEa7d}` : "—"}
+                {redsRadar.avgEa7d !== null && (
+                  <span className="ml-1 text-xs font-normal text-slate-400">kcal/kg</span>
+                )}
               </p>
-              <p className="text-[10px] text-slate-400">Seuil IOC &gt; 30 (opt. ≥ 45)</p>
+              <p className="mt-0.5 font-mono text-xs text-slate-400">Seuil &gt; 30</p>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-              <p className="text-[10px] text-slate-500">Bilan calorique moy. (7j)</p>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Bilan moy. 7j</p>
               <p
-                className={`mt-0.5 font-mono text-sm font-extrabold ${
+                className={`mt-1 font-mono text-xl font-bold ${
                   redsRadar.avgBalance7d !== null && redsRadar.avgBalance7d < -400
                     ? "text-rose-600 dark:text-rose-400"
-                    : "text-slate-900 dark:text-white"
+                    : "text-slate-900 dark:text-slate-100"
                 }`}
               >
                 {redsRadar.avgBalance7d !== null
-                  ? `${redsRadar.avgBalance7d >= 0 ? "+" : ""}${redsRadar.avgBalance7d} kcal/j`
+                  ? `${redsRadar.avgBalance7d >= 0 ? "+" : ""}${redsRadar.avgBalance7d}`
                   : "—"}
+                {redsRadar.avgBalance7d !== null && (
+                  <span className="ml-1 text-xs font-normal text-slate-400">kcal</span>
+                )}
               </p>
-              <p className="text-[10px] text-slate-400">
-                {redsRadar.loggedDays7d}/7j saisis • {redsRadar.deficitDays7d}j &lt; -400
-              </p>
-            </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-              <p className="text-[10px] text-slate-500">Charge PMC (TSB / ACWR)</p>
-              <p className="mt-0.5 font-mono text-sm font-extrabold text-sky-600 dark:text-sky-300">
-                {redsRadar.latestTsb !== null ? `TSB ${redsRadar.latestTsb}` : "—"}
-              </p>
-              <p className="text-[10px] text-slate-400">
-                ACWR : {redsRadar.latestAcwr !== null ? redsRadar.latestAcwr.toFixed(2) : "—"}
+              <p className="mt-0.5 font-mono text-xs text-slate-400">
+                {redsRadar.loggedDays7d}/7j saisis
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-              <p className="text-[10px] text-slate-500">Sommeil &amp; HRV (7j)</p>
-              <p className="mt-0.5 font-mono text-sm font-extrabold text-slate-900 dark:text-white">
-                {redsRadar.avgSleep7d !== null ? `${redsRadar.avgSleep7d} h` : "—"}
-                {redsRadar.avgHrv7d !== null ? ` • ${redsRadar.avgHrv7d} ms` : ""}
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950">
+              <p className="text-xs text-slate-500 dark:text-slate-400">TSB / ACWR</p>
+              <p className="mt-1 font-mono text-xl font-bold text-sky-600 dark:text-sky-400">
+                {redsRadar.latestTsb !== null ? redsRadar.latestTsb : "—"}
               </p>
-              <p className="text-[10px] text-slate-400">
-                {redsRadar.avgRhr7d !== null ? `FC repos moy. ${redsRadar.avgRhr7d} bpm` : "Check-in matinal"}
+              <p className="mt-0.5 font-mono text-xs text-slate-400">
+                ACWR {redsRadar.latestAcwr !== null ? redsRadar.latestAcwr.toFixed(2) : "—"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Sommeil · HRV</p>
+              <p className="mt-1 font-mono text-xl font-bold text-slate-900 dark:text-slate-100">
+                {redsRadar.avgSleep7d !== null ? `${redsRadar.avgSleep7d}h` : "—"}
+              </p>
+              <p className="mt-0.5 font-mono text-xs text-slate-400">
+                {redsRadar.avgHrv7d !== null
+                  ? `HRV ${redsRadar.avgHrv7d} ms`
+                  : redsRadar.avgRhr7d !== null
+                  ? `FC ${redsRadar.avgRhr7d} bpm`
+                  : "Check-in"}
               </p>
             </div>
           </div>
 
-          {/* Alertes croisées détectées */}
+          {/* Signaux croisés en divulgation progressive */}
           {redsRadar.signals.length > 0 && (
-            <div className="mb-4 space-y-2">
-              {redsRadar.signals.map((sig, i) => (
-                <div
-                  key={i}
-                  className={`rounded-xl border p-2.5 text-xs ${
-                    sig.severity === "danger"
-                      ? "border-rose-500/35 bg-rose-500/10 text-rose-900 dark:text-rose-200"
-                      : "border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200"
-                  }`}
-                >
-                  <p className="font-bold">{sig.title}</p>
-                  <p className="mt-0.5 text-[11px] opacity-90">{sig.detail}</p>
+            <div className="mb-4">
+              <CollapsibleDetail
+                title={`${redsRadar.signals.length} signal${redsRadar.signals.length > 1 ? "x" : ""} détecté${redsRadar.signals.length > 1 ? "s" : ""}`}
+                defaultOpen={redsRadar.riskLevel === "alert"}
+              >
+                <div className="space-y-2">
+                  {redsRadar.signals.map((sig, i) => (
+                    <div
+                      key={i}
+                      className={`rounded-lg border p-2.5 text-xs ${
+                        sig.severity === "danger"
+                          ? "border-rose-500/35 bg-rose-500/10 text-rose-900 dark:text-rose-200"
+                          : "border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200"
+                      }`}
+                    >
+                      <p className="font-semibold">{sig.title}</p>
+                      <p className="mt-0.5 opacity-90">{sig.detail}</p>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </CollapsibleDetail>
             </div>
           )}
 
-          {/* Graphique combiné 14j : Bilan calorique (barres) vs TSB (courbe) */}
+          {/* Graphique combiné 14j : Bilan calorique vs TSB */}
           {mounted && redsRadar.loggedDays14d >= 1 && (
             <div className="h-52 w-full min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart
                   data={redsRadar.dailySeries}
-                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                  margin={{ top: 8, right: 8, left: -10, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#283546" : "#e2e8f0"} />
                   <XAxis
                     dataKey="label"
-                    tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                    tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                   />
                   <YAxis
                     yAxisId="kcal"
-                    tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                    tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                     unit=" kcal"
-                    width={58}
+                    width={62}
                   />
                   <YAxis
                     yAxisId="tsb"
                     orientation="right"
-                    tick={{ fill: "#0ea5e9", fontSize: 10 }}
-                    width={36}
+                    tick={{ fill: "#38bdf8", fontSize: 12 }}
+                    width={38}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: isDark ? "#0f1115" : "#ffffff",
-                      borderColor: isDark ? "#303640" : "#d5dfe9",
-                      color: isDark ? "#ffffff" : "#0c1722",
-                      borderRadius: "0.5rem",
-                      fontSize: "11px",
+                      backgroundColor: isDark ? "#18212C" : "#ffffff",
+                      borderColor: isDark ? "#283546" : "#e2e8f0",
+                      color: isDark ? "#f1f5f9" : "#0f172a",
+                      borderRadius: "0.75rem",
+                      fontSize: "12px",
                     }}
                   />
-                  <Legend wrapperStyle={{ fontSize: "11px" }} />
-                  <ReferenceLine yAxisId="kcal" y={0} stroke={isDark ? "#475569" : "#94a3b8"} />
+                  <Legend wrapperStyle={{ fontSize: "12px" }} />
+                  <ReferenceLine yAxisId="kcal" y={0} stroke={isDark ? "#4b5e75" : "#94a3b8"} />
                   <ReferenceLine
                     yAxisId="kcal"
                     y={-400}
@@ -1394,7 +1418,7 @@ export function DataAnalysisView({
                     type="monotone"
                     dataKey="tsb"
                     name="Forme (TSB)"
-                    stroke="#0ea5e9"
+                    stroke="#38bdf8"
                     strokeWidth={2}
                     dot={{ r: 2.5 }}
                     connectNulls
@@ -1435,31 +1459,31 @@ export function DataAnalysisView({
                     data={recentWellnessAsc}
                     margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#283546" : "#e2e8f0"} />
                     <XAxis
                       dataKey="shortDate"
-                      tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                      tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                     />
                     <YAxis
                       yAxisId="left"
-                      tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                      tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                     />
                     <YAxis
                       yAxisId="right"
                       orientation="right"
                       domain={[0, 12]}
-                      tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                      tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: isDark ? "#0f1115" : "#ffffff",
-                        borderColor: isDark ? "#303640" : "#d5dfe9",
-                        color: isDark ? "#ffffff" : "#0c1722",
-                        borderRadius: "0.5rem",
-                        fontSize: "11px",
+                        backgroundColor: isDark ? "#18212C" : "#ffffff",
+                        borderColor: isDark ? "#283546" : "#e2e8f0",
+                        color: isDark ? "#f1f5f9" : "#0f172a",
+                        borderRadius: "0.75rem",
+                        fontSize: "12px",
                       }}
                     />
-                    <Legend wrapperStyle={{ fontSize: "11px" }} />
+                    <Legend wrapperStyle={{ fontSize: "12px" }} />
                     <Bar
                       yAxisId="right"
                       dataKey="sleepHours"

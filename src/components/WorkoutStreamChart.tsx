@@ -152,23 +152,23 @@ export function WorkoutStreamChart({
     : "Vitesse (km/h)";
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/70">
+    <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-950">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-          Télémétrie &amp; Séries Temporelles
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+          Télémétrie
         </h4>
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {availability.hasHr && (
             <button
               type="button"
               onClick={() => setShowHr((v) => !v)}
               className={`rounded-lg border px-2 py-0.5 font-medium transition ${
                 showHr
-                  ? "border-orange-500/40 bg-orange-500/15 text-orange-700 dark:text-orange-300"
+                  ? "border-orange-500/40 bg-orange-500/12 text-orange-700 dark:text-orange-300"
                   : "border-slate-200 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900"
               }`}
             >
-              ● FC (bpm)
+              ● FC
             </button>
           )}
           {availability.hasPower && (
@@ -177,11 +177,11 @@ export function WorkoutStreamChart({
               onClick={() => setShowPower((v) => !v)}
               className={`rounded-lg border px-2 py-0.5 font-medium transition ${
                 showPower
-                  ? "border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                  ? "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300"
                   : "border-slate-200 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900"
               }`}
             >
-              ● Puissance (W)
+              ● Watts
             </button>
           )}
           {availability.hasSpeed && (
@@ -190,7 +190,7 @@ export function WorkoutStreamChart({
               onClick={() => setShowSpeed((v) => !v)}
               className={`rounded-lg border px-2 py-0.5 font-medium transition ${
                 showSpeed
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                   : "border-slate-200 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900"
               }`}
             >
@@ -207,7 +207,7 @@ export function WorkoutStreamChart({
                   : "border-slate-200 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900"
               }`}
             >
-              ▮ Altitude (m)
+              ▮ Altitude
             </button>
           )}
           {(availability.hasHr || (sport === "bike" && availability.hasPower)) && (
@@ -216,45 +216,45 @@ export function WorkoutStreamChart({
               onClick={() => setShowZones((v) => !v)}
               className={`rounded-lg border px-2 py-0.5 font-medium transition ${
                 showZones
-                  ? "border-indigo-500/40 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                  ? "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300"
                   : "border-slate-200 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900"
               }`}
             >
-              Zones Z1–Z3
+              Zones
             </button>
           )}
         </div>
       </div>
 
-      <div className="h-64 w-full min-w-0">
+      <div className="h-72 w-full min-w-0">
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chartData} margin={{ top: 5, right: 12, left: -10, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
+          <ComposedChart data={chartData} margin={{ top: 6, right: 12, left: -8, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#283546" : "#e2e8f0"} />
             <XAxis
               dataKey="timeLabel"
-              tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 11 }}
+              tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
               minTickGap={35}
             />
 
-            {/* Axe FC dédié (visible à gauche sauf si seule la puissance est active) */}
+            {/* Axe FC dédié */}
             <YAxis
               yAxisId="hr"
               hide={!activeHr}
               domain={["dataMin - 10", "dataMax + 8"]}
-              tick={{ fill: isDark ? "#ff7849" : "#c2410c", fontSize: 10 }}
-              width={activeHr ? 36 : 0}
+              tick={{ fill: isDark ? "#fb923c" : "#ea580c", fontSize: 12 }}
+              width={activeHr ? 38 : 0}
             />
 
-            {/* Axe Puissance indépendant (visible à gauche si pas de FC, sinon caché avec échelle propre) */}
+            {/* Axe Puissance indépendant */}
             <YAxis
               yAxisId="power"
               hide={!leftAxisIsPower}
               domain={[0, "dataMax + 30"]}
-              tick={{ fill: isDark ? "#60a5fa" : "#0e5fa8", fontSize: 10 }}
-              width={leftAxisIsPower ? 40 : 0}
+              tick={{ fill: isDark ? "#38bdf8" : "#0284c7", fontSize: 12 }}
+              width={leftAxisIsPower ? 42 : 0}
             />
 
-            {/* Axe Allure / Vitesse dédié à droite (inversé en course/natation pour lire plus vite = plus haut) */}
+            {/* Axe Allure / Vitesse */}
             <YAxis
               yAxisId="speed"
               orientation="right"
@@ -264,18 +264,18 @@ export function WorkoutStreamChart({
               tickFormatter={(v: number) =>
                 isRun ? formatPaceShort(v) : isSwim ? formatSwim100m(v).replace("/100m", "") : `${v}`
               }
-              tick={{ fill: isDark ? "#34d399" : "#047857", fontSize: 10 }}
-              width={activeSpeed ? 44 : 0}
+              tick={{ fill: isDark ? "#34d399" : "#059669", fontSize: 12 }}
+              width={activeSpeed ? 48 : 0}
             />
 
-            {/* Axe Altitude indépendant (jamais partagé avec la vitesse/allure) */}
+            {/* Axe Altitude indépendant */}
             <YAxis
               yAxisId="elev"
               orientation="right"
               hide={activeSpeed || !activeElev}
               domain={elevDomain}
-              tick={{ fill: isDark ? "#94a3b8" : "#64748b", fontSize: 10 }}
-              width={!activeSpeed && activeElev ? 40 : 0}
+              tick={{ fill: isDark ? "#9fb0c3" : "#64748b", fontSize: 12 }}
+              width={!activeSpeed && activeElev ? 42 : 0}
             />
 
             {/* Bandes 3 zones Z1 / Z2 / Z3 */}
@@ -333,10 +333,10 @@ export function WorkoutStreamChart({
 
             <Tooltip
               contentStyle={{
-                backgroundColor: isDark ? "#0f1115" : "#ffffff",
-                borderColor: isDark ? "#303640" : "#d5dfe9",
-                color: isDark ? "#ffffff" : "#0c1722",
-                borderRadius: "0.5rem",
+                backgroundColor: isDark ? "#18212C" : "#ffffff",
+                borderColor: isDark ? "#283546" : "#e2e8f0",
+                color: isDark ? "#f1f5f9" : "#0f172a",
+                borderRadius: "0.75rem",
                 fontSize: "12px",
               }}
               formatter={(value, name) => {

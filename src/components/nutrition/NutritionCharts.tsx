@@ -22,22 +22,22 @@ import type {
 } from "@/lib/nutrition/dej-engine";
 import { useIsDarkTheme } from "../ThemeToggle";
 
-// Palette officielle Spécification v4 (Section 4)
+// Palette éditoriale sobre alignée sur le design system PlanSport
 export const MACRO_COLORS = {
-  carbs: "#2B6CB0", // Glucides
-  fat: "#D69E2E", // Lipides
-  protein: "#2F855A", // Protéines
+  carbs: "#0ea5e9", // Glucides (bleu glacier)
+  fat: "#f59e0b", // Lipides (ambre)
+  protein: "#10b981", // Protéines (émeraude)
 };
 
 const BREAKDOWN_COLORS: Record<DejBreakdownItem["key"], string> = {
   mb: "#64748b",
   posture: "#94a3b8",
   steps: "#14b8a6",
-  run: "#0ea5e9",
+  run: "#38bdf8",
   bike: "#10b981",
   strength: "#f97316",
   otherMet: "#8b5cf6",
-  tef: "#eab308",
+  tef: "#f59e0b",
 };
 
 export function MacroDonutChart({
@@ -106,7 +106,7 @@ export function MacroDonutChart({
                 innerRadius={48}
                 outerRadius={74}
                 paddingAngle={2}
-                stroke={isDark ? "#0f172a" : "#ffffff"}
+                stroke={isDark ? "#18212C" : "#ffffff"}
                 strokeWidth={2}
               >
                 {slices.map((s) => (
@@ -115,15 +115,16 @@ export function MacroDonutChart({
               </Pie>
               <Tooltip
                 contentStyle={{
-                  backgroundColor: isDark ? "#0f172a" : "#ffffff",
-                  borderColor: isDark ? "#334155" : "#e2e8f0",
+                  backgroundColor: isDark ? "#18212C" : "#ffffff",
+                  borderColor: isDark ? "#283546" : "#e2e8f0",
+                  color: isDark ? "#f1f5f9" : "#0f172a",
                   borderRadius: "0.75rem",
                   fontSize: "12px",
                 }}
                 formatter={(_value, _name, item) => {
                   const p = item?.payload as (typeof slices)[number] | undefined;
                   if (!p) return ["", ""];
-                  return [`${p.grams} g (${p.pct} % • ${p.gPerKg} g/kg)`, p.name];
+                  return [`${p.grams} g (${p.pct} % · ${p.gPerKg} g/kg)`, p.name];
                 }}
               />
             </PieChart>
@@ -134,16 +135,16 @@ export function MacroDonutChart({
           </div>
         )}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="font-mono text-sm font-extrabold text-slate-900 dark:text-white">
+          <span className="font-mono text-base font-bold text-slate-900 dark:text-slate-100">
             {Math.round(recommendation.targetCalories)}
           </span>
-          <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-            kcal cible
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            kcal
           </span>
         </div>
       </div>
 
-      <div className="space-y-2 sm:col-span-3">
+      <div className="space-y-2.5 sm:col-span-3">
         {slices.map((s) => {
           const ratio =
             s.actualGrams !== null && s.grams > 0 ? s.actualGrams / s.grams : null;
@@ -152,25 +153,25 @@ export function MacroDonutChart({
           return (
             <div
               key={s.key}
-              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60"
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 dark:border-slate-800 dark:bg-slate-950"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <span
-                    className="h-3 w-3 shrink-0 rounded-full"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: s.color }}
                   />
                   <div>
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
                       {s.name}
                     </p>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                      {s.gPerKg} g/kg • {s.kcal} kcal cible
+                    <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                      {s.gPerKg} g/kg
                     </p>
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="font-mono text-xs font-extrabold text-slate-900 dark:text-white">
+                  <p className="font-mono text-xs font-bold text-slate-900 dark:text-slate-100">
                     {s.actualGrams !== null ? (
                       <>
                         <span className={isOver ? "text-amber-600 dark:text-amber-400" : ""}>
@@ -182,15 +183,15 @@ export function MacroDonutChart({
                       `${s.grams} g/j`
                     )}
                   </p>
-                  <p className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
                     {ratio !== null
-                      ? `${Math.round(ratio * 100)} % cible`
-                      : `${s.pct.toFixed(1)} %`}
+                      ? `${Math.round(ratio * 100)} %`
+                      : `${s.pct.toFixed(0)} %`}
                   </p>
                 </div>
               </div>
               {ratio !== null && (
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                   <div
                     className="h-full rounded-full transition-all"
                     style={{
@@ -249,23 +250,24 @@ export function DejBreakdownBarChart({
             <CartesianGrid
               strokeDasharray="3 3"
               horizontal={false}
-              stroke={isDark ? "#1e293b" : "#e2e8f0"}
+              stroke={isDark ? "#283546" : "#e2e8f0"}
             />
             <XAxis
               type="number"
-              tick={{ fontSize: 11, fill: isDark ? "#94a3b8" : "#64748b" }}
+              tick={{ fontSize: 12, fill: isDark ? "#9fb0c3" : "#475569" }}
               unit=" kcal"
             />
             <YAxis
               type="category"
               dataKey="name"
-              width={86}
-              tick={{ fontSize: 11, fill: isDark ? "#cbd5e1" : "#334155" }}
+              width={90}
+              tick={{ fontSize: 12, fill: isDark ? "#cbd5e1" : "#334155" }}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: isDark ? "#0f172a" : "#ffffff",
-                borderColor: isDark ? "#334155" : "#e2e8f0",
+                backgroundColor: isDark ? "#18212C" : "#ffffff",
+                borderColor: isDark ? "#283546" : "#e2e8f0",
+                color: isDark ? "#f1f5f9" : "#0f172a",
                 borderRadius: "0.75rem",
                 fontSize: "12px",
               }}
@@ -323,39 +325,40 @@ export function NutritionTrendChart({ points }: { points: TrendChartPoint[] }) {
           >
             <CartesianGrid
               strokeDasharray="3 3"
-              stroke={isDark ? "#1e293b" : "#e2e8f0"}
+              stroke={isDark ? "#283546" : "#e2e8f0"}
             />
             <XAxis
               dataKey="label"
-              tick={{ fontSize: 11, fill: isDark ? "#94a3b8" : "#64748b" }}
+              tick={{ fontSize: 12, fill: isDark ? "#9fb0c3" : "#475569" }}
             />
             <YAxis
               yAxisId="kcal"
-              tick={{ fontSize: 11, fill: isDark ? "#94a3b8" : "#64748b" }}
-              width={52}
+              tick={{ fontSize: 12, fill: isDark ? "#9fb0c3" : "#475569" }}
+              width={54}
             />
             <YAxis
               yAxisId="weight"
               orientation="right"
               domain={[minW, maxW]}
-              tick={{ fontSize: 11, fill: "#0ea5e9" }}
-              width={42}
+              tick={{ fontSize: 12, fill: "#38bdf8" }}
+              width={44}
               unit="kg"
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: isDark ? "#0f172a" : "#ffffff",
-                borderColor: isDark ? "#334155" : "#e2e8f0",
+                backgroundColor: isDark ? "#18212C" : "#ffffff",
+                borderColor: isDark ? "#283546" : "#e2e8f0",
+                color: isDark ? "#f1f5f9" : "#0f172a",
                 borderRadius: "0.75rem",
                 fontSize: "12px",
               }}
             />
-            <Legend wrapperStyle={{ fontSize: "11px" }} />
+            <Legend wrapperStyle={{ fontSize: "12px" }} />
             <Bar
               yAxisId="kcal"
               dataKey="dejKcal"
               name="DEJ (kcal)"
-              fill={isDark ? "#334155" : "#cbd5e1"}
+              fill={isDark ? "#344459" : "#cbd5e1"}
               radius={[4, 4, 0, 0]}
               barSize={16}
             />
@@ -372,7 +375,7 @@ export function NutritionTrendChart({ points }: { points: TrendChartPoint[] }) {
               type="monotone"
               dataKey="weightKg"
               name="Poids (kg)"
-              stroke="#0ea5e9"
+              stroke="#38bdf8"
               strokeWidth={2}
               dot={{ r: 3 }}
               connectNulls

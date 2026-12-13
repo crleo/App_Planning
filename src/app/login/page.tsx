@@ -71,18 +71,18 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f3f7fa] px-4 py-10 dark:bg-black">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-lg sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+    <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] px-4 py-10 dark:bg-[#10161D]">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xl sm:p-8 dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-emerald-500 text-white shadow-sm">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-900 text-white dark:border-sky-400/30 dark:bg-sky-400/15 dark:text-sky-400">
             <Activity className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-              PlanSport (VeloxLog)
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+              PlanSport
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Suivi d&apos;endurance, 3 zones &amp; nutrition DEJ
+              Endurance · Zones · Nutrition DEJ
             </p>
           </div>
         </div>
@@ -199,7 +199,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={submitting || loadingStatus}
-            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-sky-500 disabled:opacity-50"
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-sky-400 dark:text-slate-950 dark:hover:bg-sky-300"
           >
             <span>
               {submitting

@@ -1425,24 +1425,24 @@ export default function PlansPreparationView({
                         >
                           <CartesianGrid
                             strokeDasharray="3 3"
-                            stroke={isDark ? "#20242b" : "#dce5ee"}
+                            stroke={isDark ? "#283546" : "#e2e8f0"}
                           />
                           <XAxis
                             dataKey="shortLabel"
-                            tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 11 }}
+                            tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                           />
                           <YAxis
                             unit="%"
                             domain={[0, 100]}
-                            tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                            tick={{ fill: isDark ? "#9fb0c3" : "#475569", fontSize: 12 }}
                           />
                           <Tooltip
                             contentStyle={{
-                              backgroundColor: isDark ? "#0f1115" : "#ffffff",
-                              borderColor: isDark ? "#303640" : "#d5dfe9",
-                              color: isDark ? "#ffffff" : "#0c1722",
-                              borderRadius: "0.5rem",
-                              fontSize: "11px",
+                              backgroundColor: isDark ? "#18212C" : "#ffffff",
+                              borderColor: isDark ? "#283546" : "#e2e8f0",
+                              color: isDark ? "#f1f5f9" : "#0f172a",
+                              borderRadius: "0.75rem",
+                              fontSize: "12px",
                             }}
                             formatter={(value, _name, item) => {
                               const payload = item?.payload as

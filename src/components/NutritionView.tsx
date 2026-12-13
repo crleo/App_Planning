@@ -58,6 +58,7 @@ import {
   NutritionTrendChart,
   type TrendChartPoint,
 } from "./nutrition/NutritionCharts";
+import { CollapsibleDetail, InfoTooltip } from "./ui/Disclosure";
 
 export interface RacePlanNutritionSummary {
   id: number;
@@ -802,9 +803,9 @@ export function NutritionView({
         </div>
       </div>
 
-      {/* Ruban hebdomadaire Lun–Dim (affiché sur Jour & Audit) */}
+      {/* Ruban hebdomadaire Lun–Dim */}
       {subView !== "trends" && (
-        <div className="grid grid-cols-7 gap-1.5">
+        <div className="grid grid-cols-7 gap-2">
           {resolvedWeekDays.map((dayItem, idx) => {
             const isSelected = dayItem.date === selectedDate;
             const isToday = dayItem.date === todayStr;
@@ -813,34 +814,33 @@ export function NutritionView({
                 key={dayItem.date}
                 type="button"
                 onClick={() => onSelectDate(dayItem.date)}
-                className={`flex flex-col items-center rounded-xl border px-1.5 py-2 text-center transition active:scale-95 ${
+                className={`flex flex-col items-center rounded-xl border px-2 py-2.5 text-center transition active:scale-95 ${
                   isSelected
-                    ? "border-sky-500 bg-sky-500/12 ring-1 ring-sky-500/40 dark:bg-sky-500/22"
-                    : "border-slate-200 bg-white hover:border-sky-400/50 dark:border-slate-800 dark:bg-slate-900"
+                    ? "border-sky-500 bg-sky-500/10 ring-1 ring-sky-500/30 dark:border-sky-400 dark:bg-sky-400/12"
+                    : "border-slate-200/90 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
                 }`}
               >
                 <span
-                  className={`text-[10px] font-bold uppercase ${
+                  className={`text-xs font-medium ${
                     isToday
-                      ? "text-orange-600 dark:text-orange-400"
+                      ? "font-semibold text-sky-600 dark:text-sky-400"
                       : "text-slate-500 dark:text-slate-400"
                   }`}
                 >
                   {DAY_NAMES_SHORT[idx]} {dayItem.date.slice(8, 10)}
                 </span>
-                <span className="mt-0.5 font-mono text-xs font-extrabold text-slate-900 sm:text-sm dark:text-white">
+                <span className="mt-1 font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
                   {Math.round(dayItem.dej.dejKcal)}
                 </span>
-                <span className="text-[9px] text-slate-400">kcal DEJ</span>
                 {dayItem.hasLoggedIntake ? (
                   <span
-                    className={`mt-1 rounded-full px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                    className={`mt-1 rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold ${
                       Math.abs(dayItem.dej.actualIntakeAudit.energyBalanceKcal) <=
                       350
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                         : dayItem.dej.actualIntakeAudit.energyBalanceKcal < -350
-                        ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
-                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                        ? "bg-rose-500/12 text-rose-700 dark:text-rose-300"
+                        : "bg-amber-500/12 text-amber-700 dark:text-amber-300"
                     }`}
                   >
                     {dayItem.dej.actualIntakeAudit.energyBalanceKcal >= 0
@@ -849,7 +849,7 @@ export function NutritionView({
                     {Math.round(dayItem.dej.actualIntakeAudit.energyBalanceKcal)}
                   </span>
                 ) : (
-                  <span className="mt-1 text-[9px] text-slate-400">—</span>
+                  <span className="mt-1 font-mono text-xs text-slate-400">—</span>
                 )}
               </button>
             );
@@ -860,106 +860,122 @@ export function NutritionView({
       {/* ==================== SOUS-VUE 1 : JOUR & APPORTS ==================== */}
       {subView === "day" && (
         <div className="space-y-4">
-          {/* Ligne KPI DEJ + Bilan Énergétique + Conseil RED-S */}
+          {/* Ligne KPI DEJ + Bilan Énergétique */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            {/* Carte KPI principale DEJ */}
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-gradient-to-br from-sky-600 to-emerald-600 p-4 text-white shadow-sm lg:col-span-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-sky-100">
-                    DEJ Estimée • {formatDateLongFr(activeDay.date)}
-                  </p>
-                  <div className="mt-1 flex items-baseline gap-2">
-                    <span className="font-mono text-3xl font-extrabold tracking-tight">
-                      {Math.round(activeDay.dej.dejKcal)}
+            {/* Carte KPI principale DEJ — Style éditorial Whoop/Linear */}
+            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 lg:col-span-4 dark:border-slate-800 dark:bg-slate-900">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      DEJ · {formatDateLongFr(activeDay.date)}
                     </span>
-                    <span className="text-sm font-semibold text-sky-100">
-                      kcal / j
-                    </span>
+                    <InfoTooltip label="Détails du calcul DEJ & TEF" align="left">
+                      <strong>
+                        {activeDay.effectiveTefMode === "actual_grams"
+                          ? "Mode B (Suivi réel)"
+                          : "Mode A (Point fixe)"}
+                      </strong>
+                      {" — "}
+                      Sous-total hors TEF : {Math.round(activeDay.dej.subtotalNoTefKcal)} kcal + TEF :{" "}
+                      {Math.round(activeDay.dej.activeTefKcal)} kcal.
+                    </InfoTooltip>
                   </div>
+                  <span className="rounded-md bg-sky-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
+                    {activeDay.effectiveTefMode === "actual_grams" ? "Mode B" : "Mode A"}
+                  </span>
                 </div>
-                <span className="rounded-lg bg-white/15 px-2 py-1 text-[10px] font-bold backdrop-blur-xs">
-                  {activeDay.effectiveTefMode === "actual_grams"
-                    ? "Mode B • Suivi réel"
-                    : "Mode A • Point fixe"}
-                </span>
-              </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-black/15 p-2.5 text-xs">
-                <div>
-                  <span className="block text-[10px] text-sky-100/80">
-                    Équivalent 7 jours
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="font-mono text-4xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                    {Math.round(activeDay.dej.dejKcal)}
                   </span>
-                  <strong className="font-mono text-sm">
-                    {Math.round(activeDay.dej.weeklyDejKcal).toLocaleString(
-                      "fr-FR"
-                    )}{" "}
-                    kcal
-                  </strong>
-                </div>
-                <div>
-                  <span className="block text-[10px] text-sky-100/80">
-                    Sous-total S + TEF
+                  <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                    kcal / j
                   </span>
-                  <strong className="font-mono text-sm">
-                    {Math.round(activeDay.dej.subtotalNoTefKcal)} +{" "}
-                    {Math.round(activeDay.dej.activeTefKcal)}
-                  </strong>
                 </div>
               </div>
 
-              {/* Switch Mode TEF Auto / Mode A / Mode B */}
-              <div className="mt-3 flex items-center justify-between gap-2 text-[11px]">
-                <span className="text-sky-100">Mode calcul TEF :</span>
-                <div className="inline-flex rounded-lg bg-black/20 p-0.5">
-                  {(
-                    [
-                      { id: "auto", label: "Auto" },
-                      { id: "fixed_point", label: "Point fixe" },
-                      { id: "actual_grams", label: "Réel" },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() =>
-                        void persistDayPatch(selectedDate, {
-                          tefModeOverride: opt.id,
-                        })
-                      }
-                      className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
-                        activeDay.tefModeOverride === opt.id
-                          ? "bg-white text-slate-900"
-                          : "text-white/80 hover:text-white"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">
+                    Éq. 7 jours
+                  </span>
+                  <strong className="font-mono text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    {Math.round(activeDay.dej.weeklyDejKcal).toLocaleString("fr-FR")}
+                  </strong>
                 </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">
+                    TEF inclus
+                  </span>
+                  <strong className="font-mono text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    +{Math.round(activeDay.dej.activeTefKcal)} kcal
+                  </strong>
+                </div>
+              </div>
+
+              <div className="mt-3">
+                <CollapsibleDetail
+                  title="Mode TEF"
+                  summary={
+                    activeDay.tefModeOverride === "auto"
+                      ? "Auto"
+                      : activeDay.tefModeOverride === "fixed_point"
+                      ? "Point fixe"
+                      : "Réel"
+                  }
+                >
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "auto", label: "Auto" },
+                        { id: "fixed_point", label: "Point fixe" },
+                        { id: "actual_grams", label: "Réel" },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() =>
+                          void persistDayPatch(selectedDate, {
+                            tefModeOverride: opt.id,
+                          })
+                        }
+                        className={`rounded-lg border py-1.5 text-xs font-semibold transition ${
+                          activeDay.tefModeOverride === opt.id
+                            ? "border-sky-500 bg-sky-500 text-white dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </CollapsibleDetail>
               </div>
             </div>
 
-            {/* Carte Bilan énergétique & RED-S */}
-            <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:col-span-8 dark:border-slate-800 dark:bg-slate-900">
+            {/* Carte Bilan énergétique & Jauges */}
+            <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-5 lg:col-span-8 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500/12 px-2.5 py-1 text-xs font-semibold text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
                     <Zap className="h-3.5 w-3.5" />
-                    {rec.headline} ({rec.carbs.gPerKg.toFixed(1)} g/kg glucides)
+                    {rec.headline} · {rec.carbs.gPerKg.toFixed(1)} g/kg G
                   </span>
-                  <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
+                  <InfoTooltip label="Conseil nutritionnel du jour" align="left">
                     {rec.advice}
-                  </p>
+                  </InfoTooltip>
                 </div>
 
                 <div className="text-right">
-                  <span className="text-[10px] font-semibold uppercase text-slate-400">
-                    Bilan du jour (EI − DEJ)
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Bilan EI − DEJ
                   </span>
                   {activeDay.hasLoggedIntake ? (
                     <p
-                      className={`font-mono text-xl font-extrabold ${
+                      className={`font-mono text-2xl font-bold tracking-tight ${
                         Math.abs(actual.energyBalanceKcal) <= 350
                           ? "text-emerald-600 dark:text-emerald-400"
                           : actual.energyBalanceKcal < -350
@@ -969,20 +985,20 @@ export function NutritionView({
                     >
                       {actual.energyBalanceKcal >= 0 ? "+" : ""}
                       {Math.round(actual.energyBalanceKcal)} kcal{" "}
-                      <span className="text-xs font-semibold text-slate-500">
-                        ({Math.round(actual.coverageRatio * 100)} %)
+                      <span className="text-xs font-medium text-slate-400">
+                        ({Math.round(actual.coverageRatio * 100)}%)
                       </span>
                     </p>
                   ) : (
-                    <p className="text-xs font-medium text-slate-400">
-                      Aucun apport saisi ({Math.round(rec.targetCalories)} kcal cibles)
+                    <p className="font-mono text-sm font-medium text-slate-500 dark:text-slate-400">
+                      Cible {Math.round(rec.targetCalories)} kcal
                     </p>
                   )}
                 </div>
               </div>
 
               {rec.redsWarning && (
-                <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-800 dark:text-rose-200">
+                <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-800 dark:text-rose-200">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
                   <span>{rec.redsWarning}</span>
                 </div>
@@ -990,7 +1006,7 @@ export function NutritionView({
 
               {/* Jauges de progression P / G / L / Total EI (+ G effort si séance longue) */}
               <div
-                className={`mt-3 grid grid-cols-2 gap-2.5 ${
+                className={`mt-4 grid grid-cols-2 gap-3 ${
                   dailyPeriPlan.totalTargetEffortCarbsG > 0
                     ? "sm:grid-cols-5"
                     : "sm:grid-cols-4"
@@ -1005,7 +1021,7 @@ export function NutritionView({
                     color: MACRO_COLORS.protein,
                   },
                   {
-                    label: "Glucides tot.",
+                    label: "Glucides",
                     current: Math.round(totalActualCarbs),
                     target: Math.round(rec.carbs.grams),
                     unit: "g",
@@ -1014,7 +1030,7 @@ export function NutritionView({
                   ...(dailyPeriPlan.totalTargetEffortCarbsG > 0
                     ? [
                         {
-                          label: "G. intra-effort",
+                          label: "G. effort",
                           current: Math.round(activeDay.intake.carbsEffortG),
                           target: dailyPeriPlan.totalTargetEffortCarbsG,
                           unit: "g",
@@ -1030,11 +1046,11 @@ export function NutritionView({
                     color: MACRO_COLORS.fat,
                   },
                   {
-                    label: "Énergie (EI)",
+                    label: "Énergie",
                     current: Math.round(actual.energyIntakeKcal),
                     target: Math.round(rec.targetCalories),
                     unit: "kcal",
-                    color: "#0ea5e9",
+                    color: "#38bdf8",
                   },
                 ].map((bar) => {
                   const rawPct =
@@ -1045,18 +1061,26 @@ export function NutritionView({
                   return (
                     <div
                       key={bar.label}
-                      className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/60"
+                      className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950"
                     >
-                      <div className="flex items-center justify-between gap-1 text-[11px]">
-                        <span className="truncate font-semibold text-slate-600 dark:text-slate-300">
+                      <div className="flex items-center justify-between gap-1 text-xs">
+                        <span className="truncate font-medium text-slate-500 dark:text-slate-400">
                           {bar.label}
                         </span>
-                        <span className="shrink-0 font-mono font-bold text-slate-900 dark:text-white">
-                          {bar.current}/{bar.target}
-                          {bar.unit}
-                        </span>
+                        {isOver && (
+                          <span className="shrink-0 font-mono text-xs font-semibold text-amber-600 dark:text-amber-400">
+                            +{excess}
+                          </span>
+                        )}
                       </div>
-                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <p className="mt-1 font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {bar.current}
+                        <span className="text-xs font-normal text-slate-400">
+                          /{bar.target}
+                          {bar.unit === "kcal" ? "" : bar.unit}
+                        </span>
+                      </p>
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                         <div
                           className="h-full rounded-full transition-all"
                           style={{
@@ -1065,15 +1089,6 @@ export function NutritionView({
                           }}
                         />
                       </div>
-                      {isOver && (
-                        <div className="mt-1 flex items-center justify-between text-[9px] font-bold text-amber-600 dark:text-amber-400">
-                          <span>{rawPct} %</span>
-                          <span>
-                            +{excess}
-                            {bar.unit}
-                          </span>
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -1545,7 +1560,7 @@ export function NutritionView({
                 {/* 4 compteurs totaux éditables en direct */}
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
                       Protéines (g)
                     </label>
                     <input
@@ -1565,15 +1580,15 @@ export function NutritionView({
                               : Math.max(0, Number(e.target.value)),
                         })
                       }
-                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     />
-                    <span className="text-[10px] text-slate-400">
-                      TEF 25 % • Cible {Math.round(rec.protein.grams)}g
+                    <span className="font-mono text-xs text-slate-400">
+                      Cible {Math.round(rec.protein.grams)}g
                     </span>
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
                       G. repas (g)
                     </label>
                     <input
@@ -1593,15 +1608,15 @@ export function NutritionView({
                               : Math.max(0, Number(e.target.value)),
                         })
                       }
-                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     />
-                    <span className="text-[10px] text-slate-400">
-                      TEF 7,5 % (amidon/repas)
+                    <span className="font-mono text-xs text-slate-400">
+                      Cible {Math.round(rec.carbs.grams)}g
                     </span>
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
                       G. effort (g)
                     </label>
                     <input
@@ -1621,15 +1636,17 @@ export function NutritionView({
                               : Math.max(0, Number(e.target.value)),
                         })
                       }
-                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     />
-                    <span className="text-[10px] text-slate-400">
-                      TEF 3,5 % (gels/boisson)
+                    <span className="font-mono text-xs text-slate-400">
+                      {dailyPeriPlan.totalTargetEffortCarbsG > 0
+                        ? `Cible ${dailyPeriPlan.totalTargetEffortCarbsG}g`
+                        : "Intra-effort"}
                     </span>
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300">
                       Lipides (g)
                     </label>
                     <input
@@ -1647,10 +1664,10 @@ export function NutritionView({
                               : Math.max(0, Number(e.target.value)),
                         })
                       }
-                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-mono text-xs font-bold text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
                     />
-                    <span className="text-[10px] text-slate-400">
-                      TEF 2,5 % • Cible {Math.round(rec.fat.grams)}g
+                    <span className="font-mono text-xs text-slate-400">
+                      Cible {Math.round(rec.fat.grams)}g
                     </span>
                   </div>
                 </div>
@@ -2218,54 +2235,48 @@ export function NutritionView({
                 />
               </section>
 
-              {/* Protocole Péri-Entraînement du jour (avant / pendant / après) */}
+              {/* Protocole Péri-Entraînement du jour (divulgation progressive) */}
               {dailyPeriPlan.sessions.length > 0 && (
-                <section className="rounded-2xl border border-orange-500/25 bg-orange-500/[0.04] p-4 shadow-xs dark:border-orange-500/30 dark:bg-orange-500/10">
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <section className="rounded-2xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Zap className="h-4 w-4 text-orange-500" />
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                        Protocole Péri-Entraînement (Coaching)
+                      <Zap className="h-4 w-4 text-sky-500 dark:text-sky-400" />
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        Ravitaillement du jour
                       </h3>
                     </div>
                     {dailyPeriPlan.totalTargetEffortCarbsG > 0 && (
-                      <span className="rounded-md bg-orange-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-orange-700 dark:text-orange-300">
-                        Cible G. effort : {Math.round(activeDay.intake.carbsEffortG)} /{" "}
-                        {dailyPeriPlan.totalTargetEffortCarbsG} g
+                      <span className="rounded-md bg-sky-500/12 px-2 py-0.5 font-mono text-xs font-semibold text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
+                        {Math.round(activeDay.intake.carbsEffortG)} /{" "}
+                        {dailyPeriPlan.totalTargetEffortCarbsG} g effort
                       </span>
                     )}
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
                     {dailyPeriPlan.sessions.map((s) => (
                       <div
                         key={s.workoutId}
-                        className="rounded-xl border border-slate-200/80 bg-white/90 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/90"
+                        className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-950"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-900 dark:text-white">
+                          <span className="truncate font-semibold text-slate-900 dark:text-slate-100">
                             {s.title}
                           </span>
-                          <span className="font-mono text-[11px] font-semibold text-orange-600 dark:text-orange-400">
-                            {s.durationMin} min • ~{s.netSportKcal} kcal net
+                          <span className="shrink-0 font-mono text-xs text-slate-500 dark:text-slate-400">
+                            {s.durationMin}m · {s.netSportKcal} kcal
                           </span>
                         </div>
-                        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
-                          {s.protocolSummary}
-                        </p>
-                        <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px]">
-                          {s.preCarbsG > 0 && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                              Avant (-2h) : ~{s.preCarbsG}g G
-                            </span>
-                          )}
-                          <span className="rounded bg-orange-500/12 px-1.5 py-0.5 font-mono font-semibold text-orange-700 dark:text-orange-300">
-                            Pendant : {s.intraCarbsPerHourG}g/h ({s.intraTotalCarbsG}g) •{" "}
-                            {s.hydrationMlPerHour}ml/h
+                        <div className="flex flex-wrap gap-2 font-mono text-xs">
+                          <span className="rounded-md bg-white px-2 py-0.5 text-slate-700 dark:bg-slate-900 dark:text-slate-200">
+                            Pendant : {s.intraCarbsPerHourG}g/h ({s.intraTotalCarbsG}g)
                           </span>
-                          <span className="rounded bg-emerald-500/12 px-1.5 py-0.5 font-mono font-semibold text-emerald-700 dark:text-emerald-300">
-                            Récup (+30m) : {s.postCarbsG}g G + {s.postProteinG}g P
+                          <span className="rounded-md bg-emerald-500/12 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                            Récup : {s.postCarbsG}g G + {s.postProteinG}g P
                           </span>
                         </div>
+                        <CollapsibleDetail title="Protocole détaillé" summary={s.equivalentsLabel}>
+                          <p className="leading-relaxed">{s.protocolSummary}</p>
+                        </CollapsibleDetail>
                       </div>
                     ))}
                   </div>
