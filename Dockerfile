@@ -28,6 +28,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV HOSTNAME=0.0.0.0
 ENV PORT=3000
 
+# gosu permet à l'entrypoint de corriger les droits du volume monté (/app/data sur Synology)
+# puis de basculer immédiatement vers l'utilisateur non-root `node`.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends gosu \
+  && rm -rf /var/lib/apt/lists/*
+
 # Copie du serveur Next.js standalone + assets statiques + public + script d'init SQLite
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
@@ -40,8 +46,6 @@ RUN sed -i 's/\r$//' /app/docker-entrypoint.sh \
   && chmod +x /app/docker-entrypoint.sh \
   && mkdir -p /app/data \
   && chown -R node:node /app
-
-USER node
 
 EXPOSE 3000
 
