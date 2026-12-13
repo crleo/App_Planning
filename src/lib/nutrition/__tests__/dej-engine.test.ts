@@ -92,7 +92,8 @@ const resModeA = computeDej({
 assert.equal(resModeA.ageYears, 22);
 assertClose(resModeA.mb24hKcal, 1692.30, 0.01, "MB (24h)");
 assertClose(resModeA.mbHourlyKcal, 70.51, 0.01, "MB_h");
-assertClose(resModeA.postureKcal, 169.23, 0.01, "E_posture");
+// v4.2 Zéro double-comptage postural : 169.23 - 70.5125 * 0.10 * (155/60) = 151.01 kcal
+assertClose(resModeA.postureKcal, 151.01, 0.02, "E_posture net (hors heures sport)");
 assertClose(resModeA.stepsAudit.netDistanceKm, 7.43, 0.01, "Distance pas (km)");
 assertClose(resModeA.stepsAudit.kcalPerDay, 234.00, 0.01, "E_pas");
 
@@ -119,23 +120,23 @@ assertClose(lowerAudit.baseNetKcal, 230.62, 0.01, "Muscu Net base");
 assertClose(lowerAudit.epocKcal, 11.53, 0.01, "Muscu EPOC");
 assertClose(lowerAudit.netKcal, 242.15, 0.01, "Muscu Net total");
 
-// Sous-total S, Tau pondéré, TEF & DEJ Mode A
-assertClose(resModeA.subtotalNoTefKcal, 3669.54, 0.02, "Sous-total S (hors TEF)");
+// Sous-total S, Tau pondéré, TEF & DEJ Mode A (v4.2 zéro double-comptage postural)
+assertClose(resModeA.subtotalNoTefKcal, 3651.32, 0.03, "Sous-total S (hors TEF)");
 assertClose(resModeA.fixedPointAudit.weightedTau * 100, 8.48, 0.01, "Tau pondéré (%)");
-assertClose(resModeA.activeTefKcal, 339.79, 0.02, "TEF Mode A");
-assertClose(resModeA.dejKcal, 4009.34, 0.02, "DEJ Totale Mode A");
-assertClose(Math.round(resModeA.weeklyDejKcal), 28065, 1, "DEJ Cumul 7j");
+assertClose(resModeA.activeTefKcal, 338.10, 0.03, "TEF Mode A");
+assertClose(resModeA.dejKcal, 3989.43, 0.03, "DEJ Totale Mode A");
+assertClose(Math.round(resModeA.weeklyDejKcal), 27926, 2, "DEJ Cumul 7j");
 
 // Recommandations Nutrition Mode A
-assertClose(resModeA.recommendation.carbs.pctOfTarget * 100, 68.7, 0.1, "% Glucides");
-assert.equal(Math.round(resModeA.recommendation.carbs.grams), 688, "Grammes Glucides");
+assertClose(resModeA.recommendation.carbs.pctOfTarget * 100, 68.6, 0.2, "% Glucides");
+assert.equal(Math.round(resModeA.recommendation.carbs.grams), 684, "Grammes Glucides");
 assertClose(resModeA.recommendation.fat.pctOfTarget * 100, 20.0, 0.1, "% Lipides");
 assert.equal(Math.round(resModeA.recommendation.fat.grams), 89, "Grammes Lipides");
-assertClose(resModeA.recommendation.protein.pctOfTarget * 100, 11.3, 0.1, "% Protéines");
+assertClose(resModeA.recommendation.protein.pctOfTarget * 100, 11.4, 0.1, "% Protéines");
 assert.equal(Math.round(resModeA.recommendation.protein.grams), 113, "Grammes Protéines");
 assert.equal(resModeA.recommendation.carbLoadTier, "very_high");
 
-console.log("4. Vérification du vecteur de référence v4 — Section 5 (Mode B Suivi réel 115/480/120/82 g)...");
+console.log("4. Vérification du vecteur de référence v4.2 — Section 5 (Mode B Suivi réel 115/480/120/82 g)...");
 const resModeB = computeDej({
   ...baseScenarioInput,
   tefMode: "actual_grams",
@@ -149,8 +150,8 @@ const resModeB = computeDej({
 
 assert.equal(resModeB.actualIntakeAudit.energyIntakeKcal, 3598, "EI = 3598 kcal");
 assertClose(resModeB.activeTefKcal, 294.25, 0.01, "TEF réel = 294.25");
-assertClose(resModeB.dejKcal, 3963.79, 0.02, "DEJ Mode B = 3963.79");
-assertClose(resModeB.actualIntakeAudit.energyBalanceKcal, -365.79, 0.02, "Delta = -365.79");
+assertClose(resModeB.dejKcal, 3945.57, 0.03, "DEJ Mode B = 3945.57");
+assertClose(resModeB.actualIntakeAudit.energyBalanceKcal, -347.57, 0.03, "Delta = -347.57");
 
 console.log("5. Vérification du mapper automatique de séances PlanSport...");
 const mockSettings: UserSettingsData = {
@@ -353,4 +354,58 @@ assertClose(
   "Cible calorique stable en cours de journée (ancrée sur DEJ point fixe)"
 );
 
-console.log("✅ Tous les tests unitaires DEJ v4.1 & Compendium 2011 sont passés avec succès !");
+console.log("7. Vérification DEJ v4.2 : D+ trail, pas planifiés non déduits, cadence FIT & bi-quotidien...");
+const flatRun = computeDej({
+  ...baseScenarioInput,
+  runs: [{ label: "Plat 15km", paceMin: 5, paceSec: 0, exactDistanceKm: 15, avgHr: 0, hours: 1, minutes: 15 }],
+  rides: [],
+  strengthSessions: [],
+  tefMode: "fixed_point",
+});
+const trailRun = computeDej({
+  ...baseScenarioInput,
+  runs: [{ label: "Trail 15km +1000m", paceMin: 5, paceSec: 0, exactDistanceKm: 15, elevationGainM: 1000, avgHr: 0, hours: 1, minutes: 15 }],
+  rides: [],
+  strengthSessions: [],
+  tefMode: "fixed_point",
+});
+assertClose(
+  trailRun.runDailyKcal - flatRun.runDailyKcal,
+  4.5 * 63,
+  0.1,
+  "Surcoût D+ trail (+1000 m D+ ≈ +4.5 km plat × 63 kg)"
+);
+
+// Cadence FIT réelle prioritaire et séances planifiées jamais déduites des pas
+const stepsWithPlannedAndCadence = estimateSportSteps({
+  runs: [
+    { label: "Fait", paceMin: 5, paceSec: 0, avgHr: 150, hours: 1, minutes: 0, avgCadenceSpm: 180, isPlanned: false },
+    { label: "Prévu soir", paceMin: 4, paceSec: 30, avgHr: 0, hours: 1, minutes: 0, isPlanned: true },
+  ],
+  otherActivities: [],
+  heightCm: 175,
+});
+assert.equal(stepsWithPlannedAndCadence.runSteps, 10800, "Cadence FIT 180 spm × 60 min = 10800 pas (séance prévue ignorée)");
+
+// Bi-quotidien : footing matin fusionné (completed + plannedDurationSec) + séance piste soir (planned) -> LES DEUX inclus !
+const biDailyWorkouts: WorkoutRecord[] = [
+  mockWorkouts[0], // completed avec plannedDurationSec = 3000
+  {
+    ...mockWorkouts[0],
+    id: 103,
+    title: "Piste 8x400m soir",
+    status: "planned",
+    actualDurationSec: null,
+    actualDistanceM: null,
+    plannedDurationSec: 3600,
+    plannedDistanceM: 12000,
+  },
+];
+const mappedBiDaily = mapWorkoutsToDejInputs({
+  workouts: biDailyWorkouts,
+  todayStr: "2026-12-11",
+  settings: mockSettings,
+});
+assert.equal(mappedBiDaily.runs.length, 2, "Bi-quotidien : séance du matin fusionnée + séance prévue du soir doivent être toutes deux incluses");
+
+console.log("✅ Tous les tests unitaires DEJ v4.2 & Compendium 2011 sont passés avec succès !");

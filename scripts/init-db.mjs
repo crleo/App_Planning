@@ -79,6 +79,7 @@ db.exec(`
     feeling_notes TEXT,
     structure_json TEXT,
     strength_json TEXT,
+    analytics_json TEXT,
     source_plan_id INTEGER,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
   );
@@ -257,6 +258,9 @@ const workoutColumns = db.prepare("PRAGMA table_info(workouts)").all();
 const hasSourcePlanId = workoutColumns.some((col) => col.name === "source_plan_id");
 if (!hasSourcePlanId) {
   db.exec("ALTER TABLE workouts ADD COLUMN source_plan_id INTEGER;");
+}
+if (!workoutColumns.some((col) => col.name === "analytics_json")) {
+  db.exec("ALTER TABLE workouts ADD COLUMN analytics_json TEXT;");
 }
 
 const racePlanColumns = db.prepare("PRAGMA table_info(race_plans)").all();

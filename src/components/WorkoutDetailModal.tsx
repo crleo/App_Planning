@@ -627,7 +627,11 @@ export function WorkoutDetailModal({
         {/* Graphique Recharts des séries temporelles */}
         {streams.length > 0 && (
           <div className="mt-5">
-            <WorkoutStreamChart streams={streams} />
+            <WorkoutStreamChart
+              streams={streams}
+              sport={workout.sport}
+              settings={settings}
+            />
           </div>
         )}
 

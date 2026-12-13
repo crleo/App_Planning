@@ -63,6 +63,31 @@ export interface UserSettingsData {
   zonesJson?: import("./zones").AthleteZonesConfig | null;
 }
 
+export interface WorkoutSessionPrs {
+  runBest5kSec?: number | null;
+  runBest10kSec?: number | null;
+  runBest20mSpeedMps?: number | null;
+  bikeBest20mWatts?: number | null;
+  maxHrClean?: number | null;
+  avgCadence?: number | null;
+}
+
+export interface WorkoutPrecomputedAnalytics {
+  version: number;
+  zoneSec: [number, number, number];
+  usedStream: boolean;
+  trimp: number;
+  decoupling?: {
+    efFirstHalf: number;
+    efSecondHalf: number;
+    decouplingPercent: number;
+    metricBasis: "Puissance/FC" | "Vitesse/FC";
+  } | null;
+  sessionPrs: WorkoutSessionPrs;
+  thresholdsSig: string;
+  computedAt: string;
+}
+
 export interface WorkoutRecord {
   id: number;
   title: string;
@@ -89,6 +114,7 @@ export interface WorkoutRecord {
   feelingNotes: string | null;
   structureJson: WorkoutStep[] | null;
   strengthJson: StrengthBlockItem[] | null;
+  analyticsJson?: WorkoutPrecomputedAnalytics | null;
   sourcePlanId?: number | null;
   createdAt: string;
 }

@@ -203,6 +203,25 @@ export function DashboardClient({
     });
   };
 
+  const handleOpenWorkoutById = async (workoutId: number) => {
+    const localMatch =
+      safeWorkouts.find((w) => w.id === workoutId) ??
+      nutritionWorkouts.find((w) => w.id === workoutId);
+    if (localMatch) {
+      setSelectedWorkout(localMatch);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/workouts/${workoutId}`);
+      const data = (await res.json()) as { ok?: boolean; workout?: WorkoutRecord };
+      if (res.ok && data.ok && data.workout) {
+        setSelectedWorkout(data.workout);
+      }
+    } catch {
+      // ignorer erreur réseau ponctuelle
+    }
+  };
+
   const navProps = {
     activeTab,
     onTabChange: handleTabChange,
@@ -373,6 +392,7 @@ export function DashboardClient({
                 wellnessHistory={wellnessHistory}
                 recordsSummary={recordsSummary}
                 onOpenCoach={() => handleTabChange("coach")}
+                onSelectWorkoutId={(id) => void handleOpenWorkoutById(id)}
               />
             )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   ResponsiveContainer,
@@ -15,6 +15,7 @@ import {
   CartesianGrid,
   Legend,
   ReferenceLine,
+  ReferenceArea,
 } from "recharts";
 import {
   Activity,
@@ -27,12 +28,15 @@ import {
   Trophy,
   HeartPulse,
   Sparkles,
+  Dumbbell,
+  Mountain,
+  ExternalLink,
 } from "lucide-react";
 import type { AnalyticsSummary, TidProfileType } from "@/lib/analytics";
 import type { DailyWellnessData, UserSettingsData } from "@/lib/types";
 import type { PersonalRecordsSummary, ThresholdSuggestion } from "@/lib/records";
 import { updateUserSettingsAction } from "@/actions/workout-actions";
-import { getRpeMeta, ZONE_STYLES } from "@/lib/zones";
+import { buildDefaultAthleteZones, getRpeMeta, ZONE_STYLES } from "@/lib/zones";
 import { useIsDarkTheme } from "./ThemeToggle";
 
 interface DataAnalysisViewProps {
@@ -41,6 +45,7 @@ interface DataAnalysisViewProps {
   wellnessHistory?: DailyWellnessData[];
   recordsSummary?: PersonalRecordsSummary;
   onOpenCoach?: () => void;
+  onSelectWorkoutId?: (workoutId: number) => void;
 }
 
 const TID_BADGE_STYLES: Record<TidProfileType, string> = {
@@ -69,11 +74,15 @@ export function DataAnalysisView({
   wellnessHistory = [],
   recordsSummary,
   onOpenCoach,
+  onSelectWorkoutId,
 }: DataAnalysisViewProps) {
   const router = useRouter();
   const isDark = useIsDarkTheme();
   const [mounted, setMounted] = useState(false);
   const [showReferenceSection, setShowReferenceSection] = useState(false);
+  const [pmcRange, setPmcRange] = useState<42 | 90 | 180 | 365>(42);
+  const [showPmcProjection, setShowPmcProjection] = useState(true);
+  const [sportFilter, setSportFilter] = useState<"all" | "run" | "bike" | "swim">("all");
   const [zoneWindow, setZoneWindow] = useState<"7d" | "28d" | "90d">("28d");
   const [zoneMetric, setZoneMetric] = useState<"load" | "time">("load");
   const [weekly4wMode, setWeekly4wMode] = useState<"pct" | "min" | "tss">("pct");
@@ -83,15 +92,29 @@ export function DataAnalysisView({
     if (!settings) return;
     setApplyingSuggestionId(s.id);
     try {
-      await updateUserSettingsAction({
-        ftpWatts: s.id === "ftp" ? s.suggestedNumeric : settings.ftpWatts,
+      const nextFtp = s.id === "ftp" ? s.suggestedNumeric : settings.ftpWatts;
+      const nextMaxHr = s.id === "max_hr" ? s.suggestedNumeric : settings.maxHrBpm;
+      const nextThresholdPace =
+        s.id === "threshold_pace" ? s.suggestedNumeric : settings.thresholdPaceSecPerKm;
+
+      // Recalculer automatiquement les 3 zones sur les nouveaux seuils pour éviter des zones figées
+      const nextZones = buildDefaultAthleteZones({
+        ftpWatts: nextFtp,
         lthrBpm: settings.lthrBpm,
-        maxHrBpm: s.id === "max_hr" ? s.suggestedNumeric : settings.maxHrBpm,
+        maxHrBpm: nextMaxHr,
         restingHrBpm: settings.restingHrBpm,
-        thresholdPaceSecPerKm:
-          s.id === "threshold_pace" ? s.suggestedNumeric : settings.thresholdPaceSecPerKm,
+        thresholdPaceSecPerKm: nextThresholdPace,
+      });
+
+      await updateUserSettingsAction({
+        ftpWatts: nextFtp,
+        lthrBpm: settings.lthrBpm,
+        maxHrBpm: nextMaxHr,
+        restingHrBpm: settings.restingHrBpm,
+        thresholdPaceSecPerKm: nextThresholdPace,
         swimCssSecPer100m: settings.swimCssSecPer100m,
         weightKg: settings.weightKg,
+        zonesJson: nextZones,
         notes: `Réévaluation auto : ${s.label} (${s.currentLabel} → ${s.suggestedLabel})`,
       });
       router.refresh();
@@ -100,13 +123,17 @@ export function DataAnalysisView({
     }
   };
 
-  const recentWellnessAsc = [...wellnessHistory]
-    .slice(0, 21)
-    .reverse()
-    .map((w) => ({
-      ...w,
-      shortDate: `${w.date.slice(8, 10)}/${w.date.slice(5, 7)}`,
-    }));
+  const recentWellnessAsc = useMemo(
+    () =>
+      [...wellnessHistory]
+        .slice(0, 21)
+        .reverse()
+        .map((w) => ({
+          ...w,
+          shortDate: `${w.date.slice(8, 10)}/${w.date.slice(5, 7)}`,
+        })),
+    [wellnessHistory]
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -114,14 +141,52 @@ export function DataAnalysisView({
 
   const {
     latestPmc,
+    vector3d,
     monotony,
     decouplingHistory,
     interferenceAlerts,
     zoneDistributions,
+    zoneDistributionsBySport,
     weeklyZoneHistory4w,
     rpeSummary,
   } = analytics;
-  const activeZones = zoneDistributions[zoneWindow];
+
+  const pmcChartData = useMemo(() => {
+    const full = analytics.pmcHistoryFull ?? analytics.pmcSeries;
+    const hist = full.filter((p) => !p.isProjected);
+    const proj = full.filter((p) => p.isProjected);
+    const slicedHist = hist.slice(-pmcRange);
+    return showPmcProjection ? [...slicedHist, ...proj] : slicedHist;
+  }, [analytics.pmcHistoryFull, analytics.pmcSeries, pmcRange, showPmcProjection]);
+
+  const activeZones =
+    sportFilter !== "all" && zoneDistributionsBySport?.[sportFilter]
+      ? zoneDistributionsBySport[sportFilter]![zoneWindow]
+      : zoneDistributions[zoneWindow];
+
+  const filteredDecoupling = useMemo(
+    () =>
+      sportFilter === "all"
+        ? decouplingHistory
+        : decouplingHistory.filter((d) => d.sport === sportFilter),
+    [decouplingHistory, sportFilter]
+  );
+
+  const filteredRpeEntries = useMemo(
+    () =>
+      sportFilter === "all"
+        ? rpeSummary.recentEntries
+        : rpeSummary.recentEntries.filter((e) => e.sport === sportFilter),
+    [rpeSummary.recentEntries, sportFilter]
+  );
+
+  const filteredRecords = useMemo(() => {
+    if (!recordsSummary) return [];
+    if (sportFilter === "all") return recordsSummary.records;
+    return recordsSummary.records.filter(
+      (r) => r.category === sportFilter || r.category === "general"
+    );
+  }, [recordsSummary, sportFilter]);
 
   return (
     <div className="space-y-5">
@@ -206,31 +271,81 @@ export function DataAnalysisView({
         </div>
       </section>
 
-      {/* 3. Graphique d'évolution (42 jours) */}
+      {/* 3. Graphique d'évolution PMC (42j / 90j / 6m / 1an + projection +14j, double axe Y) */}
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mb-3">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Évolution de la forme et de la fatigue (42 jours)
-          </h3>
-          <p className="text-[10px] text-slate-400">
-            Modèle impulsion-réponse (Banister) : CTL (τ=42j), ATL (τ=7j), TSB et charge quotidienne
-          </p>
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-2.5">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Évolution de la forme et de la fatigue ({pmcRange === 365 ? "1 an" : pmcRange === 180 ? "6 mois" : `${pmcRange} jours`}
+              {showPmcProjection ? " + 14j prévus" : ""})
+            </h3>
+            <p className="text-[10px] text-slate-400">
+              Modèle Banister (EWMA exacte) : CTL/ATL/TSB à gauche, charge quotidienne TSS à droite
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-950/70">
+              {(
+                [
+                  { v: 42, l: "42j" },
+                  { v: 90, l: "90j" },
+                  { v: 180, l: "6m" },
+                  { v: 365, l: "1an" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.v}
+                  type="button"
+                  onClick={() => setPmcRange(opt.v)}
+                  className={`rounded-lg px-2 py-1 font-medium transition ${
+                    pmcRange === opt.v
+                      ? "bg-sky-500 text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  }`}
+                >
+                  {opt.l}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowPmcProjection((v) => !v)}
+              className={`rounded-xl border px-2.5 py-1 text-[11px] font-medium transition ${
+                showPmcProjection
+                  ? "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:text-sky-300"
+                  : "border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-400"
+              }`}
+            >
+              +14j prévus
+            </button>
+          </div>
         </div>
 
         <div className="h-64 w-full min-w-0">
           {mounted && (
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart
-                data={analytics.pmcSeries}
-                margin={{ top: 8, right: 8, left: -18, bottom: 0 }}
+                data={pmcChartData}
+                margin={{ top: 8, right: 6, left: -14, bottom: 0 }}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
                 <XAxis
                   dataKey="shortDate"
                   tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
-                  minTickGap={22}
+                  minTickGap={pmcRange > 90 ? 32 : 20}
                 />
-                <YAxis tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }} />
+                <YAxis
+                  yAxisId="left"
+                  tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                />
+                <YAxis
+                  yAxisId="right"
+                  orientation="right"
+                  tick={{ fill: isDark ? "#7c95ad" : "#64748b", fontSize: 10 }}
+                  width={34}
+                />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: isDark ? "#0f1115" : "#ffffff",
@@ -241,14 +356,55 @@ export function DataAnalysisView({
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: "11px" }} />
-                <ReferenceLine y={0} stroke={isDark ? "#526c85" : "#94a3b8"} strokeDasharray="3 3" />
+                {/* Bande de fraîcheur optimale course (TSB +5 à +25) */}
+                <ReferenceArea
+                  yAxisId="left"
+                  y1={5}
+                  y2={25}
+                  fill={isDark ? "#10b981" : "#10b981"}
+                  fillOpacity={0.07}
+                />
+                <ReferenceLine
+                  yAxisId="left"
+                  y={0}
+                  stroke={isDark ? "#526c85" : "#94a3b8"}
+                  strokeDasharray="3 3"
+                />
+                {showPmcProjection && (
+                  <ReferenceLine
+                    x={latestPmc.shortDate}
+                    yAxisId="left"
+                    stroke={isDark ? "#38bdf8" : "#0284c7"}
+                    strokeDasharray="4 4"
+                    label={{
+                      value: "Auj.",
+                      position: "top",
+                      fill: isDark ? "#38bdf8" : "#0284c7",
+                      fontSize: 10,
+                    }}
+                  />
+                )}
                 <Bar
+                  yAxisId="right"
                   dataKey="tss"
-                  name="Charge jour"
+                  name="TSS réalisé"
                   fill={isDark ? "#263c52" : "#c5d6e6"}
                   radius={[2, 2, 0, 0]}
+                  barSize={pmcRange > 90 ? 4 : 8}
                 />
+                {showPmcProjection && (
+                  <Bar
+                    yAxisId="right"
+                    dataKey="plannedTss"
+                    name="TSS prévu"
+                    fill={isDark ? "#0ea5e9" : "#38bdf8"}
+                    fillOpacity={0.45}
+                    radius={[2, 2, 0, 0]}
+                    barSize={pmcRange > 90 ? 4 : 8}
+                  />
+                )}
                 <Line
+                  yAxisId="left"
                   type="monotone"
                   dataKey="ctl"
                   name="Condition (CTL)"
@@ -257,6 +413,7 @@ export function DataAnalysisView({
                   dot={false}
                 />
                 <Line
+                  yAxisId="left"
                   type="monotone"
                   dataKey="atl"
                   name="Fatigue (ATL)"
@@ -265,6 +422,7 @@ export function DataAnalysisView({
                   dot={false}
                 />
                 <Line
+                  yAxisId="left"
                   type="monotone"
                   dataKey="tsb"
                   name="Fraîcheur (TSB)"
@@ -275,6 +433,97 @@ export function DataAnalysisView({
               </ComposedChart>
             </ResponsiveContainer>
           )}
+        </div>
+      </section>
+
+      {/* 3a. Charge vectorielle 3D (7 jours vs moyenne hebdomadaire 28 jours) + Filtre discipline */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Charge 3D (7 derniers jours vs moy. hebdo 28 j)
+            </h3>
+            <p className="text-[10px] text-slate-400">
+              Métabolique (TRIMP / TSS) • Mécanique (km CAP, D+, tonnage) • Neuromusculaire (Z3 &gt; LT2)
+            </p>
+          </div>
+          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-0.5 text-[11px] dark:border-slate-700 dark:bg-slate-950/70">
+            {(
+              [
+                { id: "all", label: "Tous sports" },
+                { id: "run", label: "Course" },
+                { id: "bike", label: "Vélo" },
+                { id: "swim", label: "Natation" },
+              ] as const
+            ).map((sp) => (
+              <button
+                key={sp.id}
+                type="button"
+                onClick={() => setSportFilter(sp.id)}
+                className={`rounded-lg px-2.5 py-1 font-medium transition ${
+                  sportFilter === sp.id
+                    ? "bg-sky-500 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                }`}
+              >
+                {sp.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+            <span className="text-[10px] font-semibold uppercase text-slate-500">TRIMP (7j)</span>
+            <p className="mt-0.5 font-mono text-lg font-bold text-rose-600 dark:text-rose-400">
+              {vector3d.weeklyTrimp}
+            </p>
+            <span className="text-[10px] text-slate-400">
+              Moy. 28j : {vector3d.avg28dWeeklyTrimp} • TSS {vector3d.weeklyTss}
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+            <span className="text-[10px] font-semibold uppercase text-slate-500">Volume CAP (7j)</span>
+            <p className="mt-0.5 font-mono text-lg font-bold text-sky-600 dark:text-sky-400">
+              {vector3d.weeklyRunKm} km
+            </p>
+            <span className="text-[10px] text-slate-400">
+              Moy. 28j : {vector3d.avg28dWeeklyRunKm} km/sem
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+            <span className="flex items-center gap-1 text-[10px] font-semibold uppercase text-slate-500">
+              <Mountain className="h-3 w-3 text-emerald-500" /> Dénivelé D+ (7j)
+            </span>
+            <p className="mt-0.5 font-mono text-lg font-bold text-emerald-600 dark:text-emerald-400">
+              +{vector3d.weeklyElevationGainM} m
+            </p>
+            <span className="text-[10px] text-slate-400">Charge excentrique cumulée</span>
+          </div>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70">
+            <span className="text-[10px] font-semibold uppercase text-slate-500">Temps Z3 (&gt; LT2)</span>
+            <p className="mt-0.5 font-mono text-lg font-bold text-amber-600 dark:text-amber-400">
+              {vector3d.weeklyHighIntensityMin} min
+            </p>
+            <span className="text-[10px] text-slate-400">Haute intensité réelle (7j)</span>
+          </div>
+
+          <div className="col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:col-span-1 dark:border-slate-800 dark:bg-slate-950/70">
+            <span className="flex items-center gap-1 text-[10px] font-semibold uppercase text-slate-500">
+              <Dumbbell className="h-3 w-3 text-violet-500" /> Force (7j)
+            </span>
+            <p className="mt-0.5 font-mono text-lg font-bold text-violet-600 dark:text-violet-400">
+              {vector3d.weeklyStrengthTonnageKg > 0
+                ? `${(vector3d.weeklyStrengthTonnageKg / 1000).toFixed(1)} t`
+                : "0 kg"}
+            </p>
+            <span className="text-[10px] text-slate-400">
+              {vector3d.weeklyHeavyStrengthSets} série{vector3d.weeklyHeavyStrengthSets > 1 ? "s" : ""} lourde{vector3d.weeklyHeavyStrengthSets > 1 ? "s" : ""} (≤ 6 reps)
+            </span>
+          </div>
         </div>
       </section>
 
@@ -672,13 +921,24 @@ export function DataAnalysisView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
-                {rpeSummary.recentEntries.map((entry) => {
+                {filteredRpeEntries.slice(0, 10).map((entry) => {
                   const meta = getRpeMeta(entry.rpe);
                   return (
-                    <tr key={entry.workoutId}>
+                    <tr
+                      key={entry.workoutId}
+                      onClick={() => onSelectWorkoutId?.(entry.workoutId)}
+                      className={
+                        onSelectWorkoutId
+                          ? "cursor-pointer transition hover:bg-sky-50/70 dark:hover:bg-sky-950/30"
+                          : ""
+                      }
+                    >
                       <td className="py-2 pr-2">
-                        <div className="font-semibold text-slate-900 dark:text-white">
-                          {entry.title}
+                        <div className="flex items-center gap-1 font-semibold text-slate-900 dark:text-white">
+                          <span>{entry.title}</span>
+                          {onSelectWorkoutId && (
+                            <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
+                          )}
                         </div>
                         <div className="text-[10px] text-slate-400">
                           {entry.date} • {entry.durationMin} min
@@ -733,10 +993,10 @@ export function DataAnalysisView({
             </div>
           </div>
 
-          {decouplingHistory.length === 0 ? (
+          {filteredDecoupling.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500 dark:border-slate-700">
-              Aucune sortie d&apos;endurance (&ge; 30 min avec données FC + allure/puissance)
-              disponible.
+              Aucune sortie d&apos;endurance continue (&ge; 30 min hors fractionné avec données FC + allure/puissance)
+              disponible{sportFilter !== "all" ? " dans cette discipline" : ""}.
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -749,12 +1009,28 @@ export function DataAnalysisView({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
-                  {decouplingHistory.slice(0, 5).map((item) => (
-                    <tr key={item.workoutId}>
+                  {filteredDecoupling.slice(0, 8).map((item) => (
+                    <tr
+                      key={item.workoutId}
+                      onClick={() => onSelectWorkoutId?.(item.workoutId)}
+                      className={
+                        onSelectWorkoutId
+                          ? "cursor-pointer transition hover:bg-sky-50/70 dark:hover:bg-sky-950/30"
+                          : ""
+                      }
+                    >
                       <td className="py-2 pr-2 font-medium text-slate-900 dark:text-white">
-                        <div>{item.title}</div>
+                        <div className="flex items-center gap-1">
+                          <span>{item.title}</span>
+                          {onSelectWorkoutId && (
+                            <ExternalLink className="h-3 w-3 shrink-0 text-slate-400" />
+                          )}
+                        </div>
                         <div className="text-[10px] text-slate-400">
-                          {item.date} • {item.durationMin} min
+                          {item.date} • {item.durationMin} min •{" "}
+                          <span className="font-medium text-sky-600 dark:text-sky-400">
+                            {item.metricBasis}
+                          </span>
                         </div>
                       </td>
                       <td className="py-2 px-2 text-[11px] text-slate-600 dark:text-slate-300">
@@ -820,17 +1096,17 @@ export function DataAnalysisView({
         </section>
       </div>
 
-      {/* 4b. Records automatiques (90j) & Alertes réévaluation de seuils */}
-      {recordsSummary && (recordsSummary.records.length > 0 || recordsSummary.suggestions.length > 0) && (
+      {/* 4b. Records automatiques (saison) & Alertes réévaluation de seuils */}
+      {recordsSummary && (filteredRecords.length > 0 || recordsSummary.suggestions.length > 0) && (
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
           <div className="mb-3 flex items-center gap-2">
             <Trophy className="h-4 w-4 text-amber-500" />
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Records récents (90 jours) &amp; Progression des seuils
+                Records de la saison &amp; Progression des seuils
               </h3>
               <p className="text-[10px] text-slate-400">
-                Détection automatique depuis vos séances et streams importés
+                Détection automatique depuis vos séances pré-analysées (cliquez pour ouvrir la séance)
               </p>
             </div>
           </div>
@@ -868,21 +1144,26 @@ export function DataAnalysisView({
             </div>
           )}
 
-          {recordsSummary.records.length > 0 && (
+          {filteredRecords.length > 0 && (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              {recordsSummary.records.map((rec) => (
-                <div
+              {filteredRecords.map((rec) => (
+                <button
                   key={rec.id}
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/70"
+                  type="button"
+                  onClick={() => onSelectWorkoutId?.(rec.workoutId)}
+                  className="group rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-sky-500/50 hover:bg-sky-50/40 dark:border-slate-800 dark:bg-slate-950/70 dark:hover:border-sky-500/40 dark:hover:bg-sky-950/25"
                 >
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">{rec.label}</p>
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{rec.label}</p>
+                    <ExternalLink className="h-3 w-3 shrink-0 text-slate-400 transition group-hover:text-sky-500" />
+                  </div>
                   <p className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
                     {rec.valueLabel}
                   </p>
                   <p className="mt-0.5 truncate text-[10px] text-slate-400">
                     {rec.date} • {rec.workoutTitle}
                   </p>
-                </div>
+                </button>
               ))}
             </div>
           )}

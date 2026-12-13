@@ -1,4 +1,4 @@
-import { and, desc, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import {
@@ -9,14 +9,14 @@ import {
   thresholdHistory,
   trainingPlans,
   workouts,
-  workoutStreams,
   workoutTemplates,
 } from "@/db/schema";
 import { getNutritionSettings, getUserSettings } from "@/actions/workout-actions";
 import { addDaysISO, getMondayOfWeek, getWeekDates, toISODateLocal } from "@/lib/date-utils";
 import { buildAnalyticsSummary } from "@/lib/analytics";
 import { computePersonalRecordsAndSuggestions } from "@/lib/records";
-import type { StreamPoint, UpcomingRaceGoal } from "@/lib/types";
+import { ensureWorkoutsAnalyticsPrecomputed } from "@/lib/workout-analytics-backfill";
+import type { UpcomingRaceGoal, WorkoutRecord } from "@/lib/types";
 import type { AppTab } from "@/components/HeaderBar";
 import type { RacePlanNutritionSummary } from "@/components/NutritionView";
 import { DashboardClient } from "@/components/DashboardClient";
@@ -50,9 +50,9 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const mondayStr = getMondayOfWeek(params.week);
   const weekDates = getWeekDates(mondayStr);
   const sundayStr = weekDates[6];
-  const ninetyDaysAgoStr = addDaysISO(todayStr, -90);
+  const historyStartStr = addDaysISO(todayStr, -400);
   const fortyTwoDaysAgoStr = addDaysISO(todayStr, -42);
-  const sevenDaysAheadStr = addDaysISO(todayStr, 7);
+  const fourteenDaysAheadStr = addDaysISO(todayStr, 14);
 
   const initialTab: AppTab =
     params.tab && VALID_TABS.includes(params.tab as AppTab)
@@ -60,13 +60,13 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       : "calendar";
 
   const nutriFromStr = mondayStr < fortyTwoDaysAgoStr ? mondayStr : fortyTwoDaysAgoStr;
-  const nutriToStr = sundayStr > sevenDaysAheadStr ? sundayStr : sevenDaysAheadStr;
+  const nutriToStr = sundayStr > fourteenDaysAheadStr ? sundayStr : fourteenDaysAheadStr;
 
   const [
     settings,
     nutriSettings,
     weekWorkouts,
-    workouts90d,
+    rawWorkoutsHistory,
     allExercises,
     templates,
     wellnessHistory,
@@ -84,7 +84,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     db
       .select()
       .from(workouts)
-      .where(and(gte(workouts.date, ninetyDaysAgoStr), lte(workouts.date, sevenDaysAheadStr))),
+      .where(and(gte(workouts.date, historyStartStr), lte(workouts.date, fourteenDaysAheadStr))),
     db.select().from(exercises),
     db.select().from(workoutTemplates).orderBy(desc(workoutTemplates.id)),
     db
@@ -97,46 +97,29 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       .from(dailyNutrition)
       .where(and(gte(dailyNutrition.date, nutriFromStr), lte(dailyNutrition.date, nutriToStr)))
       .orderBy(desc(dailyNutrition.date)),
-    db.select().from(thresholdHistory).orderBy(desc(thresholdHistory.id)).limit(20),
+    db.select().from(thresholdHistory).orderBy(desc(thresholdHistory.id)).limit(50),
     db.select().from(trainingPlans),
     db.select().from(racePlans),
   ]);
 
-  // Charger uniquement les streams nécessaires aux calculs serveur (60 dernières séances endurance)
-  // Les streams détaillés d'une séance sont chargés à la demande via /api/workouts/[id]/streams
-  const recentEnduranceIds = [...workouts90d]
-    .filter(
-      (w) =>
-        w.status === "completed" &&
-        (w.sport === "run" || w.sport === "bike" || w.sport === "swim")
-    )
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 60)
-    .map((w) => w.id);
-
-  const allStreamsByWorkoutId: Record<number, StreamPoint[]> = {};
-
-  if (recentEnduranceIds.length > 0) {
-    const streamRows = await db
-      .select()
-      .from(workoutStreams)
-      .where(inArray(workoutStreams.workoutId, recentEnduranceIds));
-
-    for (const row of streamRows) {
-      allStreamsByWorkoutId[row.workoutId] = row.pointsJson;
-    }
-  }
+  // Pré-calcul / backfill paresseux : 0 stream chargé au SSR dès que les séances sont à jour !
+  const workoutsHistory = await ensureWorkoutsAnalyticsPrecomputed(
+    rawWorkoutsHistory,
+    settings,
+    thresholdRows
+  );
 
   const analytics = buildAnalyticsSummary({
     todayStr,
-    workouts90d,
-    streamsByWorkoutId: allStreamsByWorkoutId,
+    workouts90d: workoutsHistory,
+    streamsByWorkoutId: {},
     settings,
+    thresholdHistory: thresholdRows,
   });
 
   const recordsSummary = computePersonalRecordsAndSuggestions({
-    workouts: workouts90d,
-    streamsByWorkoutId: allStreamsByWorkoutId,
+    workouts: workoutsHistory,
+    streamsByWorkoutId: {},
     settings,
   });
 
@@ -183,9 +166,12 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   }
   upcomingGoals.sort((a, b) => a.daysLeft - b.daysLeft);
 
-  // Fusion sans doublon des séances 90j + semaine affichée pour le moteur nutrition
-  const nutritionWorkoutsMap = new Map<number, (typeof weekWorkouts)[number]>();
-  for (const w of workouts90d) nutritionWorkoutsMap.set(w.id, w);
+  // Fusion sans doublon des séances (fenêtre nutrition 90j + semaine affichée) pour le moteur nutrition
+  const ninetyDaysAgoStr = addDaysISO(todayStr, -90);
+  const nutritionWorkoutsMap = new Map<number, WorkoutRecord>();
+  for (const w of workoutsHistory) {
+    if (w.date >= ninetyDaysAgoStr) nutritionWorkoutsMap.set(w.id, w);
+  }
   for (const w of weekWorkouts) nutritionWorkoutsMap.set(w.id, w);
   const nutritionWorkouts = Array.from(nutritionWorkoutsMap.values());
 

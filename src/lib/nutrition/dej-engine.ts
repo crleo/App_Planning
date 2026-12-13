@@ -89,6 +89,10 @@ export interface RunSessionInput {
   paceSec: number;
   /** Optionnel : distance exacte GPS (km) lorsqu'issue d'un fichier .fit/.gpx */
   exactDistanceKm?: number | null;
+  /** Optionnel : dénivelé positif (m D+) pour le coût trail/vallonné */
+  elevationGainM?: number | null;
+  /** Optionnel : cadence moyenne réelle (pas/min) issue du fichier FIT */
+  avgCadenceSpm?: number | null;
   avgHr: number;
   hours: number;
   minutes: number;
@@ -423,7 +427,10 @@ export function computeDej(input: DejComputationInput): DejComputationResult {
       speedKmh = distanceKm / tH;
     }
 
-    const margariaNetKcal = constants.margariaCr * weightKg * distanceKm;
+    const elevationGainM = Math.max(0, Number(run.elevationGainM) || 0);
+    // Coût énergétique du dénivelé positif en course/trail : +100 m D+ ≈ +450 m équivalent plat (Minetti)
+    const effectiveDistanceKm = distanceKm + (elevationGainM * 4.5) / 1000;
+    const margariaNetKcal = constants.margariaCr * weightKg * effectiveDistanceKm;
 
     const hr = Math.max(0, Number(run.avgHr) || 0);
     let keytelRateKcalPerMin = 0;
@@ -607,10 +614,24 @@ export function computeDej(input: DejComputationInput): DejComputationResult {
   const otherMetDailyKcal =
     otherMetAudit.reduce((sum, a) => sum + a.netKcal, 0) / D;
 
+  // 3.6b Zéro double-comptage postural : retirer le surcoût postural (kPostural - 1) pendant les heures de sport
+  const totalSportHoursPerDay = Math.min(
+    24,
+    (runsAudit.reduce((s, r) => s + r.durationHours, 0) +
+      ridesAudit.reduce((s, r) => s + r.durationHours, 0) +
+      strengthAudit.reduce((s, r) => s + r.durationHours, 0) +
+      otherMetAudit.reduce((s, a) => s + a.durationHours, 0)) /
+      D
+  );
+  const netPostureKcal = Math.max(
+    0,
+    postureKcal - mbHourlyKcal * (kPostural - 1) * totalSportHoursPerDay
+  );
+
   // 3.7 Sous-total S, TEF exact & DEJ Totale
   const subtotalNoTefKcal =
     mb24hKcal +
-    postureKcal +
+    netPostureKcal +
     stepsKcalPerDay +
     runDailyKcal +
     bikeDailyKcal +
@@ -685,8 +706,8 @@ export function computeDej(input: DejComputationInput): DejComputationResult {
     {
       key: "posture",
       label: "Activité posturale",
-      kcalPerDay: postureKcal,
-      pctOfDej: postureKcal / safeDej,
+      kcalPerDay: netPostureKcal,
+      pctOfDej: netPostureKcal / safeDej,
     },
     {
       key: "steps",
@@ -791,7 +812,7 @@ export function computeDej(input: DejComputationInput): DejComputationResult {
     kPostural,
     mb24hKcal,
     mbHourlyKcal,
-    postureKcal,
+    postureKcal: netPostureKcal,
     stepsAudit: {
       inputSteps: rawSteps,
       dailySteps,

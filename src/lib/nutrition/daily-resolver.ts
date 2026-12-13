@@ -87,9 +87,17 @@ export function estimateSportSteps(params: {
 
   let runSteps = 0;
   for (const r of params.runs) {
+    // Ne jamais déduire les pas d'une séance planifiée non encore courue !
+    if (r.isPlanned) continue;
     const tH = Math.max(0, (Number(r.hours) || 0) + (Number(r.minutes) || 0) / 60);
     const tMin = tH * 60;
     if (tMin <= 0) continue;
+
+    // Priorité à la cadence réelle issue du fichier FIT si disponible
+    if (r.avgCadenceSpm && r.avgCadenceSpm >= 130 && r.avgCadenceSpm <= 220) {
+      runSteps += Math.round(tMin * r.avgCadenceSpm);
+      continue;
+    }
 
     const paceMinPerKm =
       Math.max(0, Number(r.paceMin) || 0) + Math.max(0, Number(r.paceSec) || 0) / 60;
@@ -111,6 +119,7 @@ export function estimateSportSteps(params: {
 
   let walkMetSteps = 0;
   for (const act of params.otherActivities) {
+    if (act.isPlanned) continue;
     const isWalkOrHike =
       /marche|randonn[ée]e/i.test(act.category) ||
       /course [àa] pied/i.test(act.category);
@@ -274,9 +283,11 @@ export function resolveDayNutrition(params: {
     heightCm: nutritionSettings.heightCm,
   });
 
-  const deductedSportSteps = deductSportSteps
-    ? Math.min(rawSteps, sportStepsInfo.totalSportSteps)
-    : 0;
+  // Ne déduire les pas sportifs que lorsque l'utilisateur a saisi ses pas réels (jamais sur defaultDailySteps)
+  const deductedSportSteps =
+    deductSportSteps && !isEstimatedSteps
+      ? Math.min(rawSteps, sportStepsInfo.totalSportSteps)
+      : 0;
   const netSteps = Math.max(0, rawSteps - deductedSportSteps);
 
   const dej = computeDej({

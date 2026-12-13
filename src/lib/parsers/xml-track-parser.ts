@@ -42,6 +42,24 @@ export function parseGpxOrTcx(xmlText: string): ParsedActivity {
   throw new Error("Format XML non reconnu (ni GPX ni TCX valide).");
 }
 
+function sanitizeXmlHr(v: number | null): number | null {
+  if (v === null || !Number.isFinite(v)) return null;
+  const r = Math.round(v);
+  return r >= 30 && r <= 230 ? r : null;
+}
+
+function sanitizeXmlPower(v: number | null): number | null {
+  if (v === null || !Number.isFinite(v)) return null;
+  const r = Math.round(v);
+  return r >= 0 && r <= 2500 ? r : null;
+}
+
+function sanitizeXmlSpeed(v: number | null, sport: SportType): number | null {
+  if (v === null || !Number.isFinite(v) || v < 0) return null;
+  const maxSpeed = sport === "bike" ? 35 : sport === "swim" ? 3.5 : 12;
+  return v <= maxSpeed ? v : null;
+}
+
 function computeSafeMax(values: number[]): number | null {
   if (values.length === 0) return null;
   let maxVal = -Infinity;
@@ -139,7 +157,7 @@ function parseGpxDocument(gpx: Record<string, unknown>): ParsedActivity {
 
       let speedMps: number | null = null;
       if (dtSec > 0 && stepDist > 0) {
-        speedMps = stepDist / dtSec;
+        speedMps = sanitizeXmlSpeed(stepDist / dtSec, sport);
       }
 
       const t =
@@ -149,12 +167,12 @@ function parseGpxDocument(gpx: Record<string, unknown>): ParsedActivity {
 
       streams.push({
         t,
-        hr: hr !== null && Number.isFinite(hr) ? Math.round(hr) : null,
-        power: power !== null && Number.isFinite(power) ? Math.round(power) : null,
+        hr: sanitizeXmlHr(hr),
+        power: sanitizeXmlPower(power),
         paceSecPerKm: speedMps && speedMps > 0.3 ? Math.round((1000 / speedMps) * 10) / 10 : null,
         speedMps,
         elevationM: ele !== null && Number.isFinite(ele) ? Math.round(ele * 10) / 10 : null,
-        cadence: cadence !== null && Number.isFinite(cadence) ? Math.round(cadence) : null,
+        cadence: cadence !== null && Number.isFinite(cadence) && cadence > 0 ? Math.round(cadence) : null,
       });
 
       if (Number.isFinite(lat) && Number.isFinite(lon)) {
@@ -196,6 +214,7 @@ function parseGpxDocument(gpx: Record<string, unknown>): ParsedActivity {
         ? Math.round((durationSec / (totalDistM / 1000)) * 10) / 10
         : null,
     streams: downsampleXmlStreams(streams, 1000),
+    rawStreams: streams,
   };
 }
 
@@ -255,8 +274,11 @@ function parseTcxDocument(tcd: Record<string, unknown>): ParsedActivity {
         const ele = tp.AltitudeMeters !== undefined ? Number(tp.AltitudeMeters) : null;
         const ext = (tp.Extensions ?? {}) as Record<string, unknown>;
         const tpx = (ext.TPX ?? ext) as Record<string, unknown>;
-        const speedMps = tpx.Speed !== undefined ? Number(tpx.Speed) : null;
-        const power = tpx.Watts !== undefined ? Number(tpx.Watts) : null;
+        const speedMps = sanitizeXmlSpeed(
+          tpx.Speed !== undefined ? Number(tpx.Speed) : null,
+          sport
+        );
+        const power = sanitizeXmlPower(tpx.Watts !== undefined ? Number(tpx.Watts) : null);
         const cadence = tp.Cadence !== undefined ? Number(tp.Cadence) : null;
 
         if (ele !== null && Number.isFinite(ele)) {
@@ -268,12 +290,12 @@ function parseTcxDocument(tcd: Record<string, unknown>): ParsedActivity {
 
         streams.push({
           t,
-          hr: hr !== null && Number.isFinite(hr) ? Math.round(hr) : null,
-          power: power !== null && Number.isFinite(power) ? Math.round(power) : null,
+          hr: sanitizeXmlHr(hr),
+          power,
           paceSecPerKm: speedMps && speedMps > 0.3 ? Math.round((1000 / speedMps) * 10) / 10 : null,
           speedMps,
           elevationM: ele !== null && Number.isFinite(ele) ? Math.round(ele * 10) / 10 : null,
-          cadence: cadence !== null && Number.isFinite(cadence) ? Math.round(cadence) : null,
+          cadence: cadence !== null && Number.isFinite(cadence) && cadence > 0 ? Math.round(cadence) : null,
         });
       }
     }
@@ -304,5 +326,6 @@ function parseTcxDocument(tcd: Record<string, unknown>): ParsedActivity {
         ? Math.round((durationSec / (totalDistM / 1000)) * 10) / 10
         : null,
     streams: downsampleXmlStreams(streams, 1000),
+    rawStreams: streams,
   };
 }

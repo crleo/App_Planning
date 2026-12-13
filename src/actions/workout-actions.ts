@@ -313,6 +313,7 @@ export async function updateWorkoutAction(input: {
         : existing.tss,
       structureJson: cleanStructure,
       strengthJson: cleanStrength,
+      analyticsJson: null,
     })
     .where(eq(workouts.id, input.id));
 
@@ -396,6 +397,7 @@ export async function updateWorkoutFeedbackAction(input: {
       tss: nextTss,
       avgHr: nextAvgHr,
       maxHr: nextMaxHr,
+      analyticsJson: null,
     })
     .where(eq(workouts.id, input.id));
 

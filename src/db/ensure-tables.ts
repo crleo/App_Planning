@@ -125,6 +125,13 @@ export function ensureExtendedTables(): void {
     CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation_id ON ai_messages (conversation_id);
   `);
 
+  const workoutCols = sqlite.prepare("PRAGMA table_info(workouts)").all() as Array<{
+    name: string;
+  }>;
+  if (workoutCols.length > 0 && !workoutCols.some((c) => c.name === "analytics_json")) {
+    sqlite.exec("ALTER TABLE workouts ADD COLUMN analytics_json TEXT;");
+  }
+
   const racePlanCols = sqlite.prepare("PRAGMA table_info(race_plans)").all() as Array<{
     name: string;
   }>;

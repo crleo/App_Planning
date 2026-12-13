@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { workouts, workoutStreams } from "@/db/schema";
+import { thresholdHistory, workouts, workoutStreams } from "@/db/schema";
 import { parseActivityBuffer } from "@/lib/parsers/activity-parser";
 import { computePhysiologicalMetrics } from "@/lib/metrics";
+import { computeWorkoutPrecomputedAnalytics } from "@/lib/analytics";
+import { resolveSettingsAtDate } from "@/lib/zones";
 import { getUserSettings } from "./workout-actions";
 
 export interface ImportSingleResult {
@@ -49,7 +51,13 @@ export async function ingestWorkoutBuffer(params: {
       };
     }
 
-    const settings = await getUserSettings();
+    const [settings, historyRows] = await Promise.all([
+      getUserSettings(),
+      db.select().from(thresholdHistory).orderBy(desc(thresholdHistory.id)).limit(50),
+    ]);
+    const settingsAtDate = resolveSettingsAtDate(parsed.date, settings, historyRows);
+    const fullStreams = parsed.rawStreams ?? parsed.streams;
+
     const physio = computePhysiologicalMetrics({
       sport: parsed.sport,
       durationSec: parsed.durationSec,
@@ -58,8 +66,8 @@ export async function ingestWorkoutBuffer(params: {
       avgHr: parsed.avgHr,
       avgPower: parsed.avgPower,
       avgPaceSecPerKm: parsed.avgPaceSecPerKm,
-      streams: parsed.streams,
-      settings,
+      streams: fullStreams,
+      settings: settingsAtDate,
     });
 
     // 2. Rapprochement automatique Planifié <-> Réalisé :
@@ -79,6 +87,27 @@ export async function ingestWorkoutBuffer(params: {
       const target = matchingPlanned[0];
       const finalTitle = isGenericParsedTitle(parsed.title) ? target.title : parsed.title;
 
+      const mergedSnapshot = {
+        ...target,
+        title: finalTitle,
+        status: "completed" as const,
+        actualDurationSec: parsed.durationSec > 0 ? parsed.durationSec : null,
+        actualDistanceM: parsed.distanceM ?? null,
+        elevationGainM: parsed.elevationGainM ?? null,
+        avgHr: parsed.avgHr ?? null,
+        maxHr: parsed.maxHr ?? null,
+        avgPower: parsed.avgPower ?? null,
+        normalizedPower: physio.normalizedPower ?? null,
+        avgPaceSecPerKm: parsed.avgPaceSecPerKm ?? null,
+        tss: physio.tss ?? null,
+        intensityFactor: physio.intensityFactor ?? null,
+      };
+      const analyticsJson = computeWorkoutPrecomputedAnalytics(
+        mergedSnapshot,
+        fullStreams,
+        settingsAtDate
+      );
+
       await db
         .update(workouts)
         .set({
@@ -96,6 +125,7 @@ export async function ingestWorkoutBuffer(params: {
           avgPaceSecPerKm: parsed.avgPaceSecPerKm ?? null,
           tss: physio.tss ?? null,
           intensityFactor: physio.intensityFactor ?? null,
+          analyticsJson,
         })
         .where(eq(workouts.id, target.id));
 
@@ -121,6 +151,41 @@ export async function ingestWorkoutBuffer(params: {
     }
 
     // 3. Sinon, insertion d'une nouvelle séance réalisée
+    const nowIso = new Date().toISOString();
+    const draftForAnalytics = {
+      id: 0,
+      title: parsed.title,
+      sport: parsed.sport,
+      date: parsed.date,
+      status: "completed" as const,
+      source: `${params.source}_${detectedFormat}`,
+      fileHash,
+      description: null,
+      plannedDurationSec: null,
+      plannedDistanceM: null,
+      plannedTss: null,
+      actualDurationSec: parsed.durationSec > 0 ? parsed.durationSec : null,
+      actualDistanceM: parsed.distanceM ?? null,
+      elevationGainM: parsed.elevationGainM ?? null,
+      avgHr: parsed.avgHr ?? null,
+      maxHr: parsed.maxHr ?? null,
+      avgPower: parsed.avgPower ?? null,
+      normalizedPower: physio.normalizedPower ?? null,
+      avgPaceSecPerKm: parsed.avgPaceSecPerKm ?? null,
+      tss: physio.tss ?? null,
+      intensityFactor: physio.intensityFactor ?? null,
+      rpe: null,
+      feelingNotes: null,
+      structureJson: null,
+      strengthJson: null,
+      createdAt: nowIso,
+    };
+    const analyticsJson = computeWorkoutPrecomputedAnalytics(
+      draftForAnalytics,
+      fullStreams,
+      settingsAtDate
+    );
+
     const inserted = await db
       .insert(workouts)
       .values({
@@ -148,7 +213,8 @@ export async function ingestWorkoutBuffer(params: {
         feelingNotes: null,
         structureJson: null,
         strengthJson: null,
-        createdAt: new Date().toISOString(),
+        analyticsJson,
+        createdAt: nowIso,
       })
       .returning({ id: workouts.id });
 

@@ -96,11 +96,19 @@ export function mapWorkoutsToDejInputs(params: {
   const otherActivities: OtherMetActivityInput[] = [];
   const summaries: SyncedWorkoutSummaryItem[] = [];
 
-  // Repérer les couples (date, sport) possédant déjà au moins une séance réalisée
-  const completedDateSports = new Set<string>();
+  // Gestion bi-quotidienne : ne marquer une séance planifiée comme remplacée (`superseded_by_completed`)
+  // que si une séance réalisée NON déjà fusionnée à une séance planifiée existe pour le même (date, sport).
+  const unmergedCompletedCount = new Map<string, number>();
   for (const w of workouts) {
     if (w.status === "completed") {
-      completedDateSports.add(`${w.date}:::${w.sport}`);
+      const wasMergedWithPlanned = Boolean(
+        (w.plannedDurationSec && w.plannedDurationSec > 0) ||
+          (w.plannedTss && w.plannedTss > 0)
+      );
+      if (!wasMergedWithPlanned) {
+        const key = `${w.date}:::${w.sport}`;
+        unmergedCompletedCount.set(key, (unmergedCompletedCount.get(key) ?? 0) + 1);
+      }
     }
   }
 
@@ -113,6 +121,8 @@ export function mapWorkoutsToDejInputs(params: {
 
     let included = true;
     let exclusionReason: SyncedWorkoutSummaryItem["exclusionReason"];
+    const dateSportKey = `${w.date}:::${w.sport}`;
+    const availableUnmerged = unmergedCompletedCount.get(dateSportKey) ?? 0;
 
     if (ov?.excluded === true) {
       included = false;
@@ -122,9 +132,10 @@ export function mapWorkoutsToDejInputs(params: {
     } else if (!isDone && w.date < todayStr) {
       included = false;
       exclusionReason = "past_uncompleted";
-    } else if (!isDone && completedDateSports.has(`${w.date}:::${w.sport}`)) {
+    } else if (!isDone && availableUnmerged > 0) {
       included = false;
       exclusionReason = "superseded_by_completed";
+      unmergedCompletedCount.set(dateSportKey, availableUnmerged - 1);
     } else if (durSec <= 0) {
       included = false;
     }
@@ -161,6 +172,8 @@ export function mapWorkoutsToDejInputs(params: {
       const paceMin = paceSecPerKm > 0 ? Math.floor(paceSecPerKm / 60) : 0;
       const paceSec = paceSecPerKm > 0 ? paceSecPerKm - paceMin * 60 : 0;
       const avgHr = isDone && w.avgHr && w.avgHr > 0 ? w.avgHr : 0;
+      const elevationGainM = w.elevationGainM && w.elevationGainM > 0 ? w.elevationGainM : 0;
+      const avgCadenceSpm = w.analyticsJson?.sessionPrs?.avgCadence ?? null;
 
       if (included) {
         runs.push({
@@ -169,6 +182,8 @@ export function mapWorkoutsToDejInputs(params: {
           paceMin,
           paceSec,
           exactDistanceKm,
+          elevationGainM,
+          avgCadenceSpm,
           avgHr,
           hours,
           minutes,
@@ -178,6 +193,7 @@ export function mapWorkoutsToDejInputs(params: {
       }
 
       const distLabel = exactDistanceKm ? `${exactDistanceKm.toFixed(1)} km` : "";
+      const elevLabel = elevationGainM >= 50 ? ` • +${Math.round(elevationGainM)} m D+` : "";
       const hrLabel = avgHr > 0 ? ` • ${avgHr} bpm` : "";
       summaries.push({
         workoutId: w.id,
@@ -189,7 +205,7 @@ export function mapWorkoutsToDejInputs(params: {
         exclusionReason,
         durationSec: durSec,
         moduleTarget: "run",
-        inferredDetails: `${distLabel}${hrLabel}${!isDone ? " (prévu)" : ""}`.trim(),
+        inferredDetails: `${distLabel}${elevLabel}${hrLabel}${!isDone ? " (prévu)" : ""}`.trim(),
         isEstimatedMetric,
       });
       continue;

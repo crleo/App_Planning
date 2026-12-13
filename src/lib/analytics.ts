@@ -1,24 +1,47 @@
-import type { SportType, StreamPoint, UserSettingsData, WorkoutRecord } from "./types";
+import type {
+  SportType,
+  StreamPoint,
+  ThresholdHistoryData,
+  UserSettingsData,
+  WorkoutPrecomputedAnalytics,
+  WorkoutRecord,
+  WorkoutStep,
+} from "./types";
 import { addDaysISO, getMondayOfWeek } from "./date-utils";
+import {
+  calculateNormalizedPower,
+  calculateRunNgpSpeedMps,
+  estimateStreamGrades,
+  getEffectiveWorkoutTss,
+} from "./metrics";
+import { extractWorkoutSessionPrs } from "./records";
 import {
   classifyHrToZoneIdx,
   classifyPaceToZoneIdx,
   classifyPowerToZoneIdx,
   classifyStreamPointToZoneIdx,
+  classifySwimPaceToZoneIdx,
+  computeThresholdsSignature,
+  inferStepZone,
   resolveAthleteZones,
+  resolveSettingsAtDate,
   ZONE_STYLES,
 } from "./zones";
+
+export const WORKOUT_ANALYTICS_VERSION = 2;
 
 export interface DailyPmcPoint {
   date: string;
   shortDate: string;
   tss: number;
+  plannedTss?: number;
   trimp: number;
   sRpe: number;
-  ctl: number; // Fitness (tau = 42j)
-  atl: number; // Fatigue (tau = 7j)
+  ctl: number; // Fitness (tau = 42j, EWMA exacte)
+  atl: number; // Fatigue (tau = 7j, EWMA exacte)
   tsb: number; // Forme = CTL_{t-1} - ATL_{t-1}
   acwr: number; // Ratio ATL / CTL
+  isProjected?: boolean;
 }
 
 export interface Vector3DLoad {
@@ -151,12 +174,17 @@ export interface RpePhysioSummary {
 
 export interface AnalyticsSummary {
   pmcSeries: DailyPmcPoint[];
+  /** Historique PMC étendu (jusqu'à 365 j + 14 j projetés via séances planifiées) */
+  pmcHistoryFull?: DailyPmcPoint[];
   latestPmc: DailyPmcPoint;
   vector3d: Vector3DLoad;
   decouplingHistory: DecouplingEntry[];
   monotony: MonotonyMetrics;
   interferenceAlerts: InterferenceAlert[];
   zoneDistributions: Record<"7d" | "28d" | "90d", ZoneDistributionWindow>;
+  zoneDistributionsBySport?: Partial<
+    Record<"run" | "bike" | "swim", Record<"7d" | "28d" | "90d", ZoneDistributionWindow>>
+  >;
   weeklyZoneHistory4w: WeeklyZoneHistoryItem[];
   rpeSummary: RpePhysioSummary;
   completedCount90d: number;
@@ -187,43 +215,122 @@ export function computeFosterSrpe(durationSec: number, rpe: number | null): numb
   return Math.round(rpe * (durationSec / 60));
 }
 
+function hasHighIntensityIntervalStructure(
+  steps: WorkoutStep[] | null | undefined,
+  sport: SportType,
+  settings?: UserSettingsData
+): boolean {
+  if (!steps || steps.length === 0) return false;
+  const zones = resolveAthleteZones(settings);
+  const check = (list: WorkoutStep[]): boolean => {
+    for (const s of list) {
+      if (s.type === "repeat" && s.steps && s.steps.length > 0) {
+        if ((s.repeatCount ?? 1) >= 2 && check(s.steps)) return true;
+      }
+      if (s.type === "active") {
+        const z = inferStepZone(s, sport, zones);
+        if (z === "Z3") return true;
+      }
+    }
+    return false;
+  };
+  return check(steps);
+}
+
 /**
- * Calcule le Découplage Aérobie (EF 1re moitié vs 2e moitié) à partir des streams
- * EF = (Puissance ou Vitesse m/min) / FC
+ * Calcule le Découplage Aérobie (EF 1re moitié vs 2e moitié) à partir des streams.
+ * - Exclut les séances fractionnées (structure HIIT ou variabilité CV > 0.32)
+ * - Ignore les 10 premières minutes d'échauffement si durée >= 40 min
+ * - Coupe strictement à la moitié temporelle (t_mid = (t_start + t_end) / 2)
+ * - Utilise NP (vélo) ou NGP (course) sur chaque moitié, pondérés par dt
  */
 export function computeAerobicDecoupling(
   workout: WorkoutRecord,
-  streams: StreamPoint[]
+  streams: StreamPoint[],
+  settings?: UserSettingsData
 ): DecouplingEntry | null {
   if (workout.sport !== "run" && workout.sport !== "bike") return null;
   const durationSec = workout.actualDurationSec ?? 0;
   if (durationSec < 1800 || streams.length < 40) return null; // Minimum 30 min
 
-  const midIndex = Math.floor(streams.length / 2);
-  const firstHalf = streams.slice(0, midIndex);
-  const secondHalf = streams.slice(midIndex);
+  // Exclure les séances de fractionné structuré haute intensité (découplage non interprétable)
+  if (hasHighIntensityIntervalStructure(workout.structureJson, workout.sport, settings)) {
+    return null;
+  }
+
+  const sorted = [...streams].filter((p) => Number.isFinite(p.t)).sort((a, b) => a.t - b.t);
+  if (sorted.length < 40) return null;
+
+  const t0 = sorted[0].t;
+  const tEnd = sorted[sorted.length - 1].t;
+  const span = tEnd - t0;
+  if (span < 1600) return null;
+
+  // Ignorer les 10 premières minutes d'échauffement si la séance dure >= 40 min
+  const analysisStartT = span >= 2400 ? t0 + 600 : t0;
+  const analysisPts = sorted.filter((p) => p.t >= analysisStartT);
+  if (analysisPts.length < 30) return null;
 
   const usePower =
     workout.sport === "bike" &&
-    streams.filter((p) => p.power !== null && p.power > 0 && p.hr !== null && p.hr > 60).length > 30;
+    analysisPts.filter((p) => p.power !== null && p.power > 0 && p.hr !== null && p.hr > 60).length > 30;
+
+  // Rejeter les séances très intermittentes (CV externe > 0.35 en course ou > 0.45 en vélo hors roues libres)
+  const extVals = analysisPts
+    .map((p) => (usePower ? p.power : p.speedMps))
+    .filter((v): v is number => v !== null && Number.isFinite(v) && v > (usePower ? 30 : 1.0));
+  if (extVals.length < 25) return null;
+  const extMean = extVals.reduce((a, b) => a + b, 0) / extVals.length;
+  if (extMean <= 0) return null;
+  const extVar = extVals.reduce((acc, v) => acc + Math.pow(v - extMean, 2), 0) / extVals.length;
+  const extCv = Math.sqrt(extVar) / extMean;
+  const maxAllowedCv = usePower ? 0.45 : 0.32;
+  if (extCv > maxAllowedCv) return null;
+
+  const tMid = (analysisPts[0].t + analysisPts[analysisPts.length - 1].t) / 2;
+  const firstHalf = analysisPts.filter((p) => p.t < tMid);
+  const secondHalf = analysisPts.filter((p) => p.t >= tMid);
+  if (firstHalf.length < 15 || secondHalf.length < 15) return null;
 
   const computeHalfEf = (pts: StreamPoint[]): number | null => {
-    const valid = pts.filter((p) => {
-      if (!p.hr || p.hr < 70) return false;
-      if (usePower) return p.power !== null && p.power > 0;
-      return p.speedMps !== null && p.speedMps > 0.8;
-    });
-    if (valid.length < 15) return null;
+    let hrSum = 0;
+    let hrDt = 0;
+    let extFallbackSum = 0;
+    let extFallbackDt = 0;
 
-    const avgExternal =
-      valid.reduce((acc, p) => {
-        if (usePower) return acc + (p.power ?? 0);
-        return acc + (p.speedMps ?? 0) * 60; // m/min
-      }, 0) / valid.length;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const rawDt = i + 1 < pts.length ? pts[i + 1].t - pts[i].t : 1;
+      const dt = rawDt > 0 && rawDt <= 15 ? rawDt : 1;
 
-    const avgHr = valid.reduce((acc, p) => acc + (p.hr ?? 0), 0) / valid.length;
+      if (p.hr !== null && p.hr >= 70 && p.hr <= 225) {
+        hrSum += p.hr * dt;
+        hrDt += dt;
+      }
+
+      if (usePower && p.power !== null && p.power >= 0) {
+        extFallbackSum += p.power * dt;
+        extFallbackDt += dt;
+      } else if (!usePower && p.speedMps !== null && p.speedMps > 0.8) {
+        extFallbackSum += p.speedMps * 60 * dt;
+        extFallbackDt += dt;
+      }
+    }
+
+    if (hrDt < 180 || extFallbackDt < 180) return null;
+    const avgHr = hrSum / hrDt;
     if (avgHr <= 0) return null;
-    return avgExternal / avgHr;
+
+    let externalMetric: number | null = null;
+    if (usePower) {
+      externalMetric = calculateNormalizedPower(pts) ?? extFallbackSum / extFallbackDt;
+    } else {
+      const ngpMps = calculateRunNgpSpeedMps(pts);
+      externalMetric = ngpMps && ngpMps > 0.8 ? ngpMps * 60 : extFallbackSum / extFallbackDt;
+    }
+
+    if (!externalMetric || externalMetric <= 0) return null;
+    return externalMetric / avgHr;
   };
 
   const ef1 = computeHalfEf(firstHalf);
@@ -283,23 +390,50 @@ const ZONE_META: Array<{
   },
 ];
 
-function classifyWorkoutZones(
+export function classifyWorkoutZones(
   workout: WorkoutRecord,
   streams: StreamPoint[] | undefined,
   settings: UserSettingsData
 ): { zoneSec: [number, number, number]; usedStream: boolean } {
+  const sig = computeThresholdsSignature(settings);
+  if (
+    workout.analyticsJson &&
+    workout.analyticsJson.version === WORKOUT_ANALYTICS_VERSION &&
+    workout.analyticsJson.thresholdsSig === sig &&
+    Array.isArray(workout.analyticsJson.zoneSec) &&
+    workout.analyticsJson.zoneSec.length === 3
+  ) {
+    return {
+      zoneSec: [
+        workout.analyticsJson.zoneSec[0],
+        workout.analyticsJson.zoneSec[1],
+        workout.analyticsJson.zoneSec[2],
+      ],
+      usedStream: workout.analyticsJson.usedStream,
+    };
+  }
+
   const zoneSec: [number, number, number] = [0, 0, 0];
   const athleteZones = resolveAthleteZones(settings);
 
   // 1. Calcul précis point par point sur les streams (modèle 3 zones <LT1 / LT1–LT2 / >LT2)
   if (streams && streams.length >= 10) {
+    const grades = workout.sport === "run" ? estimateStreamGrades(streams) : null;
+    const hasPowerMeter =
+      workout.sport === "bike" &&
+      streams.filter((p) => p.power !== null && p.power > 0).length >= 15;
+
     let validStreamSec = 0;
     for (let i = 0; i < streams.length; i++) {
       const p = streams[i];
       const nextT = i + 1 < streams.length ? streams[i + 1].t : p.t + 1;
       const dt = Math.min(30, Math.max(1, nextT - p.t));
 
-      const zIdx = classifyStreamPointToZoneIdx(p, workout.sport, athleteZones);
+      const zIdx = classifyStreamPointToZoneIdx(p, workout.sport, athleteZones, {
+        grade: grades ? grades[i] : 0,
+        swimCssSecPer100m: settings.swimCssSecPer100m,
+        hasPowerMeter,
+      });
 
       if (zIdx !== null) {
         zoneSec[zIdx] += dt;
@@ -327,6 +461,14 @@ function classifyWorkoutZones(
     primaryZone = classifyPowerToZoneIdx(pwr, athleteZones);
   } else if (workout.sport === "run" && workout.avgPaceSecPerKm && workout.avgPaceSecPerKm > 120) {
     primaryZone = classifyPaceToZoneIdx(workout.avgPaceSecPerKm, athleteZones);
+  } else if (
+    workout.sport === "swim" &&
+    workout.actualDistanceM &&
+    workout.actualDistanceM >= 100 &&
+    dur > 0
+  ) {
+    const secPer100m = dur / (workout.actualDistanceM / 100);
+    primaryZone = classifySwimPaceToZoneIdx(secPer100m, settings.swimCssSecPer100m);
   } else if (workout.avgHr && workout.avgHr > 60) {
     primaryZone = classifyHrToZoneIdx(workout.avgHr, workout.sport, athleteZones);
   } else if (workout.intensityFactor && workout.intensityFactor > 0) {
@@ -349,6 +491,52 @@ function classifyWorkoutZones(
   }
 
   return { zoneSec, usedStream: false };
+}
+
+/**
+ * Pré-calcule toutes les métriques dérivées d'une séance (zones 3 niveaux, TRIMP,
+ * découplage aérobie et PRs de séance) pour persistance dans `workouts.analytics_json`.
+ */
+export function computeWorkoutPrecomputedAnalytics(
+  workout: WorkoutRecord,
+  streams: StreamPoint[] | undefined,
+  settingsAtDate: UserSettingsData
+): WorkoutPrecomputedAnalytics {
+  // Forcer le calcul frais (sans relire un ancien analyticsJson)
+  const cleanWorkout: WorkoutRecord = { ...workout, analyticsJson: null };
+  const { zoneSec, usedStream } = classifyWorkoutZones(cleanWorkout, streams, settingsAtDate);
+
+  const durSec = workout.actualDurationSec ?? workout.plannedDurationSec ?? 0;
+  const trimp = computeBanisterTrimp(durSec, workout.avgHr, settingsAtDate);
+
+  const decEntry =
+    streams && streams.length >= 40
+      ? computeAerobicDecoupling(cleanWorkout, streams, settingsAtDate)
+      : null;
+
+  const sessionPrs = extractWorkoutSessionPrs(cleanWorkout, streams);
+
+  return {
+    version: WORKOUT_ANALYTICS_VERSION,
+    zoneSec: [
+      Math.round(zoneSec[0]),
+      Math.round(zoneSec[1]),
+      Math.round(zoneSec[2]),
+    ],
+    usedStream,
+    trimp,
+    decoupling: decEntry
+      ? {
+          efFirstHalf: decEntry.efFirstHalf,
+          efSecondHalf: decEntry.efSecondHalf,
+          decouplingPercent: decEntry.decouplingPercent,
+          metricBasis: decEntry.metricBasis,
+        }
+      : null,
+    sessionPrs,
+    thresholdsSig: computeThresholdsSignature(settingsAtDate),
+    computedAt: new Date().toISOString(),
+  };
 }
 
 function classifyTidProfile(
@@ -446,26 +634,31 @@ function buildZoneDistributionWindow(
   todayStr: string,
   completedWorkouts: WorkoutRecord[],
   streamsByWorkoutId: Record<number, StreamPoint[]>,
-  settings: UserSettingsData
+  settings: UserSettingsData,
+  thresholdHistory?: ThresholdHistoryData[],
+  sportFilter?: "run" | "bike" | "swim"
 ): ZoneDistributionWindow {
   const startDate = addDaysISO(todayStr, -(windowDays - 1));
-  const endurance = completedWorkouts.filter(
-    (w) =>
-      w.date >= startDate &&
-      w.date <= todayStr &&
-      (w.sport === "run" || w.sport === "bike" || w.sport === "swim")
-  );
+  const endurance = completedWorkouts.filter((w) => {
+    if (w.date < startDate || w.date > todayStr) return false;
+    if (sportFilter) return w.sport === sportFilter;
+    return w.sport === "run" || w.sport === "bike" || w.sport === "swim";
+  });
 
   const totalZoneSec: [number, number, number] = [0, 0, 0];
   const totalZoneTss: [number, number, number] = [0, 0, 0];
   let streamBasedCount = 0;
 
   for (const w of endurance) {
-    const { zoneSec, usedStream } = classifyWorkoutZones(w, streamsByWorkoutId[w.id], settings);
+    const settingsAtDate = resolveSettingsAtDate(w.date, settings, thresholdHistory);
+    const { zoneSec, usedStream } = classifyWorkoutZones(
+      w,
+      streamsByWorkoutId[w.id],
+      settingsAtDate
+    );
     if (usedStream) streamBasedCount++;
 
-    const durSec = zoneSec.reduce((a, b) => a + b, 0);
-    const workoutTss = w.tss ?? (durSec > 0 ? (durSec / 3600) * 48 : 0);
+    const workoutTss = getEffectiveWorkoutTss(w);
 
     let weightedSum = 0;
     for (let k = 0; k < 3; k++) {
@@ -534,27 +727,55 @@ function buildZoneDistributionWindow(
 }
 
 /**
- * Orchestre le calcul complet sur l'historique des 90 derniers jours
+ * Orchestre le calcul complet sur l'historique disponible (jusqu'à 365+ jours) + projection 14 j.
  */
 export function buildAnalyticsSummary(params: {
   todayStr: string;
   workouts90d: WorkoutRecord[];
   streamsByWorkoutId: Record<number, StreamPoint[]>;
   settings: UserSettingsData;
+  thresholdHistory?: ThresholdHistoryData[];
 }): AnalyticsSummary {
-  const { todayStr, workouts90d, streamsByWorkoutId, settings } = params;
+  const { todayStr, workouts90d, streamsByWorkoutId, settings, thresholdHistory } = params;
 
   const completed = workouts90d.filter((w) => w.status === "completed");
-  const startDate = addDaysISO(todayStr, -89);
+  const completedByDate = new Map<string, WorkoutRecord[]>();
+  const plannedByDate = new Map<string, WorkoutRecord[]>();
 
-  // 1. Calcul quotidien CTL (tau=42) / ATL (tau=7) / TSB sur 90 jours
+  let earliestCompletedDate = addDaysISO(todayStr, -89);
+  for (const w of workouts90d) {
+    if (w.status === "completed") {
+      if (w.date < earliestCompletedDate) {
+        earliestCompletedDate = w.date;
+      }
+      const list = completedByDate.get(w.date) ?? [];
+      list.push(w);
+      completedByDate.set(w.date, list);
+    } else if (w.status === "planned" && w.date >= todayStr) {
+      const list = plannedByDate.get(w.date) ?? [];
+      list.push(w);
+      plannedByDate.set(w.date, list);
+    }
+  }
+
+  // Limiter le warmup PMC à 450 jours maximum avant aujourd'hui
+  const maxStart = addDaysISO(todayStr, -450);
+  const startDate = earliestCompletedDate < maxStart ? maxStart : earliestCompletedDate;
+  const totalHistDays =
+    Math.round(
+      (Date.parse(`${todayStr}T00:00:00Z`) - Date.parse(`${startDate}T00:00:00Z`)) / 86_400_000
+    ) + 1;
+
+  // 1. Calcul quotidien CTL (tau=42) / ATL (tau=7) / TSB avec EWMA exacte
+  const kCtl = 1 - Math.exp(-1 / 42);
+  const kAtl = 1 - Math.exp(-1 / 7);
   let ctl = 0;
   let atl = 0;
   const fullPmc: DailyPmcPoint[] = [];
 
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < totalHistDays; i++) {
     const d = addDaysISO(startDate, i);
-    const dayWorkouts = completed.filter((w) => w.date === d);
+    const dayWorkouts = completedByDate.get(d) ?? [];
 
     let dayTss = 0;
     let dayTrimp = 0;
@@ -562,15 +783,16 @@ export function buildAnalyticsSummary(params: {
 
     for (const w of dayWorkouts) {
       const dur = w.actualDurationSec ?? w.plannedDurationSec ?? 0;
-      const tssVal = w.tss ?? (dur > 0 ? (dur / 3600) * 45 : 0);
-      dayTss += tssVal;
-      dayTrimp += computeBanisterTrimp(dur, w.avgHr, settings);
+      const settingsAtDate = resolveSettingsAtDate(w.date, settings, thresholdHistory);
+      dayTss += getEffectiveWorkoutTss(w);
+      dayTrimp +=
+        w.analyticsJson?.trimp ?? computeBanisterTrimp(dur, w.avgHr, settingsAtDate);
       daySrpe += computeFosterSrpe(dur, w.rpe);
     }
 
     const tsb = Math.round((ctl - atl) * 10) / 10;
-    ctl = ctl + (dayTss - ctl) / 42;
-    atl = atl + (dayTss - atl) / 7;
+    ctl = ctl + (dayTss - ctl) * kCtl;
+    atl = atl + (dayTss - atl) * kAtl;
     const acwr = ctl > 5 ? Math.round((atl / ctl) * 100) / 100 : 1.0;
 
     fullPmc.push({
@@ -583,12 +805,11 @@ export function buildAnalyticsSummary(params: {
       atl: Math.round(atl * 10) / 10,
       tsb,
       acwr,
+      isProjected: false,
     });
   }
 
-  // On expose les 42 derniers jours pour le graphique PMC
-  const pmcSeries = fullPmc.slice(-42);
-  const latestPmc = pmcSeries[pmcSeries.length - 1] ?? {
+  const latestPmc = fullPmc[fullPmc.length - 1] ?? {
     date: todayStr,
     shortDate: `${todayStr.slice(8, 10)}/${todayStr.slice(5, 7)}`,
     tss: 0,
@@ -598,20 +819,67 @@ export function buildAnalyticsSummary(params: {
     atl: 0,
     tsb: 0,
     acwr: 1,
+    isProjected: false,
   };
+
+  // Projection PMC sur les 14 prochains jours via plannedTss
+  const projectedPmc: DailyPmcPoint[] = [];
+  let projCtl = ctl;
+  let projAtl = atl;
+  for (let offset = 1; offset <= 14; offset++) {
+    const d = addDaysISO(todayStr, offset);
+    const dayPlanned = plannedByDate.get(d) ?? [];
+    let dayPlannedTss = 0;
+    for (const w of dayPlanned) {
+      if (w.plannedTss && w.plannedTss > 0) {
+        dayPlannedTss += w.plannedTss;
+      } else if (w.plannedDurationSec && w.plannedDurationSec > 0) {
+        dayPlannedTss += getEffectiveWorkoutTss({ ...w, tss: null, actualDurationSec: w.plannedDurationSec });
+      }
+    }
+
+    const tsb = Math.round((projCtl - projAtl) * 10) / 10;
+    projCtl = projCtl + (dayPlannedTss - projCtl) * kCtl;
+    projAtl = projAtl + (dayPlannedTss - projAtl) * kAtl;
+    const acwr = projCtl > 5 ? Math.round((projAtl / projCtl) * 100) / 100 : 1.0;
+
+    projectedPmc.push({
+      date: d,
+      shortDate: `${d.slice(8, 10)}/${d.slice(5, 7)}`,
+      tss: 0,
+      plannedTss: Math.round(dayPlannedTss),
+      trimp: 0,
+      sRpe: 0,
+      ctl: Math.round(projCtl * 10) / 10,
+      atl: Math.round(projAtl * 10) / 10,
+      tsb,
+      acwr,
+      isProjected: true,
+    });
+  }
+
+  // On expose les 42 derniers jours sur pmcSeries (compatibilité) et jusqu'à 365 j + 14 j projetés sur pmcHistoryFull
+  const pmcSeries = fullPmc.slice(-42);
+  const pmcHistoryFull = [...fullPmc.slice(-365), ...projectedPmc];
 
   // 2. Architecture vectorielle 3D (7 derniers jours vs moyenne hebdo sur 28 jours)
   const date7dAgo = addDaysISO(todayStr, -6);
   const date28dAgo = addDaysISO(todayStr, -27);
+  const date90dAgo = addDaysISO(todayStr, -89);
 
   const w7d = completed.filter((w) => w.date >= date7dAgo && w.date <= todayStr);
   const w28d = completed.filter((w) => w.date >= date28dAgo && w.date <= todayStr);
+  const completed90d = completed.filter((w) => w.date >= date90dAgo && w.date <= todayStr);
 
   const sumTrimp = (list: WorkoutRecord[]) =>
-    list.reduce(
-      (acc, w) => acc + computeBanisterTrimp(w.actualDurationSec ?? 0, w.avgHr, settings),
-      0
-    );
+    list.reduce((acc, w) => {
+      const sAtDate = resolveSettingsAtDate(w.date, settings, thresholdHistory);
+      return (
+        acc +
+        (w.analyticsJson?.trimp ??
+          computeBanisterTrimp(w.actualDurationSec ?? 0, w.avgHr, sAtDate))
+      );
+    }, 0);
 
   const sumRunKm = (list: WorkoutRecord[]) =>
     list
@@ -623,9 +891,10 @@ export function buildAnalyticsSummary(params: {
   let weeklyHighIntensityMin = 0;
 
   for (const w of w7d) {
-    const durMin = (w.actualDurationSec ?? 0) / 60;
-    if ((w.intensityFactor ?? 0) >= 0.92) {
-      weeklyHighIntensityMin += durMin;
+    if (w.sport === "run" || w.sport === "bike" || w.sport === "swim") {
+      const sAtDate = resolveSettingsAtDate(w.date, settings, thresholdHistory);
+      const { zoneSec } = classifyWorkoutZones(w, streamsByWorkoutId[w.id], sAtDate);
+      weeklyHighIntensityMin += zoneSec[2] / 60;
     }
     if (w.strengthJson) {
       for (const item of w.strengthJson) {
@@ -644,7 +913,7 @@ export function buildAnalyticsSummary(params: {
     weeklyTrimp: Math.round(sumTrimp(w7d)),
     avg28dWeeklyTrimp: Math.round(sumTrimp(w28d) / 4),
     weeklySrpe: w7d.reduce((acc, w) => acc + computeFosterSrpe(w.actualDurationSec ?? 0, w.rpe), 0),
-    weeklyTss: Math.round(w7d.reduce((acc, w) => acc + (w.tss ?? 0), 0)),
+    weeklyTss: Math.round(w7d.reduce((acc, w) => acc + getEffectiveWorkoutTss(w), 0)),
     weeklyRunKm: Math.round(sumRunKm(w7d) * 10) / 10,
     avg28dWeeklyRunKm: Math.round((sumRunKm(w28d) / 4) * 10) / 10,
     weeklyElevationGainM: Math.round(w7d.reduce((acc, w) => acc + (w.elevationGainM ?? 0), 0)),
@@ -672,17 +941,36 @@ export function buildAnalyticsSummary(params: {
     status: monotony > 2.0 ? "high_risk" : monotony > 1.5 ? "moderate" : "optimal",
   };
 
-  // 4. Découplage aérobie sur les dernières séances d'endurance avec streams
+  // 4. Découplage aérobie sur les dernières séances d'endurance (pré-calculé prioritaire)
   const decouplingHistory: DecouplingEntry[] = [];
-  const recentEndurance = [...completed]
+  const recentEndurance = [...completed90d]
     .filter((w) => w.sport === "run" || w.sport === "bike")
     .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 12);
+    .slice(0, 20);
 
   for (const w of recentEndurance) {
+    if (w.analyticsJson && w.analyticsJson.version === WORKOUT_ANALYTICS_VERSION) {
+      const dec = w.analyticsJson.decoupling;
+      if (dec) {
+        decouplingHistory.push({
+          workoutId: w.id,
+          date: w.date,
+          title: w.title,
+          sport: w.sport,
+          durationMin: Math.round((w.actualDurationSec ?? w.plannedDurationSec ?? 0) / 60),
+          efFirstHalf: dec.efFirstHalf,
+          efSecondHalf: dec.efSecondHalf,
+          decouplingPercent: dec.decouplingPercent,
+          metricBasis: dec.metricBasis,
+        });
+      }
+      continue;
+    }
+
     const pts = streamsByWorkoutId[w.id];
     if (pts && pts.length > 0) {
-      const entry = computeAerobicDecoupling(w, pts);
+      const sAtDate = resolveSettingsAtDate(w.date, settings, thresholdHistory);
+      const entry = computeAerobicDecoupling(w, pts, sAtDate);
       if (entry) decouplingHistory.push(entry);
     }
   }
@@ -698,8 +986,18 @@ export function buildAnalyticsSummary(params: {
   const intenseEnduranceSessions = windowWorkouts.filter((w) => {
     if (w.sport !== "run" && w.sport !== "bike" && w.sport !== "swim") return false;
     const isHighIf = (w.intensityFactor ?? 0) >= 0.88;
+    const zonesAtDate = resolveAthleteZones(
+      resolveSettingsAtDate(w.date, settings, thresholdHistory)
+    );
     const hasHardBlocks = Boolean(
-      w.structureJson?.some((s) => s.type === "repeat" || s.type === "active")
+      w.structureJson?.some((s) => {
+        if (s.type === "repeat" && s.steps) {
+          return s.steps.some(
+            (child) => child.type === "active" && inferStepZone(child, w.sport, zonesAtDate) !== "Z1"
+          );
+        }
+        return s.type === "active" && inferStepZone(s, w.sport, zonesAtDate) !== "Z1";
+      })
     );
     return isHighIf || hasHardBlocks;
   });
@@ -726,11 +1024,29 @@ export function buildAnalyticsSummary(params: {
     }
   }
 
-  // 6. Répartition par zones d'entraînement & modèle TID (7j / 28j / 90j)
+  // 6. Répartition par zones d'entraînement & modèle TID (7j / 28j / 90j) global + par sport
   const zoneDistributions = {
-    "7d": buildZoneDistributionWindow(7, todayStr, completed, streamsByWorkoutId, settings),
-    "28d": buildZoneDistributionWindow(28, todayStr, completed, streamsByWorkoutId, settings),
-    "90d": buildZoneDistributionWindow(90, todayStr, completed, streamsByWorkoutId, settings),
+    "7d": buildZoneDistributionWindow(7, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory),
+    "28d": buildZoneDistributionWindow(28, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory),
+    "90d": buildZoneDistributionWindow(90, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory),
+  };
+
+  const zoneDistributionsBySport: NonNullable<AnalyticsSummary["zoneDistributionsBySport"]> = {
+    run: {
+      "7d": buildZoneDistributionWindow(7, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory, "run"),
+      "28d": buildZoneDistributionWindow(28, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory, "run"),
+      "90d": buildZoneDistributionWindow(90, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory, "run"),
+    },
+    bike: {
+      "7d": buildZoneDistributionWindow(7, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory, "bike"),
+      "28d": buildZoneDistributionWindow(28, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory, "bike"),
+      "90d": buildZoneDistributionWindow(90, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory, "bike"),
+    },
+    swim: {
+      "7d": buildZoneDistributionWindow(7, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory, "swim"),
+      "28d": buildZoneDistributionWindow(28, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory, "swim"),
+      "90d": buildZoneDistributionWindow(90, todayStr, completed90d, streamsByWorkoutId, settings, thresholdHistory, "swim"),
+    },
   };
 
   // 7. Distribution des zones semaine par semaine sur les 4 dernières semaines (S-3 -> Sem. actuelle)
@@ -740,7 +1056,7 @@ export function buildAnalyticsSummary(params: {
   for (let offset = -3; offset <= 0; offset++) {
     const wkStart = addDaysISO(currentMonday, offset * 7);
     const wkEnd = addDaysISO(wkStart, 6);
-    const wkEndurance = completed.filter(
+    const wkEndurance = completed90d.filter(
       (w) =>
         w.date >= wkStart &&
         w.date <= wkEnd &&
@@ -751,9 +1067,9 @@ export function buildAnalyticsSummary(params: {
     const zTss: [number, number, number] = [0, 0, 0];
 
     for (const w of wkEndurance) {
-      const { zoneSec } = classifyWorkoutZones(w, streamsByWorkoutId[w.id], settings);
-      const durSec = zoneSec.reduce((a, b) => a + b, 0);
-      const workoutTss = w.tss ?? (durSec > 0 ? (durSec / 3600) * 48 : 0);
+      const sAtDate = resolveSettingsAtDate(w.date, settings, thresholdHistory);
+      const { zoneSec } = classifyWorkoutZones(w, streamsByWorkoutId[w.id], sAtDate);
+      const workoutTss = getEffectiveWorkoutTss(w);
       let wSum = 0;
       for (let k = 0; k < 3; k++) wSum += zoneSec[k] * ZONE_META[k].tssWeight;
       for (let k = 0; k < 3; k++) {
@@ -807,10 +1123,10 @@ export function buildAnalyticsSummary(params: {
     0
   );
 
-  const recentRpeEntries: RpePhysioEntry[] = [...completed]
+  const recentRpeEntries: RpePhysioEntry[] = [...completed90d]
     .filter((w) => (w.rpe && w.rpe > 0) || Boolean(w.feelingNotes) || Boolean(w.avgHr))
     .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 8)
+    .slice(0, 15)
     .map((w) => {
       const durSec = w.actualDurationSec ?? w.plannedDurationSec ?? 0;
       return {
@@ -838,14 +1154,16 @@ export function buildAnalyticsSummary(params: {
 
   return {
     pmcSeries,
+    pmcHistoryFull,
     latestPmc,
     vector3d,
     decouplingHistory,
     monotony: monotonyMetrics,
     interferenceAlerts,
     zoneDistributions,
+    zoneDistributionsBySport,
     weeklyZoneHistory4w,
     rpeSummary,
-    completedCount90d: completed.length,
+    completedCount90d: completed90d.length,
   };
 }

@@ -11,6 +11,7 @@ import type {
   NutritionIntakeEntry,
   SportType,
   StreamPoint,
+  WorkoutPrecomputedAnalytics,
   WorkoutRecord,
   WorkoutStep,
 } from "@/lib/types";
@@ -111,6 +112,9 @@ export const workouts = sqliteTable(
     >(),
     strengthJson: text("strength_json", { mode: "json" }).$type<
       WorkoutRecord["strengthJson"]
+    >(),
+    analyticsJson: text("analytics_json", { mode: "json" }).$type<
+      WorkoutPrecomputedAnalytics
     >(),
     sourcePlanId: integer("source_plan_id"),
     createdAt: text("created_at").default("CURRENT_TIMESTAMP").notNull(),

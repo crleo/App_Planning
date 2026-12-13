@@ -1,4 +1,11 @@
-import type { SportType, StreamPoint, UserSettingsData, WorkoutStep } from "./types";
+import type {
+  SportType,
+  StreamPoint,
+  ThresholdHistoryData,
+  UserSettingsData,
+  WorkoutStep,
+} from "./types";
+import { computeGradeAdjustedSpeedMps } from "./metrics";
 
 /**
  * Modèle physiologique polarisé à 3 zones (Seiler / Faude / Daniels) :
@@ -661,24 +668,154 @@ export function classifyPowerToZoneIdx(
   return 2;
 }
 
+export function classifySwimPaceToZoneIdx(
+  secPer100m: number,
+  swimCssSecPer100m: number
+): 0 | 1 | 2 {
+  const safeCss = swimCssSecPer100m > 40 ? swimCssSecPer100m : 105;
+  // Z1 (< LT1) : > 107% CSS ; Z2 (LT1–LT2) : 99–107% CSS ; Z3 (> LT2) : < 99% CSS
+  if (secPer100m > safeCss * 1.07) return 0;
+  if (secPer100m >= safeCss * 0.99) return 1;
+  return 2;
+}
+
 export function classifyStreamPointToZoneIdx(
   p: StreamPoint,
   sport: SportType,
-  zones: AthleteZonesConfig
+  zones: AthleteZonesConfig,
+  opts?: {
+    grade?: number;
+    swimCssSecPer100m?: number;
+    hasPowerMeter?: boolean;
+  }
 ): 0 | 1 | 2 | null {
-  if (sport === "bike" && p.power !== null && p.power > 0) {
-    return classifyPowerToZoneIdx(p.power, zones);
+  if (sport === "bike") {
+    if (opts?.hasPowerMeter) {
+      if (p.power !== null && Number.isFinite(p.power) && p.power >= 0) {
+        return classifyPowerToZoneIdx(p.power, zones);
+      }
+      return 0; // Roue libre avec capteur présent -> Z1 (< LT1), ne bascule pas sur la FC
+    }
+    if (p.power !== null && p.power > 0) {
+      return classifyPowerToZoneIdx(p.power, zones);
+    }
   }
-  if (sport === "run" && p.speedMps !== null && p.speedMps > 0.8) {
-    return classifyPaceToZoneIdx(1000 / p.speedMps, zones);
+
+  if (sport === "run") {
+    const rawSpeed =
+      p.speedMps !== null && p.speedMps > 0.5
+        ? p.speedMps
+        : p.paceSecPerKm !== null && p.paceSecPerKm > 120 && p.paceSecPerKm < 1200
+        ? 1000 / p.paceSecPerKm
+        : null;
+
+    if (rawSpeed !== null) {
+      const grade = opts?.grade ?? 0;
+      const gapSpeed = computeGradeAdjustedSpeedMps(rawSpeed, grade);
+      if (gapSpeed > 0.6) {
+        return classifyPaceToZoneIdx(1000 / gapSpeed, zones);
+      }
+    }
   }
-  if (sport === "run" && p.paceSecPerKm !== null && p.paceSecPerKm > 120 && p.paceSecPerKm < 900) {
-    return classifyPaceToZoneIdx(p.paceSecPerKm, zones);
+
+  if (sport === "swim") {
+    if (p.speedMps !== null && p.speedMps > 0.25 && opts?.swimCssSecPer100m) {
+      return classifySwimPaceToZoneIdx(100 / p.speedMps, opts.swimCssSecPer100m);
+    }
   }
+
   if (p.hr !== null && p.hr > 60) {
     return classifyHrToZoneIdx(p.hr, sport, zones);
   }
   return null;
+}
+
+/**
+ * Empreinte compacte des seuils utilisés pour invalider/vérifier les métriques pré-calculées.
+ */
+export function computeThresholdsSignature(settings: UserSettingsData): string {
+  const z = resolveAthleteZones(settings);
+  return [
+    settings.ftpWatts,
+    settings.lthrBpm,
+    settings.maxHrBpm,
+    settings.restingHrBpm,
+    settings.thresholdPaceSecPerKm,
+    settings.swimCssSecPer100m,
+    z.lt1RunPaceSecPerKm,
+    z.lt2RunPaceSecPerKm,
+    z.lt1RunBpm,
+    z.lt2RunBpm,
+    z.lt1BikeWatts,
+    z.lt2BikeWatts,
+  ].join(":");
+}
+
+/**
+ * Résout les seuils physiologiques en vigueur à une date donnée (YYYY-MM-DD)
+ * à partir de l'historique `threshold_history` (trié chronologiquement).
+ */
+export function resolveSettingsAtDate(
+  dateIso: string,
+  currentSettings: UserSettingsData,
+  thresholdHistory?: ThresholdHistoryData[] | null
+): UserSettingsData {
+  if (!thresholdHistory || thresholdHistory.length === 0) {
+    return currentSettings;
+  }
+
+  const sorted = [...thresholdHistory].sort((a, b) =>
+    a.recordedAt.localeCompare(b.recordedAt)
+  );
+
+  // Dernier enregistrement dont la date (YYYY-MM-DD) est <= dateIso
+  let matched: ThresholdHistoryData | null = null;
+  for (const row of sorted) {
+    const rowDate = row.recordedAt.slice(0, 10);
+    if (rowDate <= dateIso) {
+      matched = row;
+    } else {
+      break;
+    }
+  }
+
+  // Si la séance est antérieure au premier point d'historique, utiliser le premier point connu
+  if (!matched) {
+    matched = sorted[0];
+  }
+
+  const sameAsCurrent =
+    matched.ftpWatts === currentSettings.ftpWatts &&
+    matched.lthrBpm === currentSettings.lthrBpm &&
+    matched.maxHrBpm === currentSettings.maxHrBpm &&
+    matched.restingHrBpm === currentSettings.restingHrBpm &&
+    matched.thresholdPaceSecPerKm === currentSettings.thresholdPaceSecPerKm &&
+    matched.swimCssSecPer100m === currentSettings.swimCssSecPer100m;
+
+  if (sameAsCurrent) {
+    return currentSettings;
+  }
+
+  const historicalSettings: UserSettingsData = {
+    ...currentSettings,
+    ftpWatts: matched.ftpWatts,
+    lthrBpm: matched.lthrBpm,
+    maxHrBpm: matched.maxHrBpm,
+    restingHrBpm: matched.restingHrBpm,
+    thresholdPaceSecPerKm: matched.thresholdPaceSecPerKm,
+    swimCssSecPer100m: matched.swimCssSecPer100m,
+    weightKg: matched.weightKg,
+    // Recalculer automatiquement les 3 zones sur ces seuils historiques
+    zonesJson: buildDefaultAthleteZones({
+      ftpWatts: matched.ftpWatts,
+      lthrBpm: matched.lthrBpm,
+      maxHrBpm: matched.maxHrBpm,
+      restingHrBpm: matched.restingHrBpm,
+      thresholdPaceSecPerKm: matched.thresholdPaceSecPerKm,
+    }),
+  };
+
+  return historicalSettings;
 }
 
 /**

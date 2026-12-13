@@ -14,6 +14,36 @@ export interface ParsedActivity {
   avgPower: number | null;
   avgPaceSecPerKm: number | null;
   streams: StreamPoint[];
+  /** Flux haute résolution (1 Hz) non décimé utilisé à l'import pour NP/NGP/PRs/zones avant stockage */
+  rawStreams?: StreamPoint[];
+}
+
+function sanitizeHr(v: unknown): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v)) return null;
+  const r = Math.round(v);
+  return r >= 30 && r <= 230 ? r : null;
+}
+
+function sanitizePower(v: unknown): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v)) return null;
+  const r = Math.round(v);
+  return r >= 0 && r <= 2500 ? r : null;
+}
+
+function sanitizeSpeed(v: unknown, sport: SportType): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0) return null;
+  const maxSpeed = sport === "bike" ? 35 : sport === "swim" ? 3.5 : 12;
+  return v <= maxSpeed ? v : null;
+}
+
+function normalizeCadence(v: unknown, sport: SportType): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v) || v <= 0) return null;
+  const r = Math.round(v);
+  // Les fichiers FIT stockent la cadence course en cycles/min (~80-100) au lieu de pas/min (~160-200)
+  if (sport === "run" && r >= 45 && r < 120) {
+    return r * 2;
+  }
+  return r <= 260 ? r : null;
 }
 
 function mapFitSport(rawSport: unknown): SportType {
@@ -101,21 +131,22 @@ export function parseFitBuffer(buffer: Buffer): ParsedActivity {
     const elapsedSec =
       ts !== null && startTsMs !== null ? Math.max(0, Math.round((ts - startTsMs) / 1000)) : rawStreams.length;
 
-    const hr = typeof rec.heartRate === "number" ? Math.round(rec.heartRate) : null;
-    const power = typeof rec.power === "number" ? Math.round(rec.power) : null;
-    const speedMps =
+    const hr = sanitizeHr(rec.heartRate);
+    const power = sanitizePower(rec.power);
+    const rawSpeed =
       typeof rec.enhancedSpeed === "number"
         ? rec.enhancedSpeed
         : typeof rec.speed === "number"
         ? rec.speed
         : null;
+    const speedMps = sanitizeSpeed(rawSpeed, sport);
     const elevationM =
       typeof rec.enhancedAltitude === "number"
         ? Math.round(rec.enhancedAltitude * 10) / 10
         : typeof rec.altitude === "number"
         ? Math.round(rec.altitude * 10) / 10
         : null;
-    const cadence = typeof rec.cadence === "number" ? Math.round(rec.cadence) : null;
+    const cadence = normalizeCadence(rec.cadence, sport);
 
     if (elevationM !== null) {
       if (prevAltitude !== null && elevationM > prevAltitude) {
@@ -212,6 +243,7 @@ export function parseFitBuffer(buffer: Buffer): ParsedActivity {
     avgPower,
     avgPaceSecPerKm,
     streams,
+    rawStreams,
   };
 }
 

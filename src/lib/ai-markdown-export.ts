@@ -1,15 +1,16 @@
-import { and, desc, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import {
   dailyNutrition,
   dailyWellness,
   racePlans,
+  thresholdHistory,
   trainingPlans,
   workouts,
-  workoutStreams,
 } from "@/db/schema";
 import { getNutritionSettings, getUserSettings } from "@/actions/workout-actions";
+import { ensureWorkoutsAnalyticsPrecomputed } from "@/lib/workout-analytics-backfill";
 import {
   resolveDayNutrition,
   summarizeMultiDayNutrition,
@@ -31,7 +32,7 @@ import {
   resolveAthleteZones,
   ZONE_STYLES,
 } from "@/lib/zones";
-import type { SportType, StreamPoint, WorkoutStep } from "@/lib/types";
+import type { SportType, WorkoutStep } from "@/lib/types";
 
 export type ExportScope = "last_7d" | "prev_week" | "current_week" | "last_14d" | "last_28d";
 
@@ -266,11 +267,12 @@ export async function generateWeeklyMarkdownReport(options: MarkdownExportOption
   const [
     settings,
     nutriSettings,
-    allWorkouts,
+    rawAllWorkouts,
     wellnessRows,
     dailyNutritionRows,
     planRows,
     racePlanRows,
+    thresholdRows,
   ] = await Promise.all([
     getUserSettings(),
     getNutritionSettings(),
@@ -295,35 +297,21 @@ export async function generateWeeklyMarkdownReport(options: MarkdownExportOption
       .orderBy(desc(dailyNutrition.date)),
     db.select().from(trainingPlans).orderBy(desc(trainingPlans.createdAt)),
     db.select().from(racePlans).orderBy(desc(racePlans.id)),
+    db.select().from(thresholdHistory).orderBy(desc(thresholdHistory.id)).limit(50),
   ]);
 
-  const recentEnduranceIds = allWorkouts
-    .filter(
-      (w) =>
-        w.status === "completed" &&
-        w.date <= todayStr &&
-        (w.sport === "run" || w.sport === "bike" || w.sport === "swim")
-    )
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .slice(0, 60)
-    .map((w) => w.id);
-
-  const streamsByWorkoutId: Record<number, StreamPoint[]> = {};
-  if (recentEnduranceIds.length > 0) {
-    const streamRows = await db
-      .select()
-      .from(workoutStreams)
-      .where(inArray(workoutStreams.workoutId, recentEnduranceIds));
-    for (const r of streamRows) {
-      streamsByWorkoutId[r.workoutId] = r.pointsJson;
-    }
-  }
+  const allWorkouts = await ensureWorkoutsAnalyticsPrecomputed(
+    rawAllWorkouts,
+    settings,
+    thresholdRows
+  );
 
   const analytics = buildAnalyticsSummary({
     todayStr,
     workouts90d: allWorkouts.filter((w) => w.date >= ninetyDaysAgo),
-    streamsByWorkoutId,
+    streamsByWorkoutId: {},
     settings,
+    thresholdHistory: thresholdRows,
   });
 
   const zones = resolveAthleteZones(settings);
