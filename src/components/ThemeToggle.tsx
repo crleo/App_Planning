@@ -54,7 +54,7 @@ export function ThemeToggle({ showLabel = false, className = "" }: ThemeTogglePr
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", nextIsDark ? "#000000" : "#f3f7fa");
+      metaTheme.setAttribute("content", nextIsDark ? "#10161D" : "#F7F8FA");
     }
   };
 
@@ -64,14 +64,14 @@ export function ThemeToggle({ showLabel = false, className = "" }: ThemeTogglePr
       onClick={toggleTheme}
       title={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
       aria-label={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
-      className={`inline-flex min-h-[38px] min-w-[38px] touch-manipulation items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white ${className}`}
+      className={`inline-flex min-h-[38px] min-w-[38px] touch-manipulation items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white ${className}`}
     >
       {!mounted ? (
         <Moon className="h-3.5 w-3.5 shrink-0" />
       ) : isDark ? (
-        <Sun className="h-3.5 w-3.5 shrink-0 text-orange-400" />
+        <Sun className="h-3.5 w-3.5 shrink-0 text-sky-400" />
       ) : (
-        <Moon className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+        <Moon className="h-3.5 w-3.5 shrink-0 text-slate-600" />
       )}
       {showLabel && (
         <span className="truncate">{!mounted ? "Thème" : isDark ? "Clair" : "Sombre"}</span>

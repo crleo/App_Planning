@@ -1,5 +1,18 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "PlanSport | Suivi & Planification Endurance",
@@ -20,8 +33,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f7fa" },
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F8FA" },
+    { media: "(prefers-color-scheme: dark)", color: "#10161D" },
   ],
   width: "device-width",
   initialScale: 1,
@@ -51,11 +64,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" suppressHydrationWarning>
+    <html
+      lang="fr"
+      suppressHydrationWarning
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-screen bg-[#f3f7fa] text-slate-900 antialiased transition-colors duration-200 selection:bg-sky-500/20 dark:bg-black dark:text-white dark:selection:bg-sky-400/30">
+      <body className="min-h-screen bg-[#F7F8FA] font-sans text-slate-900 antialiased transition-colors duration-200 selection:bg-sky-400/25 dark:bg-[#10161D] dark:text-slate-100 dark:selection:bg-sky-400/30">
         {children}
       </body>
     </html>

@@ -242,7 +242,7 @@ export function DashboardClient({
   };
 
   return (
-    <div className="min-h-screen bg-[#f3f7fa] transition-colors md:flex dark:bg-black">
+    <div className="min-h-screen bg-[#F7F8FA] transition-colors md:flex dark:bg-[#10161D]">
       <DesktopSidebar {...navProps} />
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
@@ -253,7 +253,7 @@ export function DashboardClient({
           showImport={showImport}
         />
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] print:p-0 sm:px-5 md:px-6 md:py-5 md:pb-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3 py-4 pb-[calc(5.25rem+env(safe-area-inset-bottom))] print:p-0 sm:px-5 md:px-6 md:py-6 md:pb-10">
           {showImport && <ImportDropzone onClose={() => setShowImport(false)} />}
 
           {/* Sous-onglets mobile pour Prépa (Plans/Course) et Suivi (Analyse/Volume) */}
@@ -263,12 +263,12 @@ export function DashboardClient({
           {(activeTab === "calendar" ||
             activeTab === "volume" ||
             activeTab === "nutrition") && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3 py-2 shadow-xs transition-colors print:hidden sm:px-4 sm:py-2.5 dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-3.5 py-2.5 transition-colors print:hidden sm:px-4 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex w-full items-center justify-between gap-1.5 sm:w-auto sm:justify-start">
                 <Link
                   href={buildWeekHref(prevMonday)}
                   onClick={(e) => handleLinkClick(e, prevMonday)}
-                  className="inline-flex min-h-[38px] min-w-[38px] touch-manipulation select-none items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-slate-600 transition active:scale-95 hover:border-sky-500/40 hover:bg-sky-50 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-300 dark:hover:text-white"
+                  className="inline-flex min-h-[36px] min-w-[36px] touch-manipulation select-none items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2 text-slate-600 transition active:scale-95 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white"
                   aria-label="Semaine précédente"
                 >
                   <ChevronLeft className="h-4 w-4" />
@@ -277,12 +277,12 @@ export function DashboardClient({
                 <Link
                   href={buildWeekHref(currentMonday)}
                   onClick={(e) => handleLinkClick(e, currentMonday)}
-                  className="inline-flex min-h-[38px] flex-1 touch-manipulation select-none items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition active:scale-95 hover:border-sky-500/50 hover:text-sky-600 sm:flex-initial dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-100 dark:hover:text-sky-300"
+                  className="inline-flex min-h-[36px] flex-1 touch-manipulation select-none items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 transition active:scale-95 hover:border-sky-400/50 hover:text-sky-600 sm:flex-initial dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200 dark:hover:text-sky-400"
                 >
                   {isPending ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-500 dark:text-sky-400" />
                   ) : (
-                    <CalendarCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <CalendarCheck className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
                   )}
                   <span>Aujourd&apos;hui</span>
                 </Link>
@@ -290,21 +290,18 @@ export function DashboardClient({
                 <Link
                   href={buildWeekHref(nextMonday)}
                   onClick={(e) => handleLinkClick(e, nextMonday)}
-                  className="inline-flex min-h-[38px] min-w-[38px] touch-manipulation select-none items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-slate-600 transition active:scale-95 hover:border-sky-500/40 hover:bg-sky-50 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-950/75 dark:text-slate-300 dark:hover:text-white"
+                  className="inline-flex min-h-[36px] min-w-[36px] touch-manipulation select-none items-center justify-center rounded-lg border border-slate-200 bg-slate-50 px-2 text-slate-600 transition active:scale-95 hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white"
                   aria-label="Semaine suivante"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </Link>
               </div>
 
-              <div className="flex w-full items-center justify-between text-xs sm:w-auto sm:gap-4 sm:text-sm">
-                <span className="font-semibold text-slate-900 dark:text-white">
-                  Sem. du{" "}
-                  <span className="text-sky-600 dark:text-sky-300">{formatShortFr(mondayStr)}</span>{" "}
-                  au{" "}
-                  <span className="text-sky-600 dark:text-sky-300">{formatShortFr(sundayStr)}</span>
-                  <span className="ml-1 text-xs font-normal text-slate-400 dark:text-slate-500">
-                    ({mondayStr.slice(0, 4)})
+              <div className="flex w-full items-center justify-between text-sm sm:w-auto sm:gap-4">
+                <span className="font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+                  {formatShortFr(mondayStr)} – {formatShortFr(sundayStr)}
+                  <span className="ml-1.5 font-mono text-xs font-normal text-slate-400 dark:text-slate-400">
+                    {mondayStr.slice(0, 4)}
                   </span>
                 </span>
 
@@ -312,18 +309,27 @@ export function DashboardClient({
                   type="button"
                   onClick={() => setShowSettings(true)}
                   title="Modifier mes seuils LT1/LT2 & 3 zones"
-                  className="hidden items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600 transition hover:border-sky-500/40 hover:text-slate-900 sm:inline-flex dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:text-white"
+                  className="hidden items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600 transition hover:border-sky-400/50 hover:text-slate-900 sm:inline-flex dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:text-white"
                 >
                   <span>
-                    LT2 <strong className="font-mono text-sky-600 dark:text-sky-300">{formatPace(settings.thresholdPaceSecPerKm)}</strong>
+                    LT2{" "}
+                    <strong className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                      {formatPace(settings.thresholdPaceSecPerKm)}
+                    </strong>
                   </span>
-                  <span className="text-slate-300 dark:text-slate-700">•</span>
+                  <span className="text-slate-300 dark:text-slate-700">·</span>
                   <span>
-                    FCmax <strong className="font-mono text-orange-600 dark:text-orange-400">{settings.maxHrBpm}</strong>
+                    FCmax{" "}
+                    <strong className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                      {settings.maxHrBpm}
+                    </strong>
                   </span>
-                  <span className="text-slate-300 dark:text-slate-700">•</span>
+                  <span className="text-slate-300 dark:text-slate-700">·</span>
                   <span>
-                    FTP <strong className="font-mono text-emerald-600 dark:text-emerald-400">{settings.ftpWatts}W</strong>
+                    FTP{" "}
+                    <strong className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                      {settings.ftpWatts}W
+                    </strong>
                   </span>
                 </button>
               </div>

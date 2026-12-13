@@ -134,37 +134,37 @@ export function DesktopSidebar({
   const analysisTabs = DESKTOP_TABS.filter((t) => t.section === "analysis");
 
   return (
-    <aside className="sticky top-0 z-30 hidden h-screen w-56 shrink-0 flex-col justify-between border-r border-slate-200 bg-white px-3 py-4 transition-colors print:hidden md:flex lg:w-60 dark:border-slate-800 dark:bg-[#050505]">
-      <div className="space-y-5">
-        {/* Identité Endurance */}
-        <div className="flex items-center gap-2.5 px-1.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-emerald-500 text-white shadow-xs">
+    <aside className="sticky top-0 z-30 hidden h-screen w-60 shrink-0 flex-col justify-between border-r border-slate-200/90 bg-white px-3.5 py-5 transition-colors print:hidden md:flex dark:border-slate-800 dark:bg-[#141B24]">
+      <div className="space-y-6">
+        {/* Identité éditoriale sobre */}
+        <div className="flex items-center gap-3 px-1.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-900 text-white dark:border-sky-400/30 dark:bg-sky-400/15 dark:text-sky-400">
             <Activity className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-[15px] font-bold leading-tight tracking-tight text-slate-900 dark:text-white">
+            <h1 className="truncate text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100">
               PlanSport
             </h1>
-            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              Endurance • 3 Zones
+            <p className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">
+              Endurance
             </p>
           </div>
         </div>
 
-        {/* Action primaire corail-orange haute lisibilité */}
+        {/* Action primaire sobre (noir clair / bleu glacier sombre) */}
         <button
           type="button"
           onClick={onOpenNewWorkout}
-          className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg bg-orange-500 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-orange-600 active:scale-[0.98]"
+          className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 active:scale-[0.99] dark:bg-sky-400 dark:text-slate-950 dark:hover:bg-sky-300"
         >
           <Plus className="h-4 w-4" />
-          <span>Ajouter une séance</span>
+          <span>Nouvelle séance</span>
         </button>
 
         {/* Navigation principale */}
-        <nav className="space-y-4" aria-label="Navigation principale">
-          <div className="space-y-0.5">
-            <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        <nav className="space-y-5" aria-label="Navigation principale">
+          <div className="space-y-1">
+            <p className="px-2.5 pb-1 text-xs font-medium text-slate-400 dark:text-slate-500">
               Entraînement
             </p>
             {mainTabs.map((tab) => {
@@ -178,16 +178,16 @@ export function DesktopSidebar({
                   aria-current={isActive ? "page" : undefined}
                   className={`relative flex min-h-[38px] w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
                     isActive
-                      ? "bg-sky-500/12 font-semibold text-sky-600 dark:bg-sky-500/20 dark:text-white"
-                      : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                      ? "bg-sky-500/10 font-semibold text-sky-700 dark:bg-sky-400/12 dark:text-sky-300"
+                      : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100"
                   }`}
                 >
                   {isActive && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-sky-500 dark:bg-sky-400" />
+                    <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-sky-500 dark:bg-sky-400" />
                   )}
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      isActive ? "text-sky-600 dark:text-sky-300" : "text-slate-400 dark:text-slate-500"
+                      isActive ? "text-sky-600 dark:text-sky-400" : "text-slate-400 dark:text-slate-500"
                     }`}
                   />
                   <span>{tab.label}</span>
@@ -196,8 +196,8 @@ export function DesktopSidebar({
             })}
           </div>
 
-          <div className="space-y-0.5">
-            <p className="px-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          <div className="space-y-1">
+            <p className="px-2.5 pb-1 text-xs font-medium text-slate-400 dark:text-slate-500">
               Suivi &amp; IA
             </p>
             {analysisTabs.map((tab) => {
@@ -211,16 +211,16 @@ export function DesktopSidebar({
                   aria-current={isActive ? "page" : undefined}
                   className={`relative flex min-h-[38px] w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
                     isActive
-                      ? "bg-sky-500/12 font-semibold text-sky-600 dark:bg-sky-500/20 dark:text-white"
-                      : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white"
+                      ? "bg-sky-500/10 font-semibold text-sky-700 dark:bg-sky-400/12 dark:text-sky-300"
+                      : "font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100"
                   }`}
                 >
                   {isActive && (
-                    <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-sky-500 dark:bg-sky-400" />
+                    <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-sky-500 dark:bg-sky-400" />
                   )}
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      isActive ? "text-sky-600 dark:text-sky-300" : "text-slate-400 dark:text-slate-500"
+                      isActive ? "text-sky-600 dark:text-sky-400" : "text-slate-400 dark:text-slate-500"
                     }`}
                   />
                   <span>{tab.label}</span>
@@ -232,15 +232,15 @@ export function DesktopSidebar({
       </div>
 
       {/* Outils bas de barre */}
-      <div className="space-y-1.5 border-t border-slate-200 pt-3 dark:border-slate-800">
+      <div className="space-y-2 border-t border-slate-200/90 pt-3.5 dark:border-slate-800">
         <button
           type="button"
           onClick={onToggleImport}
           title="Importer un fichier .fit, .gpx ou .tcx"
           className={`flex min-h-[36px] w-full items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
             showImport
-              ? "border-emerald-500/50 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/20 dark:text-emerald-300"
-              : "border-slate-200 bg-slate-50/70 text-slate-600 hover:border-sky-500/40 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800"
+              ? "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:border-sky-400/40 dark:bg-sky-400/15 dark:text-sky-300"
+              : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-slate-100"
           }`}
         >
           <Upload className="h-3.5 w-3.5 shrink-0" />
@@ -250,19 +250,19 @@ export function DesktopSidebar({
         <button
           type="button"
           onClick={onOpenSettings}
-          title="Profil athlète, modèle 3 zones (LT1/LT2) & sauvegardes"
-          className="flex min-h-[36px] w-full items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-sky-500/40 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800"
+          title="Profil athlète, zones & synchronisation"
+          className="flex min-h-[36px] w-full items-center gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-slate-100"
         >
           <Sliders className="h-3.5 w-3.5 shrink-0" />
-          <span>Profil &amp; 3 zones</span>
+          <span>Profil &amp; Sync</span>
         </button>
 
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
             onClick={handleRefresh}
-            title="Actualiser les données SQLite"
-            className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600 transition hover:border-sky-500/40 hover:text-sky-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-white"
+            title="Actualiser les données"
+            className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:text-slate-100"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 shrink-0 ${
@@ -276,12 +276,12 @@ export function DesktopSidebar({
         </div>
 
         {currentUser && (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-950/60">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-950">
             <div className="min-w-0">
-              <p className="truncate text-[11px] font-semibold text-slate-800 dark:text-slate-100">
+              <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
                 {currentUser.name}
               </p>
-              <p className="truncate text-[10px] text-slate-400 dark:text-slate-500">
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                 {currentUser.role === "owner" ? "Admin" : "Athlète"}
               </p>
             </div>
@@ -318,20 +318,15 @@ export function MobileTopBar({
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-black/95">
-      <div className="flex items-center justify-between gap-2 px-3 py-2">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-emerald-500 text-white">
+    <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-[#141B24]/95">
+      <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-900 text-white dark:border-sky-400/30 dark:bg-sky-400/15 dark:text-sky-400">
             <Activity className="h-4 w-4" />
           </div>
-          <div className="leading-tight">
-            <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-              PlanSport
-            </h1>
-            <p className="text-[9px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-              3 Zones
-            </p>
-          </div>
+          <h1 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            PlanSport
+          </h1>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -341,7 +336,7 @@ export function MobileTopBar({
             type="button"
             onClick={handleRefresh}
             aria-label="Actualiser"
-            className={`${mobileIconButton} border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-200`}
+            className={`${mobileIconButton} border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200`}
           >
             <RefreshCw
               className={`h-4 w-4 ${
@@ -356,8 +351,8 @@ export function MobileTopBar({
             aria-label="Importer un fichier"
             className={`${mobileIconButton} ${
               showImport
-                ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                : "border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-200"
+                ? "border-sky-500/40 bg-sky-500/12 text-sky-700 dark:border-sky-400/40 dark:text-sky-300"
+                : "border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
             }`}
           >
             <Upload className="h-4 w-4" />
@@ -366,8 +361,8 @@ export function MobileTopBar({
           <button
             type="button"
             onClick={onOpenSettings}
-            aria-label="Profil et 3 zones"
-            className={`${mobileIconButton} border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-200`}
+            aria-label="Profil et Sync"
+            className={`${mobileIconButton} border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200`}
           >
             <Sliders className="h-4 w-4" />
           </button>
@@ -376,7 +371,7 @@ export function MobileTopBar({
             type="button"
             onClick={onOpenNewWorkout}
             aria-label="Ajouter une séance"
-            className={`${mobileIconButton} border-orange-500 bg-orange-500 text-white shadow-xs hover:bg-orange-600`}
+            className={`${mobileIconButton} border-slate-900 bg-slate-900 text-white hover:bg-slate-800 dark:border-sky-400 dark:bg-sky-400 dark:text-slate-950`}
           >
             <Plus className="h-4 w-4" />
           </button>
@@ -464,7 +459,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Navigation principale"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-black/95"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md transition-colors print:hidden md:hidden dark:border-slate-800 dark:bg-[#141B24]/95"
     >
       <div className="grid grid-cols-5 gap-1 px-1.5 py-1.5">
         {MOBILE_GROUPS.map((group) => {
@@ -478,15 +473,15 @@ export function MobileBottomNav({
                 if (!isActive) onTabChange(group.defaultTab);
               }}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-[10px] font-medium transition active:scale-95 ${
+              className={`flex min-h-[48px] touch-manipulation flex-col items-center justify-center gap-1 rounded-lg px-1 py-1 text-xs font-medium transition active:scale-95 ${
                 isActive
-                  ? "bg-sky-500/12 font-semibold text-sky-600 dark:bg-sky-500/22 dark:text-white"
-                  : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  ? "bg-sky-500/12 font-semibold text-sky-700 dark:bg-sky-400/15 dark:text-sky-300"
+                  : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
               }`}
             >
               <Icon
                 className={`h-4 w-4 ${
-                  isActive ? "text-sky-600 dark:text-sky-300" : ""
+                  isActive ? "text-sky-600 dark:text-sky-400" : ""
                 }`}
               />
               <span className="truncate">{group.label}</span>
