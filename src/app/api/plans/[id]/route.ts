@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import { trainingPlans, planBlocks, planWorkouts, workouts } from "@/db/schema";
 import { and, asc, eq, gte } from "drizzle-orm";
+import { requireApiUser } from "@/lib/auth";
 import {
   addDaysISO,
   getTodayISO,
@@ -17,13 +18,17 @@ export async function GET(
 ) {
   try {
     ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+    const userId = auth.user.id;
+
     const resolvedParams = await Promise.resolve(context.params);
     const planId = Number(resolvedParams.id);
 
     const [plan] = await db
       .select()
       .from(trainingPlans)
-      .where(eq(trainingPlans.id, planId));
+      .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)));
 
     if (!plan) {
       return NextResponse.json({ error: "Plan introuvable" }, { status: 404 });
@@ -48,7 +53,7 @@ export async function GET(
     const activeWorkouts = await db
       .select()
       .from(workouts)
-      .where(gte(workouts.date, historyStart));
+      .where(and(eq(workouts.userId, userId), gte(workouts.date, historyStart)));
 
     const realInputs: DailyLoadInput[] = activeWorkouts.map((w) => {
       const actualDur = w.actualDurationSec ?? 0;
@@ -114,17 +119,37 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
+    ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+    const userId = auth.user.id;
+
     const resolvedParams = await Promise.resolve(context.params);
     const planId = Number(resolvedParams.id);
+
+    const [plan] = await db
+      .select({ id: trainingPlans.id })
+      .from(trainingPlans)
+      .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)))
+      .limit(1);
+    if (!plan) {
+      return NextResponse.json({ error: "Plan introuvable" }, { status: 404 });
+    }
 
     db.transaction((tx) => {
       tx.delete(workouts)
         .where(
-          and(eq(workouts.sourcePlanId, planId), eq(workouts.status, "planned"))
+          and(
+            eq(workouts.userId, userId),
+            eq(workouts.sourcePlanId, planId),
+            eq(workouts.status, "planned")
+          )
         )
         .run();
 
-      tx.delete(trainingPlans).where(eq(trainingPlans.id, planId)).run();
+      tx.delete(trainingPlans)
+        .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)))
+        .run();
     });
 
     return NextResponse.json({ deleted: true });

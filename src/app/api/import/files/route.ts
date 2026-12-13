@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { requireApiUser } from "@/lib/auth";
 import { ingestWorkoutBuffer, type ImportSingleResult } from "@/actions/import-actions";
 
 export const runtime = "nodejs";
@@ -9,6 +10,9 @@ const MAX_SINGLE_FILE_BYTES = 25 * 1024 * 1024; // 25 Mo par fichier
 const MAX_BATCH_BYTES = 50 * 1024 * 1024; // 50 Mo au total par lot
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     const contentType = req.headers.get("content-type") ?? "";
     if (!contentType.includes("multipart/form-data")) {
@@ -62,6 +66,7 @@ export async function POST(req: NextRequest) {
         buffer,
         filename: file.name,
         source: "manual_upload",
+        userId: auth.user.id,
         skipRevalidate: true,
       });
       if (res.status === "imported") {

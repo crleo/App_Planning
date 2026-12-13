@@ -9,15 +9,20 @@ import {
   Calculator,
   Camera,
   Check,
+  Copy,
   Dumbbell,
   Flag,
   Flame,
   Footprints,
+  Loader2,
+  Pencil,
   Plus,
   Scale,
   Sparkles,
+  Star,
   Trash2,
   Utensils,
+  X,
   Zap,
 } from "lucide-react";
 import { addDaysISO, formatDuration } from "@/lib/date-utils";
@@ -25,6 +30,7 @@ import {
   resolveDayNutrition,
   summarizeMultiDayNutrition,
 } from "@/lib/nutrition/daily-resolver";
+import { computeDailyPeriWorkoutPlan } from "@/lib/nutrition/peri-workout";
 import type {
   PosturalProfile,
   StrengthIntensity,
@@ -35,11 +41,13 @@ import type {
   DailyNutritionData,
   DailyWellnessData,
   NutritionExtraMetActivity,
+  NutritionFavoriteData,
   NutritionIntakeEntry,
   NutritionSettingsData,
   UserSettingsData,
   WorkoutRecord,
 } from "@/lib/types";
+import type { AnalyzedMealPhotoResult } from "@/app/api/nutrition/analyze-photo/route";
 import { CompendiumPickerModal } from "./nutrition/CompendiumPickerModal";
 import { MealPhotoAnalyzerModal } from "./nutrition/MealPhotoAnalyzerModal";
 import { NutritionAuditAndSimulator } from "./nutrition/NutritionAuditAndSimulator";
@@ -70,6 +78,7 @@ interface NutritionViewProps {
   dailyNutritionHistory: DailyNutritionData[];
   wellnessHistory: DailyWellnessData[];
   racePlans?: RacePlanNutritionSummary[];
+  initialFavorites?: NutritionFavoriteData[];
 }
 
 type NutritionSubView = "day" | "trends" | "audit";
@@ -92,6 +101,7 @@ export function NutritionView({
   dailyNutritionHistory,
   wellnessHistory,
   racePlans = [],
+  initialFavorites = [],
 }: NutritionViewProps) {
   const router = useRouter();
   const [subView, setSubView] = useState<NutritionSubView>("day");
@@ -100,6 +110,27 @@ export function NutritionView({
   const [showPhotoAnalyzer, setShowPhotoAnalyzer] = useState(false);
   const [showQuickMealForm, setShowQuickMealForm] = useState(false);
   const [quickEntryMode, setQuickEntryMode] = useState<"kcal" | "macros">("kcal");
+
+  // Favoris nutritionnels + saisie texte libre IA + édition inline
+  const [favorites, setFavorites] = useState<NutritionFavoriteData[]>(initialFavorites);
+  const [aiTextInput, setAiTextInput] = useState("");
+  const [aiTextLoading, setAiTextLoading] = useState(false);
+  const [aiTextError, setAiTextError] = useState<string | null>(null);
+  const [aiTextPreview, setAiTextPreview] = useState<AnalyzedMealPhotoResult | null>(null);
+  const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<{
+    label: string;
+    proteinG: string;
+    carbsMealG: string;
+    carbsEffortG: string;
+    fatG: string;
+    directKcal: string;
+  } | null>(null);
+  const [copyBanner, setCopyBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    setFavorites(initialFavorites);
+  }, [initialFavorites]);
 
   // État local optimiste pour réactivité instantanée 0 ms
   const [localSettings, setLocalSettings] =
@@ -493,6 +524,181 @@ export function NutritionView({
     );
   };
 
+  const handleSaveEditedEntry = () => {
+    if (!editingEntryId || !editDraft) return;
+    const oldItem = activeDay.intakeEntries.find((e) => e.id === editingEntryId);
+    if (!oldItem) return;
+
+    const updatedItem: NutritionIntakeEntry = {
+      ...oldItem,
+      label: editDraft.label.trim() || oldItem.label,
+      proteinG: Math.max(0, Math.round((Number(editDraft.proteinG) || 0) * 10) / 10),
+      carbsMealG: Math.max(0, Math.round((Number(editDraft.carbsMealG) || 0) * 10) / 10),
+      carbsEffortG: Math.max(0, Math.round((Number(editDraft.carbsEffortG) || 0) * 10) / 10),
+      fatG: Math.max(0, Math.round((Number(editDraft.fatG) || 0) * 10) / 10),
+      directKcal: Math.max(0, Math.round(Number(editDraft.directKcal) || 0)),
+    };
+
+    const nextList = activeDay.intakeEntries.map((e) =>
+      e.id === editingEntryId ? updatedItem : e
+    );
+    const nextProt = Math.max(
+      0,
+      Math.round((activeDay.intake.proteinG - oldItem.proteinG + updatedItem.proteinG) * 10) / 10
+    );
+    const nextGm = Math.max(
+      0,
+      Math.round((activeDay.intake.carbsMealG - oldItem.carbsMealG + updatedItem.carbsMealG) * 10) /
+        10
+    );
+    const nextGe = Math.max(
+      0,
+      Math.round(
+        (activeDay.intake.carbsEffortG - oldItem.carbsEffortG + updatedItem.carbsEffortG) * 10
+      ) / 10
+    );
+    const nextFat = Math.max(
+      0,
+      Math.round((activeDay.intake.fatG - oldItem.fatG + updatedItem.fatG) * 10) / 10
+    );
+    const nextDirectKcal = Math.max(
+      0,
+      Math.round(
+        activeDay.intake.directKcal - (oldItem.directKcal ?? 0) + (updatedItem.directKcal ?? 0)
+      )
+    );
+
+    persistDayPatch(
+      selectedDate,
+      {
+        proteinG: nextProt > 0 ? nextProt : null,
+        carbsMealG: nextGm > 0 ? nextGm : null,
+        carbsEffortG: nextGe > 0 ? nextGe : null,
+        fatG: nextFat > 0 ? nextFat : null,
+        directKcal: nextDirectKcal > 0 ? nextDirectKcal : null,
+        intakeEntriesJson: nextList,
+      },
+      { immediate: true }
+    );
+    setEditingEntryId(null);
+    setEditDraft(null);
+  };
+
+  const handleSaveFavorite = async (item: {
+    label: string;
+    proteinG: number;
+    carbsMealG: number;
+    carbsEffortG: number;
+    fatG: number;
+    directKcal?: number;
+  }) => {
+    try {
+      const res = await fetch("/api/nutrition/favorites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(item),
+      });
+      const data = (await res.json()) as { ok?: boolean; favorite?: NutritionFavoriteData };
+      if (res.ok && data.ok && data.favorite) {
+        setFavorites((prev) => [data.favorite!, ...prev]);
+      }
+    } catch {
+      // ignorer erreur ponctuelle
+    }
+  };
+
+  const handleDeleteFavorite = async (favId: number) => {
+    const res = await fetch(`/api/nutrition/favorites?id=${favId}`, { method: "DELETE" });
+    if (res.ok) {
+      setFavorites((prev) => prev.filter((f) => f.id !== favId));
+    }
+  };
+
+  const handleAnalyzeFreeText = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = aiTextInput.trim();
+    if (text.length < 3) return;
+    setAiTextLoading(true);
+    setAiTextError(null);
+    setAiTextPreview(null);
+    try {
+      const res = await fetch("/api/nutrition/analyze-text", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        analysis?: AnalyzedMealPhotoResult;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.analysis) {
+        setAiTextError(data.error ?? "Impossible d'estimer ce repas.");
+      } else {
+        setAiTextPreview(data.analysis);
+      }
+    } catch {
+      setAiTextError("Erreur réseau lors de l'estimation IA.");
+    } finally {
+      setAiTextLoading(false);
+    }
+  };
+
+  const handleCopyPreviousLoggedDay = () => {
+    const candidates = Object.values(entriesMap)
+      .filter((e) => {
+        if (e.date >= selectedDate) return false;
+        const hasIntake =
+          (e.proteinG ?? 0) > 0 ||
+          (e.carbsMealG ?? 0) > 0 ||
+          (e.carbsEffortG ?? 0) > 0 ||
+          (e.fatG ?? 0) > 0 ||
+          (e.directKcal ?? 0) > 0 ||
+          (e.intakeEntriesJson?.length ?? 0) > 0;
+        return hasIntake;
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    const source = candidates[0];
+    if (!source) {
+      setCopyBanner("Aucune journée précédente avec apports à copier.");
+      setTimeout(() => setCopyBanner(null), 3000);
+      return;
+    }
+
+    const clonedEntries = (source.intakeEntriesJson ?? []).map((item, idx) => ({
+      ...item,
+      id: `copy-${Date.now()}-${idx}`,
+      createdAt: new Date().toISOString(),
+    }));
+
+    persistDayPatch(
+      selectedDate,
+      {
+        proteinG: source.proteinG,
+        carbsMealG: source.carbsMealG,
+        carbsEffortG: source.carbsEffortG,
+        fatG: source.fatG,
+        directKcal: source.directKcal,
+        intakeEntriesJson: clonedEntries,
+      },
+      { immediate: true }
+    );
+    setCopyBanner(`Apports copiés depuis le ${formatDateLongFr(source.date)}.`);
+    setTimeout(() => setCopyBanner(null), 3000);
+  };
+
+  const dailyPeriPlan = useMemo(
+    () =>
+      computeDailyPeriWorkoutPlan({
+        workoutsOnDate: workoutsByDate[selectedDate] ?? [],
+        todayStr,
+        userSettings: effectiveUserSettings,
+        nutritionSettings: localSettings,
+      }),
+    [workoutsByDate, selectedDate, todayStr, effectiveUserSettings, localSettings]
+  );
+
   const handleUpdateWorkoutOverride = (
     workoutId: number,
     patch: Partial<WorkoutNutritionOverride>
@@ -782,8 +988,14 @@ export function NutritionView({
                 </div>
               )}
 
-              {/* Jauges de progression P / G / L / Total EI */}
-              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {/* Jauges de progression P / G / L / Total EI (+ G effort si séance longue) */}
+              <div
+                className={`mt-3 grid grid-cols-2 gap-2.5 ${
+                  dailyPeriPlan.totalTargetEffortCarbsG > 0
+                    ? "sm:grid-cols-5"
+                    : "sm:grid-cols-4"
+                }`}
+              >
                 {[
                   {
                     label: "Protéines",
@@ -799,6 +1011,17 @@ export function NutritionView({
                     unit: "g",
                     color: MACRO_COLORS.carbs,
                   },
+                  ...(dailyPeriPlan.totalTargetEffortCarbsG > 0
+                    ? [
+                        {
+                          label: "G. intra-effort",
+                          current: Math.round(activeDay.intake.carbsEffortG),
+                          target: dailyPeriPlan.totalTargetEffortCarbsG,
+                          unit: "g",
+                          color: "#f97316",
+                        },
+                      ]
+                    : []),
                   {
                     label: "Lipides",
                     current: Math.round(activeDay.intake.fatG),
@@ -814,20 +1037,21 @@ export function NutritionView({
                     color: "#0ea5e9",
                   },
                 ].map((bar) => {
-                  const pct =
-                    bar.target > 0
-                      ? Math.min(100, Math.round((bar.current / bar.target) * 100))
-                      : 0;
+                  const rawPct =
+                    bar.target > 0 ? Math.round((bar.current / bar.target) * 100) : 0;
+                  const pct = Math.min(100, rawPct);
+                  const excess = bar.current - bar.target;
+                  const isOver = bar.target > 0 && rawPct > 105;
                   return (
                     <div
                       key={bar.label}
                       className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/60"
                     >
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-semibold text-slate-600 dark:text-slate-300">
+                      <div className="flex items-center justify-between gap-1 text-[11px]">
+                        <span className="truncate font-semibold text-slate-600 dark:text-slate-300">
                           {bar.label}
                         </span>
-                        <span className="font-mono font-bold text-slate-900 dark:text-white">
+                        <span className="shrink-0 font-mono font-bold text-slate-900 dark:text-white">
                           {bar.current}/{bar.target}
                           {bar.unit}
                         </span>
@@ -837,10 +1061,19 @@ export function NutritionView({
                           className="h-full rounded-full transition-all"
                           style={{
                             width: `${pct}%`,
-                            backgroundColor: bar.color,
+                            backgroundColor: isOver ? "#f59e0b" : bar.color,
                           }}
                         />
                       </div>
+                      {isOver && (
+                        <div className="mt-1 flex items-center justify-between text-[9px] font-bold text-amber-600 dark:text-amber-400">
+                          <span>{rawPct} %</span>
+                          <span>
+                            +{excess}
+                            {bar.unit}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -865,11 +1098,20 @@ export function NutritionView({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
+                      onClick={handleCopyPreviousLoggedDay}
+                      title="Copier les apports de la dernière journée saisie"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold text-slate-700 transition hover:border-sky-400 hover:text-sky-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                      Copier hier
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setShowPhotoAnalyzer(true)}
                       className="inline-flex items-center gap-1 rounded-lg bg-sky-500/12 px-2.5 py-1 text-xs font-bold text-sky-700 transition hover:bg-sky-500/20 dark:text-sky-300"
                     >
                       <Camera className="h-3.5 w-3.5" />
-                      Photo assiette (IA)
+                      Photo (IA)
                     </button>
                     <button
                       type="button"
@@ -877,10 +1119,161 @@ export function NutritionView({
                       className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/12 px-2.5 py-1 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Ajouter repas / ravito
+                      Repas / ravito
                     </button>
                   </div>
                 </div>
+
+                {copyBanner && (
+                  <div className="mb-2.5 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1.5 text-[11px] font-medium text-sky-800 dark:text-sky-200">
+                    {copyBanner}
+                  </div>
+                )}
+
+                {/* Barre saisie texte libre IA */}
+                <form onSubmit={(e) => void handleAnalyzeFreeText(e)} className="mb-3">
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={aiTextInput}
+                      onChange={(e) => setAiTextInput(e.target.value)}
+                      placeholder="Saisie rapide IA : « 2 œufs, 80g flocons d'avoine, 1 banane »..."
+                      className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                    <button
+                      type="submit"
+                      disabled={aiTextLoading || aiTextInput.trim().length < 3}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-sky-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-sky-500 disabled:opacity-50"
+                    >
+                      {aiTextLoading ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      Estimer IA
+                    </button>
+                  </div>
+                  {aiTextError && (
+                    <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
+                      {aiTextError}
+                    </p>
+                  )}
+                </form>
+
+                {/* Prévisualisation estimation texte libre IA */}
+                {aiTextPreview && (
+                  <div className="mb-3 space-y-2 rounded-xl border border-sky-500/35 bg-sky-500/[0.06] p-3 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-slate-900 dark:text-white">
+                          {aiTextPreview.mealTitle}
+                        </p>
+                        <p className="font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                          ~{aiTextPreview.totalKcal} kcal • P:{aiTextPreview.proteinG}g • G repas:
+                          {aiTextPreview.carbsMealG}g
+                          {aiTextPreview.carbsEffortG > 0
+                            ? ` • G effort:${aiTextPreview.carbsEffortG}g`
+                            : ""}{" "}
+                          • L:{aiTextPreview.fatG}g
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setAiTextPreview(null)}
+                        className="text-slate-400 hover:text-slate-700"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                    {aiTextPreview.notes && (
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        {aiTextPreview.notes}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleQuickAddEntry({
+                            label: aiTextPreview.mealTitle,
+                            proteinG: aiTextPreview.proteinG,
+                            carbsMealG: aiTextPreview.carbsMealG,
+                            carbsEffortG: aiTextPreview.carbsEffortG,
+                            fatG: aiTextPreview.fatG,
+                          });
+                          setAiTextPreview(null);
+                          setAiTextInput("");
+                        }}
+                        className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-bold text-white hover:bg-emerald-500"
+                      >
+                        Ajouter au jour
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void handleSaveFavorite({
+                            label: aiTextPreview.mealTitle,
+                            proteinG: aiTextPreview.proteinG,
+                            carbsMealG: aiTextPreview.carbsMealG,
+                            carbsEffortG: aiTextPreview.carbsEffortG,
+                            fatG: aiTextPreview.fatG,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-400/50 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300"
+                      >
+                        <Star className="h-3 w-3" />
+                        Sauver en favori
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Mes favoris enregistrés (1 clic) */}
+                {favorites.length > 0 && (
+                  <div className="mb-3 space-y-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
+                      ★ Mes repas favoris (1 clic)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {favorites.map((fav) => (
+                        <div
+                          key={fav.id}
+                          className="inline-flex items-center rounded-lg border border-amber-400/40 bg-amber-500/10 text-[11px]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleQuickAddEntry({
+                                label: fav.label,
+                                proteinG: fav.proteinG,
+                                carbsMealG: fav.carbsMealG,
+                                carbsEffortG: fav.carbsEffortG,
+                                fatG: fav.fatG,
+                                directKcal: fav.directKcal,
+                              })
+                            }
+                            className="px-2 py-1 font-semibold text-amber-900 hover:text-emerald-700 dark:text-amber-200"
+                            title={
+                              fav.directKcal > 0
+                                ? `${fav.directKcal} kcal`
+                                : `P:${fav.proteinG}g G:${fav.carbsMealG + fav.carbsEffortG}g L:${fav.fatG}g`
+                            }
+                          >
+                            + {fav.label}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteFavorite(fav.id)}
+                            aria-label={`Supprimer favori ${fav.label}`}
+                            className="pr-1.5 text-amber-700/60 hover:text-rose-600 dark:text-amber-300/60"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Presets rapides en 1 clic */}
                 <div className="mb-3 flex flex-wrap gap-1.5">
@@ -1262,37 +1655,169 @@ export function NutritionView({
                   </div>
                 </div>
 
-                {/* Journal léger des ajouts rapides de la journée */}
+                {/* Journal léger des ajouts rapides de la journée (édition inline + favori) */}
                 {activeDay.intakeEntries.length > 0 && (
-                  <div className="mt-3 space-y-1 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+                  <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
                     <span className="text-[10px] font-semibold uppercase text-slate-400">
                       Ajouts enregistrés aujourd&apos;hui
                     </span>
-                    {activeDay.intakeEntries.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1 text-xs dark:bg-slate-950"
-                      >
-                        <span className="font-medium text-slate-700 dark:text-slate-200">
-                          {item.label}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[11px] text-slate-500">
-                            {item.directKcal && item.directKcal > 0
-                              ? `${Math.round(item.directKcal)} kcal`
-                              : `P:${item.proteinG} G:${item.carbsMealG + item.carbsEffortG} L:${item.fatG}g`}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveQuickEntry(item.id)}
-                            className="text-slate-400 hover:text-rose-500"
-                            title="Retirer cet ajout"
+                    {activeDay.intakeEntries.map((item) => {
+                      const isEditing = editingEntryId === item.id && editDraft !== null;
+                      if (isEditing) {
+                        return (
+                          <div
+                            key={item.id}
+                            className="space-y-2 rounded-xl border border-sky-500/40 bg-sky-500/5 p-2.5 text-xs"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                            <input
+                              type="text"
+                              value={editDraft.label}
+                              onChange={(e) =>
+                                setEditDraft({ ...editDraft, label: e.target.value })
+                              }
+                              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            />
+                            <div className="grid grid-cols-5 gap-1.5">
+                              <input
+                                type="number"
+                                min={0}
+                                placeholder="P"
+                                value={editDraft.proteinG}
+                                onChange={(e) =>
+                                  setEditDraft({ ...editDraft, proteinG: e.target.value })
+                                }
+                                title="Protéines (g)"
+                                className="rounded-lg border border-slate-300 bg-white px-1.5 py-1 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                placeholder="Gm"
+                                value={editDraft.carbsMealG}
+                                onChange={(e) =>
+                                  setEditDraft({ ...editDraft, carbsMealG: e.target.value })
+                                }
+                                title="Glucides repas (g)"
+                                className="rounded-lg border border-slate-300 bg-white px-1.5 py-1 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                placeholder="Ge"
+                                value={editDraft.carbsEffortG}
+                                onChange={(e) =>
+                                  setEditDraft({ ...editDraft, carbsEffortG: e.target.value })
+                                }
+                                title="Glucides effort (g)"
+                                className="rounded-lg border border-slate-300 bg-white px-1.5 py-1 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                placeholder="L"
+                                value={editDraft.fatG}
+                                onChange={(e) =>
+                                  setEditDraft({ ...editDraft, fatG: e.target.value })
+                                }
+                                title="Lipides (g)"
+                                className="rounded-lg border border-slate-300 bg-white px-1.5 py-1 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                              />
+                              <input
+                                type="number"
+                                min={0}
+                                placeholder="kcal"
+                                value={editDraft.directKcal}
+                                onChange={(e) =>
+                                  setEditDraft({ ...editDraft, directKcal: e.target.value })
+                                }
+                                title="Calories directes (kcal)"
+                                className="rounded-lg border border-slate-300 bg-white px-1.5 py-1 font-mono text-[11px] dark:border-slate-700 dark:bg-slate-900"
+                              />
+                            </div>
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingEntryId(null);
+                                  setEditDraft(null);
+                                }}
+                                className="rounded-md px-2 py-1 text-[11px] text-slate-500"
+                              >
+                                Annuler
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSaveEditedEntry}
+                                className="rounded-md bg-sky-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                              >
+                                Valider
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1 text-xs dark:bg-slate-950"
+                        >
+                          <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                            {item.label}
+                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="font-mono text-[11px] text-slate-500">
+                              {item.directKcal && item.directKcal > 0
+                                ? `${Math.round(item.directKcal)} kcal`
+                                : `P:${item.proteinG} G:${item.carbsMealG + item.carbsEffortG} L:${item.fatG}g`}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleSaveFavorite({
+                                  label: item.label,
+                                  proteinG: item.proteinG,
+                                  carbsMealG: item.carbsMealG,
+                                  carbsEffortG: item.carbsEffortG,
+                                  fatG: item.fatG,
+                                  directKcal: item.directKcal ?? 0,
+                                })
+                              }
+                              className="text-slate-400 hover:text-amber-500"
+                              title="Enregistrer comme favori"
+                            >
+                              <Star className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingEntryId(item.id);
+                                setEditDraft({
+                                  label: item.label,
+                                  proteinG: String(item.proteinG),
+                                  carbsMealG: String(item.carbsMealG),
+                                  carbsEffortG: String(item.carbsEffortG),
+                                  fatG: String(item.fatG),
+                                  directKcal: String(item.directKcal ?? 0),
+                                });
+                              }}
+                              className="text-slate-400 hover:text-sky-500"
+                              title="Modifier cet ajout"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveQuickEntry(item.id)}
+                              className="text-slate-400 hover:text-rose-500"
+                              title="Retirer cet ajout"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>
@@ -1394,11 +1919,35 @@ export function NutritionView({
                       <option value="-350">Sèche contrôlée (-350 kcal)</option>
                       <option value="250">Surplus / Recharge (+250 kcal)</option>
                       <option value="500">Carb-loading course (+500 kcal)</option>
+                      {![0, -200, -350, 250, 500].includes(activeDay.targetDeltaKcal) && (
+                        <option value={String(activeDay.targetDeltaKcal)}>
+                          Personnalisé ({activeDay.targetDeltaKcal >= 0 ? "+" : ""}
+                          {activeDay.targetDeltaKcal} kcal)
+                        </option>
+                      )}
                     </select>
                     <span className="text-[10px] text-slate-400">
                       Cible = {Math.round(rec.targetCalories)} kcal
                     </span>
                   </div>
+                </div>
+
+                {/* Note nutritionnelle du jour */}
+                <div className="mt-3">
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Notes nutrition / digestion / ressenti énergétique
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ex. Bonne tolérance aux 60g/h, faim en soirée, hydratation 2,5 L..."
+                    value={currentEntry?.notes ?? ""}
+                    onChange={(e) =>
+                      void persistDayPatch(selectedDate, {
+                        notes: e.target.value || null,
+                      })
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  />
                 </div>
 
                 {/* Anti double-comptage Pas montre vs Course / Marche MET */}
@@ -1657,8 +2206,71 @@ export function NutritionView({
                     Basé sur {activeDay.weightKg.toFixed(1)} kg
                   </span>
                 </div>
-                <MacroDonutChart recommendation={rec} />
+                <MacroDonutChart
+                  recommendation={rec}
+                  actualIntake={{
+                    hasLogged: activeDay.hasLoggedIntake,
+                    proteinG: activeDay.intake.proteinG,
+                    carbsG: totalActualCarbs,
+                    fatG: activeDay.intake.fatG,
+                    energyIntakeKcal: actual.energyIntakeKcal,
+                  }}
+                />
               </section>
+
+              {/* Protocole Péri-Entraînement du jour (avant / pendant / après) */}
+              {dailyPeriPlan.sessions.length > 0 && (
+                <section className="rounded-2xl border border-orange-500/25 bg-orange-500/[0.04] p-4 shadow-xs dark:border-orange-500/30 dark:bg-orange-500/10">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Zap className="h-4 w-4 text-orange-500" />
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                        Protocole Péri-Entraînement (Coaching)
+                      </h3>
+                    </div>
+                    {dailyPeriPlan.totalTargetEffortCarbsG > 0 && (
+                      <span className="rounded-md bg-orange-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-orange-700 dark:text-orange-300">
+                        Cible G. effort : {Math.round(activeDay.intake.carbsEffortG)} /{" "}
+                        {dailyPeriPlan.totalTargetEffortCarbsG} g
+                      </span>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    {dailyPeriPlan.sessions.map((s) => (
+                      <div
+                        key={s.workoutId}
+                        className="rounded-xl border border-slate-200/80 bg-white/90 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-900/90"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900 dark:text-white">
+                            {s.title}
+                          </span>
+                          <span className="font-mono text-[11px] font-semibold text-orange-600 dark:text-orange-400">
+                            {s.durationMin} min • ~{s.netSportKcal} kcal net
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                          {s.protocolSummary}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px]">
+                          {s.preCarbsG > 0 && (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                              Avant (-2h) : ~{s.preCarbsG}g G
+                            </span>
+                          )}
+                          <span className="rounded bg-orange-500/12 px-1.5 py-0.5 font-mono font-semibold text-orange-700 dark:text-orange-300">
+                            Pendant : {s.intraCarbsPerHourG}g/h ({s.intraTotalCarbsG}g) •{" "}
+                            {s.hydrationMlPerHour}ml/h
+                          </span>
+                          <span className="rounded bg-emerald-500/12 px-1.5 py-0.5 font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                            Récup (+30m) : {s.postCarbsG}g G + {s.postProteinG}g P
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div className="mb-3 flex items-center justify-between">

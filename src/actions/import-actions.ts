@@ -3,11 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
+import { ensureExtendedTables } from "@/db/ensure-tables";
 import { thresholdHistory, workouts, workoutStreams } from "@/db/schema";
 import { parseActivityBuffer } from "@/lib/parsers/activity-parser";
+import type { ParsedActivity } from "@/lib/parsers/fit-parser";
 import { computePhysiologicalMetrics } from "@/lib/metrics";
 import { computeWorkoutPrecomputedAnalytics } from "@/lib/analytics";
 import { resolveSettingsAtDate } from "@/lib/zones";
+import { requireCurrentUser } from "@/lib/auth";
+import {
+  findSemanticDuplicate,
+  pickBestMatchingPlannedWorkout,
+} from "@/lib/import-dedup";
 import { getUserSettings } from "./workout-actions";
 
 export interface ImportSingleResult {
@@ -26,34 +33,83 @@ function isGenericParsedTitle(title: string): boolean {
   );
 }
 
-export async function ingestWorkoutBuffer(params: {
-  buffer: Buffer;
+export async function ingestNormalizedActivity(params: {
+  userId: number;
+  parsed: ParsedActivity;
+  fileHash: string;
+  sourceLabel: string;
   filename: string;
-  source: "coros_ios" | "manual_upload";
+  formatLabel: string;
   skipRevalidate?: boolean;
 }): Promise<ImportSingleResult> {
-  try {
-    const { parsed, fileHash, detectedFormat } = parseActivityBuffer(params.buffer, params.filename);
+  ensureExtendedTables();
+  const { userId, parsed, fileHash } = params;
 
-    // 1. Vérification déduplication SHA-256
-    const existing = await db
+  try {
+    // 1. Déduplication exacte par (userId, fileHash)
+    const existingByHash = await db
       .select({ id: workouts.id, title: workouts.title })
       .from(workouts)
-      .where(eq(workouts.fileHash, fileHash))
+      .where(and(eq(workouts.userId, userId), eq(workouts.fileHash, fileHash)))
       .limit(1);
 
-    if (existing.length > 0) {
+    if (existingByHash.length > 0) {
       return {
         filename: params.filename,
         status: "duplicate",
-        message: `Activité déjà importée (#${existing[0].id} — ${existing[0].title}).`,
-        workoutId: existing[0].id,
+        message: `Activité déjà importée (#${existingByHash[0].id} — ${existingByHash[0].title}).`,
+        workoutId: existingByHash[0].id,
+      };
+    }
+
+    // 1b. Déduplication sémantique inter-sources (ex. FIT COROS + Strava le même jour)
+    const sameDayCompleted = await db
+      .select({
+        id: workouts.id,
+        title: workouts.title,
+        date: workouts.date,
+        sport: workouts.sport,
+        actualDurationSec: workouts.actualDurationSec,
+        actualDistanceM: workouts.actualDistanceM,
+        source: workouts.source,
+      })
+      .from(workouts)
+      .where(
+        and(
+          eq(workouts.userId, userId),
+          eq(workouts.date, parsed.date),
+          eq(workouts.sport, parsed.sport),
+          eq(workouts.status, "completed")
+        )
+      );
+
+    const semanticMatch = findSemanticDuplicate(
+      {
+        date: parsed.date,
+        sport: parsed.sport,
+        durationSec: parsed.durationSec,
+        distanceM: parsed.distanceM,
+      },
+      sameDayCompleted
+    );
+
+    if (semanticMatch) {
+      return {
+        filename: params.filename,
+        status: "duplicate",
+        message: `Doublon sémantique détecté avec « ${semanticMatch.title} » (#${semanticMatch.id}).`,
+        workoutId: semanticMatch.id,
       };
     }
 
     const [settings, historyRows] = await Promise.all([
-      getUserSettings(),
-      db.select().from(thresholdHistory).orderBy(desc(thresholdHistory.id)).limit(50),
+      getUserSettings(userId),
+      db
+        .select()
+        .from(thresholdHistory)
+        .where(eq(thresholdHistory.userId, userId))
+        .orderBy(desc(thresholdHistory.id))
+        .limit(50),
     ]);
     const settingsAtDate = resolveSettingsAtDate(parsed.date, settings, historyRows);
     const fullStreams = parsed.rawStreams ?? parsed.streams;
@@ -70,25 +126,29 @@ export async function ingestWorkoutBuffer(params: {
       settings: settingsAtDate,
     });
 
-    // 2. Rapprochement automatique Planifié <-> Réalisé :
-    // Si exactement 1 séance planifiée existe le même jour et dans la même discipline, on fusionne !
+    // 2. Rapprochement automatique Planifié <-> Réalisé (compatible bi-quotidien)
     const matchingPlanned = await db
       .select()
       .from(workouts)
       .where(
         and(
+          eq(workouts.userId, userId),
           eq(workouts.date, parsed.date),
           eq(workouts.sport, parsed.sport),
           eq(workouts.status, "planned")
         )
       );
 
-    if (matchingPlanned.length === 1) {
-      const target = matchingPlanned[0];
-      const finalTitle = isGenericParsedTitle(parsed.title) ? target.title : parsed.title;
+    const targetPlanned = pickBestMatchingPlannedWorkout(
+      { durationSec: parsed.durationSec, distanceM: parsed.distanceM },
+      matchingPlanned
+    );
+
+    if (targetPlanned) {
+      const finalTitle = isGenericParsedTitle(parsed.title) ? targetPlanned.title : parsed.title;
 
       const mergedSnapshot = {
-        ...target,
+        ...targetPlanned,
         title: finalTitle,
         status: "completed" as const,
         actualDurationSec: parsed.durationSec > 0 ? parsed.durationSec : null,
@@ -113,7 +173,7 @@ export async function ingestWorkoutBuffer(params: {
         .set({
           title: finalTitle,
           status: "completed",
-          source: `${params.source}_${detectedFormat}`,
+          source: params.sourceLabel,
           fileHash,
           actualDurationSec: parsed.durationSec > 0 ? parsed.durationSec : null,
           actualDistanceM: parsed.distanceM ?? null,
@@ -127,12 +187,12 @@ export async function ingestWorkoutBuffer(params: {
           intensityFactor: physio.intensityFactor ?? null,
           analyticsJson,
         })
-        .where(eq(workouts.id, target.id));
+        .where(and(eq(workouts.id, targetPlanned.id), eq(workouts.userId, userId)));
 
       if (parsed.streams.length > 0) {
-        await db.delete(workoutStreams).where(eq(workoutStreams.workoutId, target.id));
+        await db.delete(workoutStreams).where(eq(workoutStreams.workoutId, targetPlanned.id));
         await db.insert(workoutStreams).values({
-          workoutId: target.id,
+          workoutId: targetPlanned.id,
           pointsJson: parsed.streams,
         });
       }
@@ -145,8 +205,8 @@ export async function ingestWorkoutBuffer(params: {
         filename: params.filename,
         status: "imported",
         mergedWithPlanned: true,
-        message: `Rapprochée de « ${target.title} » (${detectedFormat.toUpperCase()}, TSS: ${physio.tss ?? "N/A"}).`,
-        workoutId: target.id,
+        message: `Rapprochée de « ${targetPlanned.title} » (${params.formatLabel}, TSS: ${physio.tss ?? "N/A"}).`,
+        workoutId: targetPlanned.id,
       };
     }
 
@@ -158,7 +218,7 @@ export async function ingestWorkoutBuffer(params: {
       sport: parsed.sport,
       date: parsed.date,
       status: "completed" as const,
-      source: `${params.source}_${detectedFormat}`,
+      source: params.sourceLabel,
       fileHash,
       description: null,
       plannedDurationSec: null,
@@ -189,11 +249,12 @@ export async function ingestWorkoutBuffer(params: {
     const inserted = await db
       .insert(workouts)
       .values({
+        userId,
         title: parsed.title,
         sport: parsed.sport,
         date: parsed.date,
         status: "completed",
-        source: `${params.source}_${detectedFormat}`,
+        source: params.sourceLabel,
         fileHash,
         description: null,
         plannedDurationSec: null,
@@ -235,13 +296,16 @@ export async function ingestWorkoutBuffer(params: {
       filename: params.filename,
       status: "imported",
       mergedWithPlanned: false,
-      message: `${parsed.title} importée (${detectedFormat.toUpperCase()}, TSS: ${physio.tss ?? "N/A"}).`,
+      message: `${parsed.title} importée (${params.formatLabel}, TSS: ${physio.tss ?? "N/A"}).`,
       workoutId: newId,
     };
   } catch (err) {
     const errCode = (err as { code?: string })?.code;
     const msg = err instanceof Error ? err.message : "Erreur inconnue lors du parsing.";
-    if (errCode === "SQLITE_CONSTRAINT_UNIQUE" || /UNIQUE constraint failed: workouts\.file_hash/i.test(msg)) {
+    if (
+      errCode === "SQLITE_CONSTRAINT_UNIQUE" ||
+      /UNIQUE constraint failed: workouts\./i.test(msg)
+    ) {
       return {
         filename: params.filename,
         status: "duplicate",
@@ -256,7 +320,38 @@ export async function ingestWorkoutBuffer(params: {
   }
 }
 
+export async function ingestWorkoutBuffer(params: {
+  buffer: Buffer;
+  filename: string;
+  source: "coros_ios" | "manual_upload";
+  userId?: number;
+  skipRevalidate?: boolean;
+}): Promise<ImportSingleResult> {
+  try {
+    const userId = params.userId ?? (await requireCurrentUser()).id;
+    const { parsed, fileHash, detectedFormat } = parseActivityBuffer(params.buffer, params.filename);
+
+    return await ingestNormalizedActivity({
+      userId,
+      parsed,
+      fileHash,
+      sourceLabel: `${params.source}_${detectedFormat}`,
+      filename: params.filename,
+      formatLabel: detectedFormat.toUpperCase(),
+      skipRevalidate: params.skipRevalidate,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Erreur inconnue lors du parsing.";
+    return {
+      filename: params.filename,
+      status: "error",
+      message: msg,
+    };
+  }
+}
+
 export async function importWorkoutFilesAction(formData: FormData): Promise<ImportSingleResult[]> {
+  const user = await requireCurrentUser();
   const files = formData.getAll("files");
   const results: ImportSingleResult[] = [];
   let importedCount = 0;
@@ -269,6 +364,7 @@ export async function importWorkoutFilesAction(formData: FormData): Promise<Impo
         buffer,
         filename: item.name,
         source: "manual_upload",
+        userId: user.id,
         skipRevalidate: true,
       });
       if (res.status === "imported") {

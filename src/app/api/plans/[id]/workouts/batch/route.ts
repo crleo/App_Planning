@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
+import { ensureExtendedTables } from "@/db/ensure-tables";
 import { trainingPlans, planWorkouts, workouts } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { requireApiUser } from "@/lib/auth";
 import { normalizeSportKey } from "@/lib/physiology/plannerEngine";
 import type { SportType, WorkoutStep } from "@/lib/types";
 
@@ -35,6 +37,11 @@ export async function POST(
   context: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
+    ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+    const userId = auth.user.id;
+
     const resolvedParams = await Promise.resolve(context.params);
     const planId = Number(resolvedParams.id);
     const body = await req.json();
@@ -50,7 +57,7 @@ export async function POST(
     const [plan] = await db
       .select()
       .from(trainingPlans)
-      .where(eq(trainingPlans.id, planId));
+      .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)));
 
     if (!plan) {
       return NextResponse.json({ error: "Plan introuvable." }, { status: 404 });
@@ -69,6 +76,7 @@ export async function POST(
           const realInserted = tx
             .insert(workouts)
             .values({
+              userId,
               date: s.scheduledDate,
               sport: sportKey,
               title: s.title,
@@ -131,6 +139,11 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
+    ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+    const userId = auth.user.id;
+
     const resolvedParams = await Promise.resolve(context.params);
     const planId = Number(resolvedParams.id);
     const { searchParams } = new URL(req.url);
@@ -138,6 +151,15 @@ export async function DELETE(
 
     if (!sessionId) {
       return NextResponse.json({ error: "sessionId requis" }, { status: 400 });
+    }
+
+    const [plan] = await db
+      .select({ id: trainingPlans.id })
+      .from(trainingPlans)
+      .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)))
+      .limit(1);
+    if (!plan) {
+      return NextResponse.json({ error: "Plan introuvable." }, { status: 404 });
     }
 
     db.transaction((tx) => {
@@ -150,7 +172,7 @@ export async function DELETE(
       if (target && target.planId === planId) {
         if (target.linkedWorkoutId) {
           tx.delete(workouts)
-            .where(eq(workouts.id, target.linkedWorkoutId))
+            .where(and(eq(workouts.id, target.linkedWorkoutId), eq(workouts.userId, userId)))
             .run();
         }
         tx.delete(planWorkouts).where(eq(planWorkouts.id, sessionId)).run();

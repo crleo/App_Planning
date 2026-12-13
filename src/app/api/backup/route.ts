@@ -1,16 +1,19 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { NextRequest, NextResponse } from "next/server";
+import { eq, inArray } from "drizzle-orm";
 import { db, sqlite } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import {
-  aiConversations,
-  aiMessages,
   dailyNutrition,
   dailyWellness,
   exercises,
+  nutritionFavorites,
   nutritionSettings,
+  planBlocks,
   planWorkouts,
   racePlans,
   thresholdHistory,
@@ -19,63 +22,74 @@ import {
   workouts,
   workoutTemplates,
 } from "@/db/schema";
+import { requireApiUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
-    const format = req.nextUrl.searchParams.get("format") ?? "sqlite";
+    const format = req.nextUrl.searchParams.get("format") ?? "json";
     const stamp = new Date().toISOString().slice(0, 10);
+    const userId = auth.user.id;
 
     if (format === "json") {
       const [
         settingsRows,
         workoutRows,
         planRows,
-        planWorkoutRows,
         racePlanRows,
         exerciseRows,
         wellnessRows,
         templateRows,
         thresholdRows,
-        convRows,
-        msgRows,
         nutritionSettingsRows,
         dailyNutritionRows,
+        favoritesRows,
       ] = await Promise.all([
-        db.select().from(userSettings),
-        db.select().from(workouts),
-        db.select().from(trainingPlans),
-        db.select().from(planWorkouts),
-        db.select().from(racePlans),
+        db.select().from(userSettings).where(eq(userSettings.id, userId)),
+        db.select().from(workouts).where(eq(workouts.userId, userId)),
+        db.select().from(trainingPlans).where(eq(trainingPlans.userId, userId)),
+        db.select().from(racePlans).where(eq(racePlans.userId, userId)),
         db.select().from(exercises),
-        db.select().from(dailyWellness),
-        db.select().from(workoutTemplates),
-        db.select().from(thresholdHistory),
-        db.select().from(aiConversations),
-        db.select().from(aiMessages),
-        db.select().from(nutritionSettings),
-        db.select().from(dailyNutrition),
+        db.select().from(dailyWellness).where(eq(dailyWellness.userId, userId)),
+        db.select().from(workoutTemplates).where(eq(workoutTemplates.userId, userId)),
+        db.select().from(thresholdHistory).where(eq(thresholdHistory.userId, userId)),
+        db.select().from(nutritionSettings).where(eq(nutritionSettings.id, userId)),
+        db.select().from(dailyNutrition).where(eq(dailyNutrition.userId, userId)),
+        db.select().from(nutritionFavorites).where(eq(nutritionFavorites.userId, userId)),
       ]);
+
+      const planIds = planRows.map((p) => p.id);
+      const [planBlockRows, planWorkoutRows] =
+        planIds.length > 0
+          ? await Promise.all([
+              db.select().from(planBlocks).where(inArray(planBlocks.planId, planIds)),
+              db.select().from(planWorkouts).where(inArray(planWorkouts.planId, planIds)),
+            ])
+          : [[], []];
 
       const snapshot = {
         exportedAt: new Date().toISOString(),
         app: "PlanSport (veloxlog)",
+        account: { email: auth.user.email, name: auth.user.name },
         userSettings: settingsRows,
         nutritionSettings: nutritionSettingsRows,
         workouts: workoutRows,
         trainingPlans: planRows,
+        planBlocks: planBlockRows,
         planWorkouts: planWorkoutRows,
         racePlans: racePlanRows,
         exercises: exerciseRows,
         dailyWellness: wellnessRows,
         dailyNutrition: dailyNutritionRows,
+        nutritionFavorites: favoritesRows,
         workoutTemplates: templateRows,
         thresholdHistory: thresholdRows,
-        aiConversations: convRows,
-        aiMessages: msgRows,
       };
 
       const jsonText = JSON.stringify(snapshot, null, 2);
@@ -89,28 +103,45 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Sauvegarde SQLite cohérente à chaud via better-sqlite3 .backup()
-    const tmpFile = path.join(os.tmpdir(), `plansport-backup-${Date.now()}.db`);
-    try {
-      await sqlite.backup(tmpFile);
-      const buffer = fs.readFileSync(tmpFile);
-      return new NextResponse(buffer, {
-        status: 200,
-        headers: {
-          "Content-Type": "application/x-sqlite3",
-          "Content-Disposition": `attachment; filename="plansport-training-${stamp}.db"`,
-          "Content-Length": String(buffer.length),
-          "Cache-Control": "no-store",
+    // Export SQLite complet réservé exclusivement au propriétaire de l'instance
+    if (auth.user.role !== "owner") {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "L'export binaire SQLite complet est réservé à l'administrateur. Utilisez format=json pour vos données personnelles.",
         },
-      });
-    } finally {
-      if (fs.existsSync(tmpFile)) {
-        fs.unlinkSync(tmpFile);
-      }
+        { status: 403 }
+      );
     }
+
+    const tmpFile = path.join(os.tmpdir(), `plansport-backup-${crypto.randomUUID()}.db`);
+    await sqlite.backup(tmpFile);
+    const stat = fs.statSync(tmpFile);
+    const nodeStream = fs.createReadStream(tmpFile);
+
+    const cleanup = () => {
+      fs.unlink(tmpFile, () => {});
+    };
+    nodeStream.on("close", cleanup);
+    nodeStream.on("error", cleanup);
+
+    const webStream = Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
+
+    return new NextResponse(webStream, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/x-sqlite3",
+        "Content-Disposition": `attachment; filename="plansport-training-${stamp}.db"`,
+        "Content-Length": String(stat.size),
+        "Cache-Control": "no-store",
+      },
+    });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Erreur lors de la sauvegarde.";
     console.error("[PlanSport][GET /api/backup]", err);
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+    return NextResponse.json(
+      { ok: false, error: "Erreur lors de la sauvegarde." },
+      { status: 500 }
+    );
   }
 }

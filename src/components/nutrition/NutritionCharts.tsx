@@ -42,8 +42,16 @@ const BREAKDOWN_COLORS: Record<DejBreakdownItem["key"], string> = {
 
 export function MacroDonutChart({
   recommendation,
+  actualIntake,
 }: {
   recommendation: NutritionRecommendationResult;
+  actualIntake?: {
+    hasLogged: boolean;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+    energyIntakeKcal: number;
+  };
 }) {
   const [mounted, setMounted] = useState(false);
   const isDark = useIsDarkTheme();
@@ -57,6 +65,7 @@ export function MacroDonutChart({
       key: "carbs",
       name: "Glucides",
       grams: Math.round(recommendation.carbs.grams),
+      actualGrams: actualIntake?.hasLogged ? Math.round(actualIntake.carbsG) : null,
       kcal: Math.round(recommendation.carbs.kcal),
       pct: Math.round(recommendation.carbs.pctOfTarget * 1000) / 10,
       gPerKg: recommendation.carbs.gPerKg.toFixed(1),
@@ -66,6 +75,7 @@ export function MacroDonutChart({
       key: "fat",
       name: "Lipides",
       grams: Math.round(recommendation.fat.grams),
+      actualGrams: actualIntake?.hasLogged ? Math.round(actualIntake.fatG) : null,
       kcal: Math.round(recommendation.fat.kcal),
       pct: Math.round(recommendation.fat.pctOfTarget * 1000) / 10,
       gPerKg: recommendation.fat.gPerKg.toFixed(2),
@@ -75,6 +85,7 @@ export function MacroDonutChart({
       key: "protein",
       name: "Protéines",
       grams: Math.round(recommendation.protein.grams),
+      actualGrams: actualIntake?.hasLogged ? Math.round(actualIntake.proteinG) : null,
       kcal: Math.round(recommendation.protein.kcal),
       pct: Math.round(recommendation.protein.pctOfTarget * 1000) / 10,
       gPerKg: recommendation.protein.gPerKg.toFixed(2),
@@ -133,35 +144,65 @@ export function MacroDonutChart({
       </div>
 
       <div className="space-y-2 sm:col-span-3">
-        {slices.map((s) => (
-          <div
-            key={s.key}
-            className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60"
-          >
-            <div className="flex items-center gap-2.5">
-              <span
-                className="h-3 w-3 shrink-0 rounded-full"
-                style={{ backgroundColor: s.color }}
-              />
-              <div>
-                <p className="text-xs font-bold text-slate-900 dark:text-white">
-                  {s.name}
-                </p>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400">
-                  {s.gPerKg} g/kg • {s.kcal} kcal
-                </p>
+        {slices.map((s) => {
+          const ratio =
+            s.actualGrams !== null && s.grams > 0 ? s.actualGrams / s.grams : null;
+          const barWidth = ratio !== null ? Math.min(100, Math.round(ratio * 100)) : 0;
+          const isOver = ratio !== null && ratio > 1.05;
+          return (
+            <div
+              key={s.key}
+              className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="h-3 w-3 shrink-0 rounded-full"
+                    style={{ backgroundColor: s.color }}
+                  />
+                  <div>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      {s.name}
+                    </p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      {s.gPerKg} g/kg • {s.kcal} kcal cible
+                    </p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="font-mono text-xs font-extrabold text-slate-900 dark:text-white">
+                    {s.actualGrams !== null ? (
+                      <>
+                        <span className={isOver ? "text-amber-600 dark:text-amber-400" : ""}>
+                          {s.actualGrams}
+                        </span>
+                        <span className="text-slate-400"> / {s.grams} g</span>
+                      </>
+                    ) : (
+                      `${s.grams} g/j`
+                    )}
+                  </p>
+                  <p className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    {ratio !== null
+                      ? `${Math.round(ratio * 100)} % cible`
+                      : `${s.pct.toFixed(1)} %`}
+                  </p>
+                </div>
               </div>
+              {ratio !== null && (
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${barWidth}%`,
+                      backgroundColor: isOver ? "#f59e0b" : s.color,
+                    }}
+                  />
+                </div>
+              )}
             </div>
-            <div className="text-right">
-              <p className="font-mono text-xs font-extrabold text-slate-900 dark:text-white">
-                {s.grams} g/j
-              </p>
-              <p className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                {s.pct.toFixed(1)} %
-              </p>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

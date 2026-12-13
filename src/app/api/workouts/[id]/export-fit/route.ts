@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { workouts } from "@/db/schema";
+import { requireApiUser } from "@/lib/auth";
 import { getUserSettings } from "@/actions/workout-actions";
 import { encodeWorkoutToFit } from "@/lib/encoders/fit-workout-encoder";
 
@@ -11,6 +12,9 @@ export async function GET(
   _req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   const { id } = await context.params;
   const numericId = Number(id);
 
@@ -18,13 +22,17 @@ export async function GET(
     return NextResponse.json({ error: "Identifiant de séance invalide." }, { status: 400 });
   }
 
-  const rows = await db.select().from(workouts).where(eq(workouts.id, numericId)).limit(1);
+  const rows = await db
+    .select()
+    .from(workouts)
+    .where(and(eq(workouts.id, numericId), eq(workouts.userId, auth.user.id)))
+    .limit(1);
   if (rows.length === 0) {
     return NextResponse.json({ error: "Séance introuvable." }, { status: 404 });
   }
 
   const workout = rows[0];
-  const settings = await getUserSettings();
+  const settings = await getUserSettings(auth.user.id);
 
   const fitBytes = encodeWorkoutToFit({
     title: workout.title,

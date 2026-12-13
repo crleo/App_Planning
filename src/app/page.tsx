@@ -1,16 +1,19 @@
-import { and, desc, gte, lte } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import {
   dailyNutrition,
   dailyWellness,
   exercises,
+  nutritionFavorites,
   racePlans,
   thresholdHistory,
   trainingPlans,
   workouts,
   workoutTemplates,
 } from "@/db/schema";
+import { getCurrentUser } from "@/lib/auth";
 import { getNutritionSettings, getUserSettings } from "@/actions/workout-actions";
 import { addDaysISO, getMondayOfWeek, getWeekDates, toISODateLocal } from "@/lib/date-utils";
 import { buildAnalyticsSummary } from "@/lib/analytics";
@@ -45,6 +48,11 @@ function diffDays(fromIso: string, toIso: string): number {
 
 export default async function HomePage({ searchParams }: HomePageProps) {
   ensureExtendedTables();
+  const currentUser = await getCurrentUser();
+  if (!currentUser) {
+    redirect("/login");
+  }
+  const userId = currentUser.id;
   const params = await searchParams;
   const todayStr = toISODateLocal(new Date());
   const mondayStr = getMondayOfWeek(params.week);
@@ -74,32 +82,65 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     thresholdRows,
     planRows,
     racePlanRows,
+    favoriteRows,
   ] = await Promise.all([
-    getUserSettings(),
-    getNutritionSettings(),
+    getUserSettings(userId),
+    getNutritionSettings(userId),
     db
       .select()
       .from(workouts)
-      .where(and(gte(workouts.date, mondayStr), lte(workouts.date, sundayStr))),
+      .where(
+        and(
+          eq(workouts.userId, userId),
+          gte(workouts.date, mondayStr),
+          lte(workouts.date, sundayStr)
+        )
+      ),
     db
       .select()
       .from(workouts)
-      .where(and(gte(workouts.date, historyStartStr), lte(workouts.date, fourteenDaysAheadStr))),
+      .where(
+        and(
+          eq(workouts.userId, userId),
+          gte(workouts.date, historyStartStr),
+          lte(workouts.date, fourteenDaysAheadStr)
+        )
+      ),
     db.select().from(exercises),
-    db.select().from(workoutTemplates).orderBy(desc(workoutTemplates.id)),
+    db
+      .select()
+      .from(workoutTemplates)
+      .where(eq(workoutTemplates.userId, userId))
+      .orderBy(desc(workoutTemplates.id)),
     db
       .select()
       .from(dailyWellness)
-      .where(gte(dailyWellness.date, nutriFromStr))
+      .where(and(eq(dailyWellness.userId, userId), gte(dailyWellness.date, nutriFromStr)))
       .orderBy(desc(dailyWellness.date)),
     db
       .select()
       .from(dailyNutrition)
-      .where(and(gte(dailyNutrition.date, nutriFromStr), lte(dailyNutrition.date, nutriToStr)))
+      .where(
+        and(
+          eq(dailyNutrition.userId, userId),
+          gte(dailyNutrition.date, nutriFromStr),
+          lte(dailyNutrition.date, nutriToStr)
+        )
+      )
       .orderBy(desc(dailyNutrition.date)),
-    db.select().from(thresholdHistory).orderBy(desc(thresholdHistory.id)).limit(50),
-    db.select().from(trainingPlans),
-    db.select().from(racePlans),
+    db
+      .select()
+      .from(thresholdHistory)
+      .where(eq(thresholdHistory.userId, userId))
+      .orderBy(desc(thresholdHistory.id))
+      .limit(50),
+    db.select().from(trainingPlans).where(eq(trainingPlans.userId, userId)),
+    db.select().from(racePlans).where(eq(racePlans.userId, userId)),
+    db
+      .select()
+      .from(nutritionFavorites)
+      .where(eq(nutritionFavorites.userId, userId))
+      .orderBy(desc(nutritionFavorites.id)),
   ]);
 
   // Pré-calcul / backfill paresseux : 0 stream chargé au SSR dès que les séances sont à jour !
@@ -185,6 +226,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
 
   return (
     <DashboardClient
+      currentUser={currentUser}
       initialTab={initialTab}
       mondayStr={mondayStr}
       weekDates={weekDates}
@@ -197,6 +239,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
       settings={settings}
       nutritionSettings={nutriSettings}
       dailyNutritionHistory={dailyNutritionHistory}
+      nutritionFavorites={favoriteRows}
       racePlanSummaries={racePlanSummaries}
       exercisesLibrary={allExercises}
       templates={templates}

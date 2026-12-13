@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { db } from "@/db";
+import { ensureExtendedTables } from "@/db/ensure-tables";
 import { trainingPlans, planWorkouts, workouts } from "@/db/schema";
 import { and, eq } from "drizzle-orm";
+import { requireApiUser } from "@/lib/auth";
 import { normalizeSportKey } from "@/lib/physiology/plannerEngine";
 import type { WorkoutStep } from "@/lib/types";
 
@@ -23,6 +25,11 @@ export async function POST(
   context: { params: Promise<{ id: string }> | { id: string } }
 ) {
   try {
+    ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+    const userId = auth.user.id;
+
     const resolvedParams = await Promise.resolve(context.params);
     const planId = Number(resolvedParams.id);
     const body = await req.json();
@@ -31,7 +38,7 @@ export async function POST(
     const [plan] = await db
       .select()
       .from(trainingPlans)
-      .where(eq(trainingPlans.id, planId));
+      .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)));
 
     if (!plan) {
       return NextResponse.json({ error: "Plan introuvable" }, { status: 404 });
@@ -52,6 +59,7 @@ export async function POST(
           const inserted = tx
             .insert(workouts)
             .values({
+              userId,
               date: s.scheduledDate,
               sport: normalizeSportKey(s.sport),
               title: s.title,
@@ -81,7 +89,7 @@ export async function POST(
             validatedAt: nowIso,
             updatedAt: nowIso,
           })
-          .where(eq(trainingPlans.id, planId))
+          .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)))
           .run();
       });
 
@@ -96,6 +104,7 @@ export async function POST(
         tx.delete(workouts)
           .where(
             and(
+              eq(workouts.userId, userId),
               eq(workouts.sourcePlanId, planId),
               eq(workouts.status, "planned")
             )
@@ -113,7 +122,7 @@ export async function POST(
             validatedAt: null,
             updatedAt: nowIso,
           })
-          .where(eq(trainingPlans.id, planId))
+          .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)))
           .run();
       });
 

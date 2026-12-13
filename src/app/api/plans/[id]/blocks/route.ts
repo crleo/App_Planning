@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import { planBlocks, planWorkouts, trainingPlans, workouts } from "@/db/schema";
 import { getUserSettings } from "@/actions/workout-actions";
+import { requireApiUser } from "@/lib/auth";
 import { addDaysISO, getMondayISO } from "@/lib/physiology/plannerEngine";
 import {
   buildStepTargetFromZone,
@@ -345,8 +346,19 @@ export async function GET(
 ) {
   try {
     ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+
     const resolved = await Promise.resolve(context.params);
     const planId = Number(resolved.id);
+    const [plan] = await db
+      .select({ id: trainingPlans.id })
+      .from(trainingPlans)
+      .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, auth.user.id)))
+      .limit(1);
+    if (!plan) {
+      return NextResponse.json({ ok: false, error: "Plan introuvable." }, { status: 404 });
+    }
     const blocks = await db
       .select()
       .from(planBlocks)
@@ -365,6 +377,10 @@ export async function POST(
 ) {
   try {
     ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+    const userId = auth.user.id;
+
     const resolved = await Promise.resolve(context.params);
     const planId = Number(resolved.id);
     const body = (await req.json()) as {
@@ -380,7 +396,7 @@ export async function POST(
     const [plan] = await db
       .select()
       .from(trainingPlans)
-      .where(eq(trainingPlans.id, planId))
+      .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)))
       .limit(1);
 
     if (!plan) {
@@ -420,7 +436,7 @@ export async function POST(
     let generatedCount = 0;
 
     if (body.autoGenerateSessions && focus !== "custom") {
-      const settings = await getUserSettings();
+      const settings = await getUserSettings(userId);
       const zones = resolveAthleteZones(settings);
       const nowIso = new Date().toISOString();
 
@@ -439,6 +455,7 @@ export async function POST(
               const realInserted = tx
                 .insert(workouts)
                 .values({
+                  userId,
                   date: sessionDate,
                   sport: tpl.sport,
                   title: tpl.title,
@@ -497,6 +514,10 @@ export async function DELETE(
 ) {
   try {
     ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+    const userId = auth.user.id;
+
     const resolved = await Promise.resolve(context.params);
     const planId = Number(resolved.id);
     const blockId = Number(req.nextUrl.searchParams.get("blockId"));
@@ -504,6 +525,15 @@ export async function DELETE(
 
     if (!blockId) {
       return NextResponse.json({ ok: false, error: "blockId requis." }, { status: 400 });
+    }
+
+    const [plan] = await db
+      .select({ id: trainingPlans.id })
+      .from(trainingPlans)
+      .where(and(eq(trainingPlans.id, planId), eq(trainingPlans.userId, userId)))
+      .limit(1);
+    if (!plan) {
+      return NextResponse.json({ ok: false, error: "Plan introuvable." }, { status: 404 });
     }
 
     db.transaction((tx) => {
@@ -516,7 +546,9 @@ export async function DELETE(
 
         for (const s of blockSessions) {
           if (s.linkedWorkoutId) {
-            tx.delete(workouts).where(eq(workouts.id, s.linkedWorkoutId)).run();
+            tx.delete(workouts)
+              .where(and(eq(workouts.id, s.linkedWorkoutId), eq(workouts.userId, userId)))
+              .run();
           }
         }
         tx.delete(planWorkouts)

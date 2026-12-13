@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import { racePlans } from "@/db/schema";
+import { requireApiUser } from "@/lib/auth";
 import type {
   NutritionConfig,
   PacingStrategy,
@@ -13,28 +14,17 @@ import type {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function ensureRacePlansTable() {
-  db.run(sql`
-    CREATE TABLE IF NOT EXISTS race_plans (
-      id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-      name TEXT NOT NULL,
-      race_date TEXT,
-      sport TEXT DEFAULT 'run' NOT NULL,
-      target_time_sec INTEGER NOT NULL,
-      pacing_strategy TEXT DEFAULT 'even_effort' NOT NULL,
-      course_json TEXT NOT NULL,
-      nutrition_json TEXT NOT NULL,
-      training_plan_id INTEGER,
-      created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
-    )
-  `);
-  ensureExtendedTables();
-}
-
 export async function GET() {
   try {
-    ensureRacePlansTable();
-    const rows = await db.select().from(racePlans).orderBy(desc(racePlans.id));
+    ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+
+    const rows = await db
+      .select()
+      .from(racePlans)
+      .where(eq(racePlans.userId, auth.user.id))
+      .orderBy(desc(racePlans.id));
     return NextResponse.json({ ok: true, plans: rows });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Erreur lecture plans de course.";
@@ -45,7 +35,10 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    ensureRacePlansTable();
+    ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+
     const body = (await req.json()) as {
       name?: string;
       raceDate?: string | null;
@@ -68,6 +61,7 @@ export async function POST(req: NextRequest) {
     const [inserted] = await db
       .insert(racePlans)
       .values({
+        userId: auth.user.id,
         name,
         raceDate: body.raceDate && body.raceDate.trim() ? body.raceDate.trim() : null,
         sport: body.sport === "bike" ? "bike" : "run",

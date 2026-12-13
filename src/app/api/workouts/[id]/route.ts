@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import { workouts } from "@/db/schema";
+import { requireApiUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,9 @@ export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> | { id: string } }
 ) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
     const resolved = await Promise.resolve(context.params);
@@ -22,7 +26,7 @@ export async function GET(
     const rows = await db
       .select()
       .from(workouts)
-      .where(eq(workouts.id, workoutId))
+      .where(and(eq(workouts.id, workoutId), eq(workouts.userId, auth.user.id)))
       .limit(1);
 
     if (rows.length === 0) {

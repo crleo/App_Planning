@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import { trainingPlans, planWorkouts, workouts, userSettings } from "@/db/schema";
-import { desc, eq, gte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { requireApiUser } from "@/lib/auth";
 import {
   addDaysISO,
   computeHistoricalWeeklyVolumes,
@@ -14,25 +15,34 @@ import {
 export async function GET() {
   try {
     ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+    const userId = auth.user.id;
+
     const today = getTodayISO();
     const twelveWeeksAgo = addDaysISO(today, -90);
 
     const allPlans = await db
       .select()
       .from(trainingPlans)
+      .where(eq(trainingPlans.userId, userId))
       .orderBy(desc(trainingPlans.createdAt));
 
-    const allDraftWorkouts = await db.select().from(planWorkouts);
+    const planIds = allPlans.map((p) => p.id);
+    const allDraftWorkouts =
+      planIds.length > 0
+        ? await db.select().from(planWorkouts).where(inArray(planWorkouts.planId, planIds))
+        : [];
 
     const recentWorkouts = await db
       .select()
       .from(workouts)
-      .where(gte(workouts.date, twelveWeeksAgo));
+      .where(and(eq(workouts.userId, userId), gte(workouts.date, twelveWeeksAgo)));
 
     const settingsRows = await db
       .select()
       .from(userSettings)
-      .where(eq(userSettings.id, 1))
+      .where(eq(userSettings.id, userId))
       .limit(1);
 
     const settings = settingsRows[0]
@@ -125,6 +135,10 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    ensureExtendedTables();
+    const auth = await requireApiUser();
+    if (!auth.ok) return auth.response;
+
     const body = await req.json();
     const name = String(body.name || "").trim();
     const targetRaceName = String(body.targetRaceName || "").trim();
@@ -143,6 +157,7 @@ export async function POST(req: Request) {
     const [created] = await db
       .insert(trainingPlans)
       .values({
+        userId: auth.user.id,
         name,
         description,
         targetRaceName,

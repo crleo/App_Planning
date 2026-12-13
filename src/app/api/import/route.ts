@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authenticateApiKey } from "@/lib/auth";
 import { ingestWorkoutBuffer } from "@/actions/import-actions";
 
 export const runtime = "nodejs";
 
-export async function POST(req: NextRequest) {
-  // 1. Vérification de la clé API
-  const expectedKey = process.env.VELOX_API_KEY;
-  const providedKey = req.headers.get("x-api-key");
+const MAX_IMPORT_BYTES = 25 * 1024 * 1024; // 25 Mo max
 
-  if (!expectedKey || providedKey !== expectedKey) {
+export async function POST(req: NextRequest) {
+  // 1. Authentification temps constant (clé API personnelle utilisateur ou VELOX_API_KEY propriétaire)
+  const apiAuth = await authenticateApiKey(req);
+
+  if (!apiAuth) {
     return NextResponse.json(
       { ok: false, error: "Non autorisé : en-tête x-api-key manquant ou invalide." },
       { status: 401 }
@@ -52,10 +54,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (fileBuffer.length > MAX_IMPORT_BYTES) {
+      return NextResponse.json(
+        { ok: false, error: "Fichier trop volumineux (max 25 Mo)." },
+        { status: 413 }
+      );
+    }
+
     const result = await ingestWorkoutBuffer({
       buffer: fileBuffer,
       filename,
       source: "coros_ios",
+      userId: apiAuth.userId,
     });
 
     if (result.status === "error") {

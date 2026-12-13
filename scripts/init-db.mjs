@@ -16,6 +16,70 @@ db.pragma("foreign_keys = ON");
 db.pragma("synchronous = NORMAL");
 
 db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    email TEXT NOT NULL,
+    name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT DEFAULT 'athlete' NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON users (email);
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id INTEGER NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE NO ACTION ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions (user_id);
+
+  CREATE TABLE IF NOT EXISTS user_api_keys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    user_id INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    key_hash TEXT NOT NULL,
+    key_prefix TEXT NOT NULL,
+    last_used_at TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE NO ACTION ON DELETE CASCADE
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS user_api_keys_hash_unique ON user_api_keys (key_hash);
+  CREATE INDEX IF NOT EXISTS idx_user_api_keys_user_id ON user_api_keys (user_id);
+
+  CREATE TABLE IF NOT EXISTS oauth_connections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    user_id INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    external_athlete_id TEXT NOT NULL,
+    athlete_name TEXT,
+    access_token TEXT NOT NULL,
+    refresh_token TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    scope TEXT,
+    last_sync_at TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON UPDATE NO ACTION ON DELETE CASCADE
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS oauth_connections_user_provider_unique ON oauth_connections (user_id, provider);
+  CREATE INDEX IF NOT EXISTS idx_oauth_connections_external_athlete ON oauth_connections (provider, external_athlete_id);
+
+  CREATE TABLE IF NOT EXISTS nutrition_favorites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    user_id INTEGER DEFAULT 1 NOT NULL,
+    label TEXT NOT NULL,
+    protein_g REAL DEFAULT 0 NOT NULL,
+    carbs_meal_g REAL DEFAULT 0 NOT NULL,
+    carbs_effort_g REAL DEFAULT 0 NOT NULL,
+    fat_g REAL DEFAULT 0 NOT NULL,
+    direct_kcal REAL DEFAULT 0 NOT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_nutrition_favorites_user_id ON nutrition_favorites (user_id);
+
   CREATE TABLE IF NOT EXISTS exercises (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
     name TEXT NOT NULL,
@@ -43,6 +107,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS training_plans (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    user_id INTEGER DEFAULT 1 NOT NULL,
     name TEXT NOT NULL,
     description TEXT,
     target_race_name TEXT NOT NULL,
@@ -55,6 +120,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS workouts (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    user_id INTEGER DEFAULT 1 NOT NULL,
     title TEXT NOT NULL,
     sport TEXT NOT NULL,
     date TEXT NOT NULL,
@@ -83,7 +149,6 @@ db.exec(`
     source_plan_id INTEGER,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
   );
-  CREATE UNIQUE INDEX IF NOT EXISTS workouts_file_hash_unique ON workouts (file_hash);
   CREATE INDEX IF NOT EXISTS idx_workouts_date ON workouts (date);
 
   CREATE TABLE IF NOT EXISTS workout_streams (
@@ -127,6 +192,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS race_plans (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    user_id INTEGER DEFAULT 1 NOT NULL,
     name TEXT NOT NULL,
     race_date TEXT,
     sport TEXT DEFAULT 'run' NOT NULL,
@@ -163,6 +229,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS ai_conversations (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    user_id INTEGER DEFAULT 1 NOT NULL,
     title TEXT NOT NULL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
@@ -181,7 +248,8 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_ai_messages_conversation_id ON ai_messages (conversation_id);
 
   CREATE TABLE IF NOT EXISTS daily_wellness (
-    date TEXT PRIMARY KEY NOT NULL,
+    user_id INTEGER DEFAULT 1 NOT NULL,
+    date TEXT NOT NULL,
     resting_hr INTEGER,
     hrv_ms REAL,
     sleep_hours REAL,
@@ -190,11 +258,13 @@ db.exec(`
     soreness_score INTEGER,
     weight_kg REAL,
     notes TEXT,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (user_id, date)
   );
 
   CREATE TABLE IF NOT EXISTS workout_templates (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    user_id INTEGER DEFAULT 1 NOT NULL,
     title TEXT NOT NULL,
     sport TEXT NOT NULL,
     description TEXT,
@@ -208,6 +278,7 @@ db.exec(`
 
   CREATE TABLE IF NOT EXISTS threshold_history (
     id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    user_id INTEGER DEFAULT 1 NOT NULL,
     recorded_at TEXT NOT NULL,
     ftp_watts INTEGER NOT NULL,
     lthr_bpm INTEGER NOT NULL,
@@ -234,7 +305,8 @@ db.exec(`
   );
 
   CREATE TABLE IF NOT EXISTS daily_nutrition (
-    date TEXT PRIMARY KEY NOT NULL,
+    user_id INTEGER DEFAULT 1 NOT NULL,
+    date TEXT NOT NULL,
     steps INTEGER,
     deduct_sport_steps INTEGER,
     postural_profile_override TEXT,
@@ -249,24 +321,114 @@ db.exec(`
     extra_activities_json TEXT,
     workout_overrides_json TEXT,
     notes TEXT,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (user_id, date)
   );
 `);
 
 // Compatibilité ascendante si une ancienne base SQLite est montée sans les nouvelles colonnes
-const workoutColumns = db.prepare("PRAGMA table_info(workouts)").all();
-const hasSourcePlanId = workoutColumns.some((col) => col.name === "source_plan_id");
-if (!hasSourcePlanId) {
-  db.exec("ALTER TABLE workouts ADD COLUMN source_plan_id INTEGER;");
-}
-if (!workoutColumns.some((col) => col.name === "analytics_json")) {
-  db.exec("ALTER TABLE workouts ADD COLUMN analytics_json TEXT;");
+function addColumnIfMissing(table, column, sqlDef) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (cols.length > 0 && !cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${sqlDef};`);
+  }
 }
 
-const racePlanColumns = db.prepare("PRAGMA table_info(race_plans)").all();
-const hasTrainingPlanId = racePlanColumns.some((col) => col.name === "training_plan_id");
-if (!hasTrainingPlanId) {
-  db.exec("ALTER TABLE race_plans ADD COLUMN training_plan_id INTEGER;");
+addColumnIfMissing("workouts", "user_id", "user_id INTEGER DEFAULT 1 NOT NULL");
+addColumnIfMissing("workouts", "source_plan_id", "source_plan_id INTEGER");
+addColumnIfMissing("workouts", "analytics_json", "analytics_json TEXT");
+addColumnIfMissing("training_plans", "user_id", "user_id INTEGER DEFAULT 1 NOT NULL");
+addColumnIfMissing("race_plans", "user_id", "user_id INTEGER DEFAULT 1 NOT NULL");
+addColumnIfMissing("race_plans", "training_plan_id", "training_plan_id INTEGER");
+addColumnIfMissing("ai_conversations", "user_id", "user_id INTEGER DEFAULT 1 NOT NULL");
+addColumnIfMissing("workout_templates", "user_id", "user_id INTEGER DEFAULT 1 NOT NULL");
+addColumnIfMissing("threshold_history", "user_id", "user_id INTEGER DEFAULT 1 NOT NULL");
+
+db.exec(`
+  DROP INDEX IF EXISTS workouts_file_hash_unique;
+  CREATE UNIQUE INDEX IF NOT EXISTS workouts_user_file_hash_unique ON workouts (user_id, file_hash);
+  CREATE INDEX IF NOT EXISTS idx_workouts_user_date ON workouts (user_id, date);
+  CREATE INDEX IF NOT EXISTS idx_training_plans_user_id ON training_plans (user_id);
+  CREATE INDEX IF NOT EXISTS idx_race_plans_user_id ON race_plans (user_id);
+  CREATE INDEX IF NOT EXISTS idx_workout_templates_user_id ON workout_templates (user_id);
+  CREATE INDEX IF NOT EXISTS idx_threshold_history_user_date ON threshold_history (user_id, recorded_at);
+`);
+
+// Migration atomique daily_wellness / daily_nutrition -> PK (user_id, date) si ancienne base mono-utilisateur
+const wellnessCols = db.prepare("PRAGMA table_info(daily_wellness)").all();
+if (wellnessCols.length > 0 && !wellnessCols.some((c) => c.name === "user_id")) {
+  db.exec(`
+    BEGIN IMMEDIATE;
+    CREATE TABLE daily_wellness_v2 (
+      user_id INTEGER DEFAULT 1 NOT NULL,
+      date TEXT NOT NULL,
+      resting_hr INTEGER,
+      hrv_ms REAL,
+      sleep_hours REAL,
+      sleep_quality INTEGER,
+      energy_score INTEGER,
+      soreness_score INTEGER,
+      weight_kg REAL,
+      notes TEXT,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+      PRIMARY KEY (user_id, date)
+    );
+    INSERT OR IGNORE INTO daily_wellness_v2 (
+      user_id, date, resting_hr, hrv_ms, sleep_hours, sleep_quality,
+      energy_score, soreness_score, weight_kg, notes, updated_at
+    )
+    SELECT
+      1, date, resting_hr, hrv_ms, sleep_hours, sleep_quality,
+      energy_score, soreness_score, weight_kg, notes, updated_at
+    FROM daily_wellness;
+    DROP TABLE daily_wellness;
+    ALTER TABLE daily_wellness_v2 RENAME TO daily_wellness;
+    COMMIT;
+  `);
+}
+
+const dailyNutriCheckCols = db.prepare("PRAGMA table_info(daily_nutrition)").all();
+if (dailyNutriCheckCols.length > 0 && !dailyNutriCheckCols.some((c) => c.name === "user_id")) {
+  addColumnIfMissing("daily_nutrition", "direct_kcal", "direct_kcal REAL");
+  addColumnIfMissing("daily_nutrition", "deduct_sport_steps", "deduct_sport_steps INTEGER");
+  db.exec(`
+    BEGIN IMMEDIATE;
+    CREATE TABLE daily_nutrition_v2 (
+      user_id INTEGER DEFAULT 1 NOT NULL,
+      date TEXT NOT NULL,
+      steps INTEGER,
+      deduct_sport_steps INTEGER,
+      postural_profile_override TEXT,
+      target_delta_kcal_override REAL,
+      tef_mode_override TEXT DEFAULT 'auto' NOT NULL,
+      protein_g REAL,
+      carbs_meal_g REAL,
+      carbs_effort_g REAL,
+      fat_g REAL,
+      direct_kcal REAL,
+      intake_entries_json TEXT,
+      extra_activities_json TEXT,
+      workout_overrides_json TEXT,
+      notes TEXT,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP NOT NULL,
+      PRIMARY KEY (user_id, date)
+    );
+    INSERT OR IGNORE INTO daily_nutrition_v2 (
+      user_id, date, steps, deduct_sport_steps, postural_profile_override,
+      target_delta_kcal_override, tef_mode_override, protein_g, carbs_meal_g,
+      carbs_effort_g, fat_g, direct_kcal, intake_entries_json, extra_activities_json,
+      workout_overrides_json, notes, updated_at
+    )
+    SELECT
+      1, date, steps, deduct_sport_steps, postural_profile_override,
+      target_delta_kcal_override, tef_mode_override, protein_g, carbs_meal_g,
+      carbs_effort_g, fat_g, direct_kcal, intake_entries_json, extra_activities_json,
+      workout_overrides_json, notes, updated_at
+    FROM daily_nutrition;
+    DROP TABLE daily_nutrition;
+    ALTER TABLE daily_nutrition_v2 RENAME TO daily_nutrition;
+    COMMIT;
+  `);
 }
 
 const settingsColumns = db.prepare("PRAGMA table_info(user_settings)").all();

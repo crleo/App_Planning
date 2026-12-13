@@ -16,14 +16,18 @@ import {
   ArrowRight,
   GitMerge,
   BookmarkPlus,
+  Flame,
+  Zap,
 } from "lucide-react";
 import type {
+  NutritionSettingsData,
   StreamPoint,
   UserSettingsData,
   WorkoutRecord,
   WorkoutStatus,
   WorkoutStep,
 } from "@/lib/types";
+import { computeWorkoutFuelingRecommendation } from "@/lib/nutrition/peri-workout";
 import { formatDistanceKm, formatDuration, formatPace } from "@/lib/date-utils";
 import {
   computeStepsZoneDistribution,
@@ -47,6 +51,7 @@ interface WorkoutDetailModalProps {
   streams: StreamPoint[];
   weekWorkouts?: WorkoutRecord[];
   settings?: UserSettingsData;
+  nutritionSettings?: NutritionSettingsData;
   onEdit?: (workout: WorkoutRecord) => void;
   onClose: () => void;
 }
@@ -90,6 +95,7 @@ export function WorkoutDetailModal({
   streams: initialStreams,
   weekWorkouts = [],
   settings,
+  nutritionSettings,
   onEdit,
   onClose,
 }: WorkoutDetailModalProps) {
@@ -111,6 +117,10 @@ export function WorkoutDetailModal({
   const structureZoneDist =
     workout.structureJson && workout.structureJson.length > 0
       ? computeStepsZoneDistribution(workout.structureJson, workout.sport, athleteZones)
+      : null;
+  const fuelingRec =
+    settings && (workout.actualDurationSec || workout.plannedDurationSec)
+      ? computeWorkoutFuelingRecommendation(workout, settings, nutritionSettings)
       : null;
 
   // Chargement à la demande des streams si non préchargés
@@ -465,6 +475,59 @@ export function WorkoutDetailModal({
             </p>
           </div>
         </div>
+
+        {/* Coût énergétique net & Protocole de ravitaillement (Péri-Entraînement) */}
+        {fuelingRec && fuelingRec.durationMin > 0 && (
+          <div className="mt-4 rounded-xl border border-orange-500/30 bg-orange-500/[0.05] p-3.5 text-xs dark:border-orange-500/30 dark:bg-orange-500/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                <Flame className="h-4 w-4 text-orange-500" />
+                Coût énergétique &amp; Ravitaillement (Péri-Entraînement)
+              </h4>
+              <span className="rounded-md bg-orange-500/15 px-2 py-0.5 font-mono text-[11px] font-bold text-orange-700 dark:text-orange-300">
+                ~{fuelingRec.netSportKcal} kcal net
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+              {fuelingRec.protocolSummary}
+            </p>
+            <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div className="rounded-lg border border-slate-200/80 bg-white/90 px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900/90">
+                <p className="text-[10px] font-semibold uppercase text-slate-400">
+                  Avant (-2 à 3h)
+                </p>
+                <p className="mt-0.5 font-mono text-xs font-bold text-slate-900 dark:text-white">
+                  {fuelingRec.preCarbsG > 0 ? `~${fuelingRec.preCarbsG} g glucides` : "Repas habituel"}
+                </p>
+                <p className="text-[10px] text-slate-400">Index glycémique modéré, peu de fibres</p>
+              </div>
+              <div className="rounded-lg border border-orange-500/25 bg-white/90 px-2.5 py-2 dark:border-orange-500/30 dark:bg-slate-900/90">
+                <p className="flex items-center gap-1 text-[10px] font-semibold uppercase text-orange-600 dark:text-orange-400">
+                  <Zap className="h-3 w-3" /> Pendant l&apos;effort
+                </p>
+                <p className="mt-0.5 font-mono text-xs font-bold text-orange-700 dark:text-orange-300">
+                  {fuelingRec.intraTotalCarbsG > 0
+                    ? `${fuelingRec.intraCarbsPerHourG} g/h • ${fuelingRec.intraTotalCarbsG} g total`
+                    : "0 g/h (eau / électrolytes)"}
+                </p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  {fuelingRec.equivalentsLabel} • {fuelingRec.hydrationMlPerHour} ml/h
+                </p>
+              </div>
+              <div className="rounded-lg border border-emerald-500/25 bg-white/90 px-2.5 py-2 dark:border-emerald-500/30 dark:bg-slate-900/90">
+                <p className="text-[10px] font-semibold uppercase text-emerald-600 dark:text-emerald-400">
+                  Récupération (+30–45 min)
+                </p>
+                <p className="mt-0.5 font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  {fuelingRec.postCarbsG} g G + {fuelingRec.postProteinG} g P
+                </p>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                  Resynthèse glycogène &amp; fibres
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Structure en blocs (Endurance) avec code couleur par zones */}
         {workout.structureJson && workout.structureJson.length > 0 && (

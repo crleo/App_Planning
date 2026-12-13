@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { workoutStreams } from "@/db/schema";
+import { workouts, workoutStreams } from "@/db/schema";
+import { requireApiUser } from "@/lib/auth";
 import type { StreamPoint } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -71,11 +72,24 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> | { id: string } }
 ) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     const resolved = await Promise.resolve(context.params);
     const workoutId = Number(resolved.id);
     if (!Number.isFinite(workoutId) || workoutId <= 0) {
       return NextResponse.json({ ok: false, error: "Identifiant invalide." }, { status: 400 });
+    }
+
+    // Vérifier que la séance appartient bien à l'utilisateur connecté
+    const owned = await db
+      .select({ id: workouts.id })
+      .from(workouts)
+      .where(and(eq(workouts.id, workoutId), eq(workouts.userId, auth.user.id)))
+      .limit(1);
+    if (owned.length === 0) {
+      return NextResponse.json({ ok: false, error: "Séance introuvable." }, { status: 404 });
     }
 
     const maxPointsParam = req.nextUrl.searchParams.get("maxPoints");

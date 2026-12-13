@@ -5,8 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, CalendarCheck, Loader2 } from "lucide-react";
 import type {
+  AuthUserInfo,
   DailyNutritionData,
   DailyWellnessData,
+  NutritionFavoriteData,
   NutritionSettingsData,
   StreamPoint,
   ThresholdHistoryData,
@@ -61,6 +63,8 @@ interface DashboardClientProps {
   wellnessHistory: DailyWellnessData[];
   thresholdHistory: ThresholdHistoryData[];
   upcomingGoals: UpcomingRaceGoal[];
+  currentUser?: AuthUserInfo | null;
+  nutritionFavorites?: NutritionFavoriteData[];
 }
 
 function formatShortFr(isoDate: string): string {
@@ -87,6 +91,8 @@ export function DashboardClient({
   wellnessHistory,
   thresholdHistory,
   upcomingGoals,
+  currentUser = null,
+  nutritionFavorites = [],
 }: DashboardClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -232,6 +238,7 @@ export function DashboardClient({
     onOpenSettings: () => setShowSettings(true),
     onToggleImport: () => setShowImport((prev) => !prev),
     showImport,
+    currentUser,
   };
 
   return (
@@ -363,6 +370,7 @@ export function DashboardClient({
                 dailyNutritionHistory={dailyNutritionHistory}
                 wellnessHistory={wellnessHistory}
                 racePlans={racePlanSummaries}
+                initialFavorites={nutritionFavorites}
               />
             )}
 
@@ -391,6 +399,10 @@ export function DashboardClient({
                 settings={settings}
                 wellnessHistory={wellnessHistory}
                 recordsSummary={recordsSummary}
+                dailyNutritionHistory={dailyNutritionHistory}
+                nutritionSettings={nutritionSettings}
+                nutritionWorkouts={nutritionWorkouts}
+                todayStr={todayStr}
                 onOpenCoach={() => handleTabChange("coach")}
                 onSelectWorkoutId={(id) => void handleOpenWorkoutById(id)}
               />
@@ -410,6 +422,7 @@ export function DashboardClient({
           streams={streamsByWorkoutId[selectedWorkout.id] ?? []}
           weekWorkouts={safeWorkouts}
           settings={settings}
+          nutritionSettings={nutritionSettings}
           onEdit={(w) => {
             setSelectedWorkout(null);
             setEditingWorkout(w);
@@ -439,6 +452,7 @@ export function DashboardClient({
         <SettingsModal
           settings={settings}
           thresholdHistory={thresholdHistory}
+          currentUser={currentUser}
           onClose={() => setShowSettings(false)}
         />
       )}

@@ -1,19 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import { workoutTemplates } from "@/db/schema";
+import { requireApiUser } from "@/lib/auth";
 import type { SportType, StrengthBlockItem, WorkoutStep } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
     const items = await db
       .select()
       .from(workoutTemplates)
+      .where(eq(workoutTemplates.userId, auth.user.id))
       .orderBy(desc(workoutTemplates.id));
     return NextResponse.json({ ok: true, templates: items });
   } catch (err) {
@@ -23,6 +28,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
     const body = (await req.json()) as {
@@ -47,6 +55,7 @@ export async function POST(req: NextRequest) {
     const [inserted] = await db
       .insert(workoutTemplates)
       .values({
+        userId: auth.user.id,
         title,
         sport: body.sport,
         description: body.description?.trim() ? body.description.trim() : null,

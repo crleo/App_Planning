@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   X,
@@ -19,8 +19,15 @@ import {
   Calculator,
   Timer,
   Check,
+  KeyRound,
+  Link2,
+  Trash2,
+  Copy,
+  LogOut,
+  ShieldCheck,
+  Loader2,
 } from "lucide-react";
-import type { ThresholdHistoryData, UserSettingsData } from "@/lib/types";
+import type { AuthUserInfo, ThresholdHistoryData, UserSettingsData } from "@/lib/types";
 import { updateUserSettingsAction } from "@/actions/workout-actions";
 import { formatPace } from "@/lib/date-utils";
 import {
@@ -37,6 +44,7 @@ import { useIsDarkTheme } from "./ThemeToggle";
 interface SettingsModalProps {
   settings: UserSettingsData;
   thresholdHistory?: ThresholdHistoryData[];
+  currentUser?: AuthUserInfo | null;
   onClose: () => void;
 }
 
@@ -117,11 +125,145 @@ function splitClock(totalSec: number | null | undefined): { h: string; m: string
 export function SettingsModal({
   settings,
   thresholdHistory = [],
+  currentUser = null,
   onClose,
 }: SettingsModalProps) {
   const router = useRouter();
   const isDark = useIsDarkTheme();
-  const [activeTab, setActiveTab] = useState<"profile" | "zones">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "zones" | "account">("profile");
+
+  // État Strava + Clés API personnelles (onglet Compte & Sync)
+  const [stravaStatus, setStravaStatus] = useState<{
+    configured: boolean;
+    connected: boolean;
+    athleteName: string | null;
+    lastSyncAt: string | null;
+  } | null>(null);
+  const [stravaSyncing, setStravaSyncing] = useState(false);
+  const [stravaMsg, setStravaMsg] = useState<string | null>(null);
+  const [apiKeys, setApiKeys] = useState<
+    Array<{ id: number; label: string; keyPrefix: string; lastUsedAt: string | null; createdAt: string }>
+  >([]);
+  const [newKeyLabel, setNewKeyLabel] = useState("Raccourci iOS COROS");
+  const [createdRawKey, setCreatedRawKey] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState(false);
+  const [accountLoading, setAccountLoading] = useState(false);
+
+  useEffect(() => {
+    if (activeTab !== "account") return;
+    let cancelled = false;
+    setAccountLoading(true);
+    Promise.all([
+      fetch("/api/integrations/strava/status").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/auth/api-keys").then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([sData, kData]) => {
+        if (cancelled) return;
+        if (sData?.ok) {
+          setStravaStatus({
+            configured: Boolean(sData.configured),
+            connected: Boolean(sData.connected),
+            athleteName: sData.athleteName ?? null,
+            lastSyncAt: sData.lastSyncAt ?? null,
+          });
+        }
+        if (kData?.ok && Array.isArray(kData.keys)) {
+          setApiKeys(kData.keys);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setAccountLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab]);
+
+  const handleSyncStrava = async () => {
+    setStravaSyncing(true);
+    setStravaMsg(null);
+    try {
+      const res = await fetch("/api/integrations/strava/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ daysBack: 30 }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        imported?: number;
+        duplicates?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setStravaMsg(data.error ?? "Erreur de synchronisation Strava.");
+      } else {
+        setStravaMsg(
+          `Sync terminée : ${data.imported ?? 0} importée(s), ${data.duplicates ?? 0} doublon(s) ignoré(s).`
+        );
+        setStravaStatus((prev) =>
+          prev ? { ...prev, lastSyncAt: new Date().toISOString() } : prev
+        );
+        if ((data.imported ?? 0) > 0) router.refresh();
+      }
+    } catch {
+      setStravaMsg("Erreur réseau pendant la sync Strava.");
+    } finally {
+      setStravaSyncing(false);
+    }
+  };
+
+  const handleDisconnectStrava = async () => {
+    await fetch("/api/integrations/strava/disconnect", { method: "DELETE" });
+    setStravaStatus((prev) =>
+      prev ? { ...prev, connected: false, athleteName: null, lastSyncAt: null } : prev
+    );
+    setStravaMsg("Compte Strava déconnecté.");
+  };
+
+  const handleCreateApiKey = async () => {
+    setCreatedRawKey(null);
+    const res = await fetch("/api/auth/api-keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ label: newKeyLabel.trim() || "Raccourci iOS" }),
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      rawKey?: string;
+      id?: number;
+      label?: string;
+      keyPrefix?: string;
+    };
+    if (res.ok && data.ok && data.rawKey) {
+      setCreatedRawKey(data.rawKey);
+      setApiKeys((prev) => [
+        {
+          id: data.id ?? Date.now(),
+          label: data.label ?? newKeyLabel,
+          keyPrefix: data.keyPrefix ?? data.rawKey!.slice(0, 12),
+          lastUsedAt: null,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev,
+      ]);
+    }
+  };
+
+  const handleDeleteApiKey = async (keyId: number) => {
+    const res = await fetch(`/api/auth/api-keys?id=${keyId}`, { method: "DELETE" });
+    if (res.ok) {
+      setApiKeys((prev) => prev.filter((k) => k.id !== keyId));
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      window.location.href = "/login";
+    }
+  };
 
   const [ftpWatts, setFtpWatts] = useState(String(settings.ftpWatts));
   const [lthrBpm, setLthrBpm] = useState(String(settings.lthrBpm));
@@ -293,8 +435,8 @@ export function SettingsModal({
           </button>
         </div>
 
-        {/* Onglets internes Profil / 3 Zones */}
-        <div className="mt-4 grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs dark:border-slate-800 dark:bg-slate-950">
+        {/* Onglets internes Profil / 3 Zones / Compte & Sync */}
+        <div className="mt-4 grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs dark:border-slate-800 dark:bg-slate-950">
           <button
             type="button"
             onClick={() => setActiveTab("profile")}
@@ -305,7 +447,7 @@ export function SettingsModal({
             }`}
           >
             <Sliders className="h-3.5 w-3.5" />
-            Seuils, chrono &amp; backup
+            <span className="truncate">Seuils &amp; chrono</span>
           </button>
           <button
             type="button"
@@ -317,7 +459,19 @@ export function SettingsModal({
             }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            Mes 3 zones (&lt;LT1 / LT1–LT2 / &gt;LT2)
+            <span className="truncate">3 zones (LT1/LT2)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("account")}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-md py-1.5 font-semibold transition ${
+              activeTab === "account"
+                ? "bg-white text-sky-600 shadow-xs dark:bg-slate-800 dark:text-white"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+            }`}
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span className="truncate">Compte &amp; Sync</span>
           </button>
         </div>
 
@@ -709,27 +863,29 @@ export function SettingsModal({
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <a
-                      href="/api/backup?format=sqlite"
-                      download
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500 hover:text-white dark:text-emerald-300 dark:hover:text-white"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Base SQLite (.db)
-                    </a>
+                    {(!currentUser || currentUser.role === "owner") && (
+                      <a
+                        href="/api/backup?format=sqlite"
+                        download
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500 hover:text-white dark:text-emerald-300 dark:hover:text-white"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Base SQLite (.db)
+                      </a>
+                    )}
                     <a
                       href="/api/backup?format=json"
                       download
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                     >
                       <FileJson className="h-3.5 w-3.5" />
-                      Export JSON
+                      Export JSON personnel
                     </a>
                   </div>
                 </div>
               </div>
             </>
-          ) : (
+          ) : activeTab === "zones" ? (
             <div className="space-y-4">
               {/* Légende 3 zones + recalcul */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-950/60">
@@ -1026,6 +1182,189 @@ export function SettingsModal({
                 ))}
               </div>
             </div>
+          ) : (
+            <div className="space-y-4">
+              {/* Carte Utilisateur connecté */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+                <div>
+                  <p className="text-xs font-bold text-slate-900 dark:text-white">
+                    {currentUser ? currentUser.name : "Session active"}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {currentUser ? `${currentUser.email} • Rôle : ${currentUser.role}` : "Authentifié"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-500 hover:text-white dark:text-rose-300"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Déconnexion
+                </button>
+              </div>
+
+              {/* Connecteur Strava OAuth2 */}
+              <div className="space-y-3 rounded-xl border border-orange-500/30 bg-orange-500/[0.04] p-3.5 dark:border-orange-500/30 dark:bg-orange-500/10">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                      <Link2 className="h-3.5 w-3.5 text-orange-500" />
+                      Synchronisation Strava (OAuth2 + déduplication sémantique)
+                    </h3>
+                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      Import automatique des activités + flux 1 Hz (FC, puissance, altitude, cadence). Les doublons avec vos .FIT COROS sont filtrés automatiquement.
+                    </p>
+                  </div>
+                </div>
+
+                {accountLoading && !stravaStatus ? (
+                  <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Chargement du statut Strava...
+                  </div>
+                ) : !stravaStatus?.configured ? (
+                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-800 dark:text-amber-200">
+                    Variables serveur requises sur votre NAS/Docker :{" "}
+                    <code className="font-mono font-bold">STRAVA_CLIENT_ID</code>,{" "}
+                    <code className="font-mono font-bold">STRAVA_CLIENT_SECRET</code> et{" "}
+                    <code className="font-mono font-bold">NEXT_PUBLIC_APP_URL</code>.
+                  </div>
+                ) : stravaStatus.connected ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-2.5 dark:border-slate-800 dark:bg-slate-900">
+                    <div>
+                      <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                        Connecté : {stravaStatus.athleteName ?? "Compte Strava"}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        {stravaStatus.lastSyncAt
+                          ? `Dernière sync : ${new Date(stravaStatus.lastSyncAt).toLocaleString("fr-FR")}`
+                          : "Aucune synchronisation manuelle effectuée"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={stravaSyncing}
+                        onClick={() => void handleSyncStrava()}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-orange-600 disabled:opacity-50"
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${stravaSyncing ? "animate-spin" : ""}`} />
+                        {stravaSyncing ? "Sync..." : "Synchroniser (30j)"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDisconnectStrava()}
+                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:text-slate-300"
+                      >
+                        Déconnecter
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <a
+                    href="/api/integrations/strava/connect"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-orange-600"
+                  >
+                    <Link2 className="h-3.5 w-3.5" />
+                    Connecter mon compte Strava
+                  </a>
+                )}
+
+                {stravaMsg && (
+                  <p className="text-[11px] font-medium text-slate-700 dark:text-slate-200">
+                    {stravaMsg}
+                  </p>
+                )}
+              </div>
+
+              {/* Clés API personnelles pour Raccourci iOS / Webhook COROS */}
+              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+                <div>
+                  <h3 className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                    <KeyRound className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                    Clés API personnelles (Raccourci iOS / POST /api/import)
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Utilisez l&apos;en-tête <code className="font-mono">x-api-key</code> pour envoyer vos fichiers .FIT/.GPX directement sur votre compte.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={newKeyLabel}
+                    onChange={(e) => setNewKeyLabel(e.target.value)}
+                    placeholder="Libellé (ex. iPhone COROS)"
+                    className="min-w-[180px] flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateApiKey()}
+                    className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-500"
+                  >
+                    Générer une clé
+                  </button>
+                </div>
+
+                {createdRawKey && (
+                  <div className="space-y-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-[11px] text-emerald-900 dark:text-emerald-200">
+                    <p className="font-bold">
+                      Copiez cette clé maintenant (elle ne sera plus affichée) :
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <code className="flex-1 overflow-x-auto rounded bg-white/80 px-2 py-1 font-mono text-[11px] text-slate-900 dark:bg-slate-950 dark:text-emerald-300">
+                        {createdRawKey}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(createdRawKey);
+                          setCopiedKey(true);
+                          setTimeout(() => setCopiedKey(false), 2000);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-white px-2 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-slate-900 dark:text-emerald-300"
+                      >
+                        <Copy className="h-3 w-3" />
+                        {copiedKey ? "Copié !" : "Copier"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {apiKeys.length > 0 ? (
+                  <div className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                    {apiKeys.map((k) => (
+                      <div key={k.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                        <div>
+                          <p className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                            {k.label}
+                          </p>
+                          <p className="font-mono text-[10px] text-slate-400">
+                            {k.keyPrefix}••••••••
+                            {k.lastUsedAt
+                              ? ` • Utilisée le ${new Date(k.lastUsedAt).toLocaleDateString("fr-FR")}`
+                              : " • Jamais utilisée"}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteApiKey(k.id)}
+                          aria-label={`Révoquer ${k.label}`}
+                          className="rounded-md p-1.5 text-slate-400 hover:bg-rose-500/10 hover:text-rose-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-400">
+                    Aucune clé API personnelle créée pour le moment.
+                  </p>
+                )}
+              </div>
+            </div>
           )}
 
           <div className="flex justify-end gap-2 border-t border-slate-200 pt-4 dark:border-slate-800">
@@ -1036,14 +1375,16 @@ export function SettingsModal({
             >
               Fermer
             </button>
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
-            >
-              <Save className="h-4 w-4" />
-              {isSaving ? "Enregistrement..." : "Enregistrer le profil & zones"}
-            </button>
+            {activeTab !== "account" && (
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" />
+                {isSaving ? "Enregistrement..." : "Enregistrer le profil & zones"}
+              </button>
+            )}
           </div>
         </form>
       </div>

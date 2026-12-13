@@ -11,6 +11,7 @@ import {
   workouts,
   workoutStreams,
 } from "@/db/schema";
+import { requireCurrentUser } from "@/lib/auth";
 import { estimatePlannedWorkoutLoad } from "@/lib/metrics";
 import { addDaysISO, toISODateLocal } from "@/lib/date-utils";
 import type {
@@ -23,18 +24,19 @@ import type {
 } from "@/lib/types";
 import type { AthleteZonesConfig } from "@/lib/zones";
 
-export async function getUserSettings(): Promise<UserSettingsData> {
+export async function getUserSettings(explicitUserId?: number): Promise<UserSettingsData> {
   ensureExtendedTables();
+  const uid = explicitUserId ?? (await requireCurrentUser()).id;
   const rows = await db
     .select()
     .from(userSettings)
-    .where(eq(userSettings.id, 1))
+    .where(eq(userSettings.id, uid))
     .limit(1);
   if (rows.length > 0) {
     return rows[0];
   }
   const fallback: UserSettingsData = {
-    id: 1,
+    id: uid,
     ftpWatts: 260,
     lthrBpm: 172,
     maxHrBpm: 192,
@@ -50,18 +52,19 @@ export async function getUserSettings(): Promise<UserSettingsData> {
   return fallback;
 }
 
-export async function getNutritionSettings(): Promise<NutritionSettingsData> {
+export async function getNutritionSettings(explicitUserId?: number): Promise<NutritionSettingsData> {
   ensureExtendedTables();
+  const uid = explicitUserId ?? (await requireCurrentUser()).id;
   const rows = await db
     .select()
     .from(nutritionSettings)
-    .where(eq(nutritionSettings.id, 1))
+    .where(eq(nutritionSettings.id, uid))
     .limit(1);
   if (rows.length > 0) {
     return rows[0];
   }
   const fallback: NutritionSettingsData = {
-    id: 1,
+    id: uid,
     sex: "homme",
     birthDate: "1990-01-01",
     heightCm: 175,
@@ -90,7 +93,8 @@ export async function updateUserSettingsAction(input: {
   notes?: string | null;
 }): Promise<{ success: boolean }> {
   ensureExtendedTables();
-  const prev = await getUserSettings();
+  const user = await requireCurrentUser();
+  const prev = await getUserSettings(user.id);
 
   const next = {
     ftpWatts: Math.max(50, Math.round(input.ftpWatts)),
@@ -123,7 +127,7 @@ export async function updateUserSettingsAction(input: {
       ...racePatch,
       ...(input.zonesJson !== undefined ? { zonesJson: input.zonesJson } : {}),
     })
-    .where(eq(userSettings.id, 1));
+    .where(eq(userSettings.id, user.id));
 
   const changed =
     prev.ftpWatts !== next.ftpWatts ||
@@ -136,6 +140,7 @@ export async function updateUserSettingsAction(input: {
 
   if (changed) {
     await db.insert(thresholdHistory).values({
+      userId: user.id,
       recordedAt: toISODateLocal(new Date()),
       ...next,
       source: "manual",
@@ -192,7 +197,8 @@ export async function createPlannedWorkoutAction(input: {
   structureJson: WorkoutStep[] | null;
   strengthJson: StrengthBlockItem[] | null;
 }): Promise<{ success: boolean; id: number }> {
-  const settings = await getUserSettings();
+  const user = await requireCurrentUser();
+  const settings = await getUserSettings(user.id);
   const { plannedDurationSec, plannedDistanceM, plannedTss } = resolvePlannedMetrics(
     input.sport,
     input.manualDurationMin,
@@ -204,6 +210,7 @@ export async function createPlannedWorkoutAction(input: {
   const inserted = await db
     .insert(workouts)
     .values({
+      userId: user.id,
       title: input.title.trim() || "Séance planifiée",
       sport: input.sport,
       date: input.date,
@@ -256,17 +263,18 @@ export async function updateWorkoutAction(input: {
   structureJson: WorkoutStep[] | null;
   strengthJson: StrengthBlockItem[] | null;
 }): Promise<{ success: boolean }> {
+  const user = await requireCurrentUser();
   const [existing] = await db
     .select()
     .from(workouts)
-    .where(eq(workouts.id, input.id))
+    .where(and(eq(workouts.id, input.id), eq(workouts.userId, user.id)))
     .limit(1);
 
   if (!existing) {
     throw new Error("Séance introuvable.");
   }
 
-  const settings = await getUserSettings();
+  const settings = await getUserSettings(user.id);
   const cleanStructure =
     input.structureJson && input.structureJson.length > 0
       ? input.structureJson
@@ -315,7 +323,7 @@ export async function updateWorkoutAction(input: {
       strengthJson: cleanStrength,
       analyticsJson: null,
     })
-    .where(eq(workouts.id, input.id));
+    .where(and(eq(workouts.id, input.id), eq(workouts.userId, user.id)));
 
   revalidatePath("/");
   return { success: true };
@@ -330,10 +338,11 @@ export async function updateWorkoutFeedbackAction(input: {
   avgHr?: number | null;
   maxHr?: number | null;
 }): Promise<{ success: boolean }> {
+  const user = await requireCurrentUser();
   const [existing] = await db
     .select()
     .from(workouts)
-    .where(eq(workouts.id, input.id))
+    .where(and(eq(workouts.id, input.id), eq(workouts.userId, user.id)))
     .limit(1);
 
   if (!existing) {
@@ -399,7 +408,7 @@ export async function updateWorkoutFeedbackAction(input: {
       maxHr: nextMaxHr,
       analyticsJson: null,
     })
-    .where(eq(workouts.id, input.id));
+    .where(and(eq(workouts.id, input.id), eq(workouts.userId, user.id)));
 
   revalidatePath("/");
   return { success: true };
@@ -409,10 +418,11 @@ export async function duplicateWorkoutAction(input: {
   id: number;
   targetDate?: string;
 }): Promise<{ success: boolean; id: number }> {
+  const user = await requireCurrentUser();
   const [src] = await db
     .select()
     .from(workouts)
-    .where(eq(workouts.id, input.id))
+    .where(and(eq(workouts.id, input.id), eq(workouts.userId, user.id)))
     .limit(1);
 
   if (!src) {
@@ -427,6 +437,7 @@ export async function duplicateWorkoutAction(input: {
   const [inserted] = await db
     .insert(workouts)
     .values({
+      userId: user.id,
       title: src.title,
       sport: src.sport,
       date: targetDate,
@@ -464,10 +475,11 @@ export async function shiftWorkoutDateAction(
   id: number,
   deltaDays: number
 ): Promise<{ success: boolean; newDate: string }> {
+  const user = await requireCurrentUser();
   const [src] = await db
     .select({ id: workouts.id, date: workouts.date })
     .from(workouts)
-    .where(eq(workouts.id, id))
+    .where(and(eq(workouts.id, id), eq(workouts.userId, user.id)))
     .limit(1);
 
   if (!src) {
@@ -475,7 +487,10 @@ export async function shiftWorkoutDateAction(
   }
 
   const newDate = addDaysISO(src.date, deltaDays);
-  await db.update(workouts).set({ date: newDate }).where(eq(workouts.id, id));
+  await db
+    .update(workouts)
+    .set({ date: newDate })
+    .where(and(eq(workouts.id, id), eq(workouts.userId, user.id)));
   revalidatePath("/");
   return { success: true, newDate };
 }
@@ -492,29 +507,29 @@ export async function mergePlannedWithCompletedAction(input: {
     throw new Error("Impossible de fusionner une séance avec elle-même.");
   }
 
+  const user = await requireCurrentUser();
   const [planned] = await db
     .select()
     .from(workouts)
-    .where(eq(workouts.id, input.plannedId))
+    .where(and(eq(workouts.id, input.plannedId), eq(workouts.userId, user.id)))
     .limit(1);
   const [completed] = await db
     .select()
     .from(workouts)
-    .where(eq(workouts.id, input.completedId))
+    .where(and(eq(workouts.id, input.completedId), eq(workouts.userId, user.id)))
     .limit(1);
 
   if (!planned || !completed) {
     throw new Error("Séance planifiée ou réalisée introuvable.");
   }
 
-  const genericTitle = /^Sortie\s|^Séance\s/i.test(completed.title);
+  const genericTitle = /^Sortie\s|^Séance\s|^Activité\s/i.test(completed.title);
   const mergedTitle = genericTitle ? planned.title : completed.title;
   const mergedNotes = [planned.feelingNotes, completed.feelingNotes]
     .filter(Boolean)
     .join("\n") || null;
 
   db.transaction((tx) => {
-    // 1. Mettre à jour la ligne completed (pour préserver fileHash & streams déjà liés)
     tx.update(workouts)
       .set({
         title: mergedTitle,
@@ -528,17 +543,17 @@ export async function mergePlannedWithCompletedAction(input: {
         rpe: completed.rpe ?? planned.rpe ?? null,
         feelingNotes: mergedNotes,
       })
-      .where(eq(workouts.id, completed.id))
+      .where(and(eq(workouts.id, completed.id), eq(workouts.userId, user.id)))
       .run();
 
-    // 2. Transférer d'éventuels streams si planned en avait (rarissime)
     tx.update(workoutStreams)
       .set({ workoutId: completed.id })
       .where(eq(workoutStreams.workoutId, planned.id))
       .run();
 
-    // 3. Supprimer l'ancienne ligne planifiée
-    tx.delete(workouts).where(eq(workouts.id, planned.id)).run();
+    tx.delete(workouts)
+      .where(and(eq(workouts.id, planned.id), eq(workouts.userId, user.id)))
+      .run();
   });
 
   revalidatePath("/");
@@ -549,11 +564,18 @@ export async function duplicateWeekAction(input: {
   sourceMonday: string;
   targetMonday: string;
 }): Promise<{ success: boolean; copiedCount: number }> {
+  const user = await requireCurrentUser();
   const sourceSunday = addDaysISO(input.sourceMonday, 6);
   const sourceWorkouts = await db
     .select()
     .from(workouts)
-    .where(and(gte(workouts.date, input.sourceMonday), lte(workouts.date, sourceSunday)));
+    .where(
+      and(
+        eq(workouts.userId, user.id),
+        gte(workouts.date, input.sourceMonday),
+        lte(workouts.date, sourceSunday)
+      )
+    );
 
   if (sourceWorkouts.length === 0) {
     return { success: true, copiedCount: 0 };
@@ -570,6 +592,7 @@ export async function duplicateWeekAction(input: {
 
       tx.insert(workouts)
         .values({
+          userId: user.id,
           title: w.title,
           sport: w.sport,
           date: targetDate,
@@ -606,7 +629,10 @@ export async function duplicateWeekAction(input: {
 }
 
 export async function deleteWorkoutAction(id: number): Promise<{ success: boolean }> {
-  await db.delete(workouts).where(eq(workouts.id, id));
+  const user = await requireCurrentUser();
+  await db
+    .delete(workouts)
+    .where(and(eq(workouts.id, id), eq(workouts.userId, user.id)));
   revalidatePath("/");
   return { success: true };
 }

@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import { aiSettings } from "@/db/schema";
+import { requireApiUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,6 +74,9 @@ function cleanNum(v: unknown, max = 5000): number {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
     const body = (await req.json()) as {
@@ -108,11 +112,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Résoudre la clé API Gemini : .env.local / Docker env en priorité, sinon ai_settings SQLite
+    // Résoudre la clé API Gemini depuis les variables d'environnement (recommandé, jamais exposée en DB)
     let apiKey = process.env.GEMINI_API_KEY?.trim() || "";
     let model = process.env.GEMINI_MODEL?.trim() || "gemini-3.8-flash";
 
-    if (!apiKey) {
+    if (!apiKey && auth.user.role === "owner") {
       const [row] = await db
         .select()
         .from(aiSettings)

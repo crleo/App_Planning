@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/auth";
 import {
   generateWeeklyMarkdownReport,
   type ExportScope,
@@ -10,6 +11,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     const sp = req.nextUrl.searchParams;
     const scope = (sp.get("scope") as ExportScope | null) ?? "last_7d";
@@ -18,6 +22,7 @@ export async function GET(req: NextRequest) {
     const download = sp.get("download") === "1";
 
     const result = await generateWeeklyMarkdownReport({
+      userId: auth.user.id,
       scope,
       preset,
       referenceMonday,
@@ -42,11 +47,17 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     const body = (await req.json().catch(() => ({}))) as MarkdownExportOptions & {
       download?: boolean;
     };
-    const result = await generateWeeklyMarkdownReport(body);
+    const result = await generateWeeklyMarkdownReport({
+      ...body,
+      userId: auth.user.id,
+    });
 
     if (body.download) {
       return new NextResponse(result.markdown, {

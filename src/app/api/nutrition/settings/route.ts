@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import { nutritionSettings, userSettings } from "@/db/schema";
+import { requireApiUser } from "@/lib/auth";
 import type {
   BiologicalSex,
   DejPhysioConstants,
@@ -28,12 +29,15 @@ function clampNum(val: unknown, min: number, max: number, fallback: number): num
 }
 
 export async function GET() {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
     const rows = await db
       .select()
       .from(nutritionSettings)
-      .where(eq(nutritionSettings.id, 1))
+      .where(eq(nutritionSettings.id, auth.user.id))
       .limit(1);
 
     return NextResponse.json({ ok: true, settings: rows[0] ?? null });
@@ -45,14 +49,18 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
+    const userId = auth.user.id;
     const body = (await req.json()) as Record<string, unknown>;
 
     const existingRows = await db
       .select()
       .from(nutritionSettings)
-      .where(eq(nutritionSettings.id, 1))
+      .where(eq(nutritionSettings.id, userId))
       .limit(1);
     const current = existingRows[0];
 
@@ -105,7 +113,7 @@ export async function PUT(req: NextRequest) {
     await db
       .insert(nutritionSettings)
       .values({
-        id: 1,
+        id: userId,
         sex,
         birthDate,
         heightCm,
@@ -137,7 +145,7 @@ export async function PUT(req: NextRequest) {
       await db
         .update(userSettings)
         .set({ weightKg: nextW })
-        .where(eq(userSettings.id, 1));
+        .where(eq(userSettings.id, userId));
     }
 
     revalidatePath("/");
@@ -145,7 +153,7 @@ export async function PUT(req: NextRequest) {
     const [updated] = await db
       .select()
       .from(nutritionSettings)
-      .where(eq(nutritionSettings.id, 1))
+      .where(eq(nutritionSettings.id, userId))
       .limit(1);
 
     return NextResponse.json({ ok: true, settings: updated });

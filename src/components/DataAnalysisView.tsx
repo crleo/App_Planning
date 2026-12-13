@@ -31,10 +31,18 @@ import {
   Dumbbell,
   Mountain,
   ExternalLink,
+  ShieldAlert,
 } from "lucide-react";
 import type { AnalyticsSummary, TidProfileType } from "@/lib/analytics";
-import type { DailyWellnessData, UserSettingsData } from "@/lib/types";
+import type {
+  DailyNutritionData,
+  DailyWellnessData,
+  NutritionSettingsData,
+  UserSettingsData,
+  WorkoutRecord,
+} from "@/lib/types";
 import type { PersonalRecordsSummary, ThresholdSuggestion } from "@/lib/records";
+import { computeRedsCrossRadar } from "@/lib/nutrition/reds-radar";
 import { updateUserSettingsAction } from "@/actions/workout-actions";
 import { buildDefaultAthleteZones, getRpeMeta, ZONE_STYLES } from "@/lib/zones";
 import { useIsDarkTheme } from "./ThemeToggle";
@@ -44,6 +52,10 @@ interface DataAnalysisViewProps {
   settings?: UserSettingsData;
   wellnessHistory?: DailyWellnessData[];
   recordsSummary?: PersonalRecordsSummary;
+  dailyNutritionHistory?: DailyNutritionData[];
+  nutritionSettings?: NutritionSettingsData;
+  nutritionWorkouts?: WorkoutRecord[];
+  todayStr?: string;
   onOpenCoach?: () => void;
   onSelectWorkoutId?: (workoutId: number) => void;
 }
@@ -73,6 +85,10 @@ export function DataAnalysisView({
   settings,
   wellnessHistory = [],
   recordsSummary,
+  dailyNutritionHistory = [],
+  nutritionSettings,
+  nutritionWorkouts = [],
+  todayStr,
   onOpenCoach,
   onSelectWorkoutId,
 }: DataAnalysisViewProps) {
@@ -87,6 +103,28 @@ export function DataAnalysisView({
   const [zoneMetric, setZoneMetric] = useState<"load" | "time">("load");
   const [weekly4wMode, setWeekly4wMode] = useState<"pct" | "min" | "tss">("pct");
   const [applyingSuggestionId, setApplyingSuggestionId] = useState<string | null>(null);
+
+  const redsRadar = useMemo(() => {
+    if (!settings || !nutritionSettings || !todayStr) return null;
+    return computeRedsCrossRadar({
+      todayStr,
+      workoutsHistory: nutritionWorkouts,
+      dailyNutritionHistory,
+      wellnessHistory,
+      userSettings: settings,
+      nutritionSettings,
+      pmcHistory: analytics.pmcHistoryFull ?? analytics.pmcSeries,
+    });
+  }, [
+    settings,
+    nutritionSettings,
+    todayStr,
+    nutritionWorkouts,
+    dailyNutritionHistory,
+    wellnessHistory,
+    analytics.pmcHistoryFull,
+    analytics.pmcSeries,
+  ]);
 
   const handleApplySuggestion = async (s: ThresholdSuggestion) => {
     if (!settings) return;
@@ -1165,6 +1203,204 @@ export function DataAnalysisView({
                   </p>
                 </button>
               ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 4b-bis. Radar croisé RED-S, Charge & Récupération (Sport ↔ Nutrition) */}
+      {redsRadar && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 dark:border-slate-800 dark:bg-slate-900/90">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert
+                className={`mt-0.5 h-4 w-4 shrink-0 ${
+                  redsRadar.riskLevel === "alert"
+                    ? "text-rose-500"
+                    : redsRadar.riskLevel === "vigilance"
+                    ? "text-amber-500"
+                    : "text-emerald-500"
+                }`}
+              />
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Radar RED-S, Charge &amp; Récupération (Sport ↔ Nutrition)
+                </h3>
+                <p className="text-[10px] text-slate-400">
+                  Analyse croisée 7j/14j : Disponibilité énergétique (EA), bilan calorique, TSB/ACWR et sommeil/HRV
+                </p>
+              </div>
+            </div>
+
+            <span
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
+                redsRadar.riskLevel === "alert"
+                  ? "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                  : redsRadar.riskLevel === "vigilance"
+                  ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  : redsRadar.riskLevel === "optimal"
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              }`}
+            >
+              {redsRadar.riskLabel}
+            </span>
+          </div>
+
+          <p className="mb-3 text-xs text-slate-600 dark:text-slate-300">
+            {redsRadar.summaryText}
+          </p>
+
+          {/* 4 KPIs croisés */}
+          <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <p className="text-[10px] text-slate-500">Disponibilité Énergétique (7j)</p>
+              <p
+                className={`mt-0.5 font-mono text-sm font-extrabold ${
+                  redsRadar.avgEa7d !== null && redsRadar.avgEa7d < 30
+                    ? "text-rose-600 dark:text-rose-400"
+                    : redsRadar.avgEa7d !== null && redsRadar.avgEa7d < 38
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-emerald-600 dark:text-emerald-400"
+                }`}
+              >
+                {redsRadar.avgEa7d !== null ? `${redsRadar.avgEa7d} kcal/kg` : "—"}
+              </p>
+              <p className="text-[10px] text-slate-400">Seuil IOC &gt; 30 (opt. ≥ 45)</p>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <p className="text-[10px] text-slate-500">Bilan calorique moy. (7j)</p>
+              <p
+                className={`mt-0.5 font-mono text-sm font-extrabold ${
+                  redsRadar.avgBalance7d !== null && redsRadar.avgBalance7d < -400
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-slate-900 dark:text-white"
+                }`}
+              >
+                {redsRadar.avgBalance7d !== null
+                  ? `${redsRadar.avgBalance7d >= 0 ? "+" : ""}${redsRadar.avgBalance7d} kcal/j`
+                  : "—"}
+              </p>
+              <p className="text-[10px] text-slate-400">
+                {redsRadar.loggedDays7d}/7j saisis • {redsRadar.deficitDays7d}j &lt; -400
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <p className="text-[10px] text-slate-500">Charge PMC (TSB / ACWR)</p>
+              <p className="mt-0.5 font-mono text-sm font-extrabold text-sky-600 dark:text-sky-300">
+                {redsRadar.latestTsb !== null ? `TSB ${redsRadar.latestTsb}` : "—"}
+              </p>
+              <p className="text-[10px] text-slate-400">
+                ACWR : {redsRadar.latestAcwr !== null ? redsRadar.latestAcwr.toFixed(2) : "—"}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+              <p className="text-[10px] text-slate-500">Sommeil &amp; HRV (7j)</p>
+              <p className="mt-0.5 font-mono text-sm font-extrabold text-slate-900 dark:text-white">
+                {redsRadar.avgSleep7d !== null ? `${redsRadar.avgSleep7d} h` : "—"}
+                {redsRadar.avgHrv7d !== null ? ` • ${redsRadar.avgHrv7d} ms` : ""}
+              </p>
+              <p className="text-[10px] text-slate-400">
+                {redsRadar.avgRhr7d !== null ? `FC repos moy. ${redsRadar.avgRhr7d} bpm` : "Check-in matinal"}
+              </p>
+            </div>
+          </div>
+
+          {/* Alertes croisées détectées */}
+          {redsRadar.signals.length > 0 && (
+            <div className="mb-4 space-y-2">
+              {redsRadar.signals.map((sig, i) => (
+                <div
+                  key={i}
+                  className={`rounded-xl border p-2.5 text-xs ${
+                    sig.severity === "danger"
+                      ? "border-rose-500/35 bg-rose-500/10 text-rose-900 dark:text-rose-200"
+                      : "border-amber-500/35 bg-amber-500/10 text-amber-900 dark:text-amber-200"
+                  }`}
+                >
+                  <p className="font-bold">{sig.title}</p>
+                  <p className="mt-0.5 text-[11px] opacity-90">{sig.detail}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Graphique combiné 14j : Bilan calorique (barres) vs TSB (courbe) */}
+          {mounted && redsRadar.loggedDays14d >= 1 && (
+            <div className="h-52 w-full min-w-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart
+                  data={redsRadar.dailySeries}
+                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke={isDark ? "#20242b" : "#dce5ee"} />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                  />
+                  <YAxis
+                    yAxisId="kcal"
+                    tick={{ fill: isDark ? "#a3b8cc" : "#52657a", fontSize: 10 }}
+                    unit=" kcal"
+                    width={58}
+                  />
+                  <YAxis
+                    yAxisId="tsb"
+                    orientation="right"
+                    tick={{ fill: "#0ea5e9", fontSize: 10 }}
+                    width={36}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: isDark ? "#0f1115" : "#ffffff",
+                      borderColor: isDark ? "#303640" : "#d5dfe9",
+                      color: isDark ? "#ffffff" : "#0c1722",
+                      borderRadius: "0.5rem",
+                      fontSize: "11px",
+                    }}
+                  />
+                  <Legend wrapperStyle={{ fontSize: "11px" }} />
+                  <ReferenceLine yAxisId="kcal" y={0} stroke={isDark ? "#475569" : "#94a3b8"} />
+                  <ReferenceLine
+                    yAxisId="kcal"
+                    y={-400}
+                    stroke="#f43f5e"
+                    strokeDasharray="4 4"
+                  />
+                  <Bar
+                    yAxisId="kcal"
+                    dataKey="energyBalanceKcal"
+                    name="Bilan kcal (EI − DEJ)"
+                    barSize={16}
+                    radius={[4, 4, 0, 0]}
+                  >
+                    {redsRadar.dailySeries.map((pt) => (
+                      <Cell
+                        key={pt.date}
+                        fill={
+                          pt.energyBalanceKcal === null
+                            ? "transparent"
+                            : pt.energyBalanceKcal < -400
+                            ? "#f43f5e"
+                            : pt.energyBalanceKcal < -150
+                            ? "#f59e0b"
+                            : "#10b981"
+                        }
+                      />
+                    ))}
+                  </Bar>
+                  <Line
+                    yAxisId="tsb"
+                    type="monotone"
+                    dataKey="tsb"
+                    name="Forme (TSB)"
+                    stroke="#0ea5e9"
+                    strokeWidth={2}
+                    dot={{ r: 2.5 }}
+                    connectNulls
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
             </div>
           )}
         </section>

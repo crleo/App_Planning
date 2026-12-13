@@ -236,3 +236,21 @@ export interface DailyNutritionData {
   notes: string | null;
   updatedAt: string;
 }
+
+export interface AuthUserInfo {
+  id: number;
+  email: string;
+  name: string;
+  role: "owner" | "athlete";
+}
+
+export interface NutritionFavoriteData {
+  id: number;
+  label: string;
+  proteinG: number;
+  carbsMealG: number;
+  carbsEffortG: number;
+  fatG: number;
+  directKcal: number;
+  createdAt: string;
+}

@@ -15,8 +15,10 @@ import {
   FileText,
   Flag,
   Utensils,
+  LogOut,
 } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
+import type { AuthUserInfo } from "@/lib/types";
 
 export type AppTab =
   | "calendar"
@@ -34,6 +36,7 @@ export interface NavigationProps {
   onOpenSettings: () => void;
   onToggleImport: () => void;
   showImport: boolean;
+  currentUser?: AuthUserInfo | null;
 }
 
 const DESKTOP_TABS: Array<{
@@ -108,6 +111,7 @@ export function DesktopSidebar({
   onOpenSettings,
   onToggleImport,
   showImport,
+  currentUser,
 }: NavigationProps) {
   const router = useRouter();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -116,6 +120,14 @@ export function DesktopSidebar({
     setIsRefreshing(true);
     router.refresh();
     setTimeout(() => setIsRefreshing(false), 550);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      window.location.href = "/login";
+    }
   };
 
   const mainTabs = DESKTOP_TABS.filter((t) => t.section === "main");
@@ -262,6 +274,28 @@ export function DesktopSidebar({
 
           <ThemeToggle showLabel className="min-h-[36px] w-full justify-center px-2" />
         </div>
+
+        {currentUser && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-950/60">
+            <div className="min-w-0">
+              <p className="truncate text-[11px] font-semibold text-slate-800 dark:text-slate-100">
+                {currentUser.name}
+              </p>
+              <p className="truncate text-[10px] text-slate-400 dark:text-slate-500">
+                {currentUser.role === "owner" ? "Admin" : "Athlète"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Se déconnecter"
+              aria-label="Se déconnecter"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-rose-500/10 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
     </aside>
   );

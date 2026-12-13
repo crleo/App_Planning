@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, gte } from "drizzle-orm";
+import { and, desc, eq, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import { dailyNutrition, dailyWellness } from "@/db/schema";
+import { requireApiUser } from "@/lib/auth";
 import { addDaysISO, toISODateLocal } from "@/lib/date-utils";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
     const daysParam = Number(req.nextUrl.searchParams.get("days") ?? "90");
@@ -18,7 +22,7 @@ export async function GET(req: NextRequest) {
     const rows = await db
       .select()
       .from(dailyWellness)
-      .where(gte(dailyWellness.date, startDate))
+      .where(and(eq(dailyWellness.userId, auth.user.id), gte(dailyWellness.date, startDate)))
       .orderBy(desc(dailyWellness.date));
 
     return NextResponse.json({ ok: true, entries: rows });
@@ -41,8 +45,12 @@ function toOptInt(v: unknown, min: number, max: number): number | null {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
+    const userId = auth.user.id;
     const body = (await req.json()) as Record<string, unknown>;
     const date =
       typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
@@ -50,6 +58,7 @@ export async function POST(req: NextRequest) {
         : toISODateLocal(new Date());
 
     const payload = {
+      userId,
       date,
       restingHr: toOptInt(body.restingHr, 28, 120),
       hrvMs: toOptNumber(body.hrvMs, 5, 250),
@@ -69,7 +78,7 @@ export async function POST(req: NextRequest) {
       .insert(dailyWellness)
       .values(payload)
       .onConflictDoUpdate({
-        target: dailyWellness.date,
+        target: [dailyWellness.userId, dailyWellness.date],
         set: {
           restingHr: payload.restingHr,
           hrvMs: payload.hrvMs,
@@ -89,12 +98,13 @@ export async function POST(req: NextRequest) {
       await db
         .insert(dailyNutrition)
         .values({
+          userId,
           date,
           steps,
           updatedAt: payload.updatedAt,
         })
         .onConflictDoUpdate({
-          target: dailyNutrition.date,
+          target: [dailyNutrition.userId, dailyNutrition.date],
           set: {
             steps,
             updatedAt: payload.updatedAt,

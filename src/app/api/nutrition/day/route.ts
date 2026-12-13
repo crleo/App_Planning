@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import { dailyNutrition } from "@/db/schema";
+import { requireApiUser } from "@/lib/auth";
 import { addDaysISO, toISODateLocal } from "@/lib/date-utils";
 import type {
   NutritionExtraMetActivity,
@@ -35,14 +36,18 @@ function toOptInt(v: unknown, min: number, max: number): number | null {
 }
 
 export async function GET(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
+    const userId = auth.user.id;
     const dateParam = req.nextUrl.searchParams.get("date");
     if (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
       const [row] = await db
         .select()
         .from(dailyNutrition)
-        .where(eq(dailyNutrition.date, dateParam))
+        .where(and(eq(dailyNutrition.userId, userId), eq(dailyNutrition.date, dateParam)))
         .limit(1);
       return NextResponse.json({ ok: true, entry: row ?? null });
     }
@@ -58,7 +63,13 @@ export async function GET(req: NextRequest) {
       const rows = await db
         .select()
         .from(dailyNutrition)
-        .where(and(gte(dailyNutrition.date, fromParam), lte(dailyNutrition.date, toParam)))
+        .where(
+          and(
+            eq(dailyNutrition.userId, userId),
+            gte(dailyNutrition.date, fromParam),
+            lte(dailyNutrition.date, toParam)
+          )
+        )
         .orderBy(desc(dailyNutrition.date));
       return NextResponse.json({ ok: true, entries: rows });
     }
@@ -70,7 +81,7 @@ export async function GET(req: NextRequest) {
     const rows = await db
       .select()
       .from(dailyNutrition)
-      .where(gte(dailyNutrition.date, startDate))
+      .where(and(eq(dailyNutrition.userId, userId), gte(dailyNutrition.date, startDate)))
       .orderBy(desc(dailyNutrition.date));
 
     return NextResponse.json({ ok: true, entries: rows });
@@ -82,8 +93,12 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const auth = await requireApiUser();
+  if (auth.response) return auth.response;
+
   try {
     ensureExtendedTables();
+    const userId = auth.user.id;
     const body = (await req.json()) as Record<string, unknown>;
     const date =
       typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
@@ -93,7 +108,7 @@ export async function POST(req: NextRequest) {
     const [existing] = await db
       .select()
       .from(dailyNutrition)
-      .where(eq(dailyNutrition.date, date))
+      .where(and(eq(dailyNutrition.userId, userId), eq(dailyNutrition.date, date)))
       .limit(1);
 
     const steps =
@@ -185,6 +200,7 @@ export async function POST(req: NextRequest) {
     const updatedAt = new Date().toISOString();
 
     const payload = {
+      userId,
       date,
       steps,
       deductSportSteps,
@@ -207,7 +223,7 @@ export async function POST(req: NextRequest) {
       .insert(dailyNutrition)
       .values(payload)
       .onConflictDoUpdate({
-        target: dailyNutrition.date,
+        target: [dailyNutrition.userId, dailyNutrition.date],
         set: payload,
       });
 

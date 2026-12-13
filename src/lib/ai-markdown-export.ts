@@ -1,4 +1,4 @@
-import { and, desc, gte, lte } from "drizzle-orm";
+import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { ensureExtendedTables } from "@/db/ensure-tables";
 import {
@@ -9,6 +9,7 @@ import {
   trainingPlans,
   workouts,
 } from "@/db/schema";
+import { requireCurrentUser } from "@/lib/auth";
 import { getNutritionSettings, getUserSettings } from "@/actions/workout-actions";
 import { ensureWorkoutsAnalyticsPrecomputed } from "@/lib/workout-analytics-backfill";
 import {
@@ -46,6 +47,7 @@ export type PromptPresetId =
   | "custom";
 
 export interface MarkdownExportOptions {
+  userId?: number;
   scope?: ExportScope;
   /** Optionnel : lundi de référence si scope === "current_week" */
   referenceMonday?: string;
@@ -255,6 +257,7 @@ export async function generateWeeklyMarkdownReport(options: MarkdownExportOption
   };
 }> {
   ensureExtendedTables();
+  const userId = options.userId ?? (await requireCurrentUser()).id;
   const todayStr = toISODateLocal(new Date());
   const scope: ExportScope = options.scope ?? "last_7d";
   const range = resolveDateRange(todayStr, scope, options.referenceMonday);
@@ -274,30 +277,56 @@ export async function generateWeeklyMarkdownReport(options: MarkdownExportOption
     racePlanRows,
     thresholdRows,
   ] = await Promise.all([
-    getUserSettings(),
-    getNutritionSettings(),
+    getUserSettings(userId),
+    getNutritionSettings(userId),
     db
       .select()
       .from(workouts)
-      .where(and(gte(workouts.date, queryStart), lte(workouts.date, fourteenDaysAhead))),
+      .where(
+        and(
+          eq(workouts.userId, userId),
+          gte(workouts.date, queryStart),
+          lte(workouts.date, fourteenDaysAhead)
+        )
+      ),
     db
       .select()
       .from(dailyWellness)
-      .where(and(gte(dailyWellness.date, wellnessStart), lte(dailyWellness.date, todayStr)))
+      .where(
+        and(
+          eq(dailyWellness.userId, userId),
+          gte(dailyWellness.date, wellnessStart),
+          lte(dailyWellness.date, todayStr)
+        )
+      )
       .orderBy(desc(dailyWellness.date)),
     db
       .select()
       .from(dailyNutrition)
       .where(
         and(
+          eq(dailyNutrition.userId, userId),
           gte(dailyNutrition.date, range.startDate),
           lte(dailyNutrition.date, range.endDate)
         )
       )
       .orderBy(desc(dailyNutrition.date)),
-    db.select().from(trainingPlans).orderBy(desc(trainingPlans.createdAt)),
-    db.select().from(racePlans).orderBy(desc(racePlans.id)),
-    db.select().from(thresholdHistory).orderBy(desc(thresholdHistory.id)).limit(50),
+    db
+      .select()
+      .from(trainingPlans)
+      .where(eq(trainingPlans.userId, userId))
+      .orderBy(desc(trainingPlans.createdAt)),
+    db
+      .select()
+      .from(racePlans)
+      .where(eq(racePlans.userId, userId))
+      .orderBy(desc(racePlans.id)),
+    db
+      .select()
+      .from(thresholdHistory)
+      .where(eq(thresholdHistory.userId, userId))
+      .orderBy(desc(thresholdHistory.id))
+      .limit(50),
   ]);
 
   const allWorkouts = await ensureWorkoutsAnalyticsPrecomputed(
